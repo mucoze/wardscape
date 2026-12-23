@@ -1061,11 +1061,11 @@ wheels = [
 
 [[package]]
 name = "types-networkx"
-version = "3.7.0.20261218"
+version = "3.7.0.20261220"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/e1/48/9bcd4855db07ae0d918364e553c905cb874e32bed946a2a72563a074d3a9/types_networkx-3.7.0.20261218.tar.gz", hash = "sha256:a191943d0d68688d7546839b490adb70dcd1e372cfacb607d3842b77a504208a", size = 79317, upload-time = "2026-12-18T07:27:10.007Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/49/16/45f768cdd02191c0dea9330862329eae3fb8fd5a712b672fca95045fcd90/types_networkx-3.7.0.20261220.tar.gz", hash = "sha256:74fedb1e95eb574dc0e9e1ab6bebfb448009138772a9b95e3430bd771e3eab40", size = 79390, upload-time = "2026-12-20T07:16:59.087Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/96/74/abffce154faec990c70c0f23433cd687c45e008d0b37235251e5481dd5b0/types_networkx-3.7.0.20261218-py3-none-any.whl", hash = "sha256:6c5d8427dc452aed0f5a097b632fc05a3d5bd663386ddd33f74c1911f18928fb", size = 169555, upload-time = "2026-12-18T07:27:08.863Z" },
+    { url = "https://files.pythonhosted.org/packages/0e/7a/8098ba98b540b532f507ca83601f94490a3ec5fce939591c380342347978/types_networkx-3.7.0.20261220-py3-none-any.whl", hash = "sha256:103e03c5a61fc771ce1380c0bae55b497e9d9d7eaff0a0d7877169c91abbff75", size = 169576, upload-time = "2026-12-20T07:16:58.051Z" },
 ]
 
 [[package]]
