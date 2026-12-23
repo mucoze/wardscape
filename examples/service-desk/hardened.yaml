@@ -1,0 +1,151 @@
+# Describes the same application as vulnerable.yaml, with the controls that the findings ask for.
+version: 1
+name: service-desk example (hardened)
+last_reviewed: 2026-01-01
+
+applications:
+  service-desk:
+    name: Service desk
+    agents: [helpdesk-agent, triage-agent, analysis-agent]
+
+agents:
+  helpdesk-agent:
+    name: Helpdesk agent
+    identity: desk-agent
+    models: [chat]
+    users: [customer-staff]
+    inputs: [ticket-text, inbound-email]
+    knowledge: [solutions]
+    tools:
+      - {remediation-server: human}
+      - {update-ticket: human}
+      - {send-reply: human}
+      - {lookup-device: none}
+    audit_logging: true
+  triage-agent:
+    name: Triage agent
+    identity: triage-agent
+    models: [chat]
+    users: [desk-engineers]
+    inputs: [ticket-text]
+    knowledge: []
+    tools: [{update-ticket: human}]
+    audit_logging: true
+  analysis-agent:
+    name: Analysis agent
+    identity: analysis-runner
+    models: [chat]
+    users: [desk-engineers]
+    inputs: []
+    knowledge: []
+    tools: [{run-script: human}]
+    audit_logging: true
+
+models:
+  chat:
+    name: Chat model
+    prompt_attack_filter: true
+    key_access_enabled: false
+
+tools:
+  remediation-server:
+    name: Remediation MCP server
+    origin: third_party
+    effect: write
+    per_user_authorization: false
+    reads: []
+    writes: [directory]
+    sends_to: []
+  update-ticket:
+    name: Update ticket
+    origin: application
+    effect: write
+    per_user_authorization: true
+    reads: []
+    writes: [ticket-system]
+    caller_authentication: true
+    sends_to: []
+  send-reply:
+    name: Send reply
+    origin: application
+    effect: irreversible
+    reads: []
+    writes: []
+    sends_to: [customer-mailbox]
+  lookup-device:
+    name: Look up device
+    origin: application
+    effect: read
+    per_user_authorization: true
+    reads: [asset-db]
+    writes: []
+    sends_to: []
+  run-script:
+    name: Code interpreter
+    origin: platform
+    effect: code_execution
+    file_access: none
+    network_access: blocked
+    reads: []
+    writes: []
+    sends_to: []
+
+knowledge_sources:
+  solutions:
+    name: Shared solutions index
+    content: [ticket-text, vendor-docs]
+    tenant_isolation: enforced
+    per_user_authorization: false
+    separates_untrusted_content: true
+    key_access_enabled: false
+
+external_inputs:
+  ticket-text:
+    name: Ticket text
+    trust: untrusted
+  inbound-email:
+    name: Inbound email
+    trust: untrusted
+  vendor-docs:
+    name: Vendor documentation
+    trust: trusted
+
+user_groups:
+  customer-staff:
+    name: Customer staff
+    roles: {ticket-system: write}
+  desk-engineers:
+    name: Desk engineers
+    roles: {ticket-system: write, asset-db: read}
+
+identities:
+  desk-agent:
+    name: Desk agent identity
+    roles:
+      ticket-system: write
+      directory: write
+      asset-db: read
+      chat: read
+      knowledge_sources.solutions: read
+  triage-agent:
+    name: Triage agent identity
+    roles: {ticket-system: write, chat: read}
+  analysis-runner:
+    name: Analysis runner identity
+    roles: {}
+
+data_stores:
+  asset-db:
+    name: Asset database
+    sensitivity: confidential
+
+business_systems:
+  ticket-system:
+    name: Ticket system
+  directory:
+    name: Employee directory
+
+external_destinations:
+  customer-mailbox:
+    name: Customer mailboxes
+    recipients_restricted: true

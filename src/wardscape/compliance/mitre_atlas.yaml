@@ -1,0 +1,59 @@
+# Identifiers and titles only; no descriptions are copied. Titles follow the technique names of
+# MITRE ATLAS (https://atlas.mitre.org/), data release 2026.11. A sub-technique title is prefixed
+# with its technique name.
+name: MITRE ATLAS
+version: "2026.11"
+controls:
+  - id: AML.T0012
+    title: Valid Accounts
+    rules:
+      - identity_shared_between_agents
+      - identity_with_excess_access
+  - id: AML.T0050
+    title: Command and Scripting Interpreter
+    rules:
+      - unconfined_code_execution
+  - id: AML.T0051
+    title: LLM Prompt Injection
+    rules:
+      - model_without_prompt_attack_filter
+      - untrusted_content_not_separated
+      - untrusted_input_to_business_write
+      - untrusted_input_to_external_channel
+  - id: AML.T0051.001
+    title: "LLM Prompt Injection: Indirect"
+    rules:
+      - untrusted_content_not_separated
+      - untrusted_input_to_business_write
+      - untrusted_input_to_external_channel
+  - id: AML.T0053
+    title: AI Agent Tool Invocation
+    rules:
+      - irreversible_tool_without_approval
+      - tool_without_caller_authentication
+      - unconfined_code_execution
+      - untrusted_input_to_business_write
+  - id: AML.T0055
+    title: Unsecured Credentials
+    rules:
+      - shared_key_access_enabled
+  - id: AML.T0070
+    title: RAG Poisoning
+    rules:
+      - untrusted_content_not_separated
+  - id: AML.T0085.000
+    title: "Data from AI Services: RAG Databases"
+    rules:
+      - retrieval_without_tenant_isolation
+  - id: AML.T0085.001
+    title: "Data from AI Services: AI Agent Tools"
+    rules:
+      - agent_bypasses_user_permissions
+  - id: AML.T0086
+    title: Exfiltration via AI Agent Tool Invocation
+    rules:
+      - untrusted_input_to_external_channel
+  - id: AML.T0101
+    title: Data Destruction via AI Agent Tool Invocation
+    rules:
+      - irreversible_tool_without_approval

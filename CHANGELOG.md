@@ -1,0 +1,68 @@
+# Changelog
+
+All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/),
+and the package follows [Semantic Versioning](https://semver.org/). What a version change promises
+for each interface is in [docs/versioning.md](docs/versioning.md).
+
+## 0.2.0 - alpha
+
+The first release. It is an alpha: the command line, the snapshot and the report can still change
+in a minor release, after a deprecation as described in the versioning policy. The format versions
+are snapshot `schema_version` `0.7` and `report_version` `0.5`.
+
+### Added
+
+- Thirteen rules that find attack paths from untrusted input to business systems and weak settings
+  of agents, tools, knowledge sources and identities, with text, JSON, SARIF and HTML output, a
+  ranked list of fixes and `diff` to compare two versions in CI.
+- Input from a `wardscape.yaml` manifest, from Amazon Bedrock resources in CloudFormation
+  templates, and from an AWS account with read-only calls (`wardscape collect bedrock`).
+- The account collector reads Bedrock agents, knowledge bases (including the connectors of managed
+  knowledge bases), data sources and guardrails; Amazon Bedrock AgentCore runtimes, gateways and
+  targets, and the tool lists of AgentCore harnesses, which link a harness-backed runtime to its
+  gateway tools; the identity policies of agent, function, AgentCore runtime and gateway roles,
+  which set `has_role_on` access to knowledge bases, buckets, models and the Lambda functions of
+  tools; the resource policies of those functions, whose grants to a role add to its access; model
+  invocation logging and CloudTrail selectors, which set `audit_logging`; the data events of
+  gateways, which set `call_logging` of their tools and, through a manifest link, `audit_logging` of
+  runtimes; and several regions in one run (`--region` repeated). Anything it cannot read or judge
+  becomes a gap and `unknown`, never a pass.
+- Gateway inbound authorizers set `caller_authentication` of their tools when `collect bedrock`
+  reads an AWS account: `CUSTOM_JWT` and `AWS_IAM` mean every call is authenticated, `NONE` means
+  none is, and `AUTHENTICATE_ONLY` or an unknown type stays `unknown`. A manifest can state the
+  value too.
+- An agent whose runtime chooses its tools in code that is not read is judged for tools as it is for
+  models and knowledge: read access to one is `unknown`, and write or admin access is still excess.
+- The `aws` extra needs boto3 1.42.94 or later, for the AgentCore harness calls.
+- A rule for tools that write or send and take calls from unauthenticated callers, such as an
+  AgentCore gateway with authorizer `NONE`, which no path rule can see because no agent takes part.
+- Accepted risks: `--accept` takes a file with an owner, a reason and an expiry date for each
+  entry. An accepted failure stays in every format with its status and severity.
+- Mappings of every rule to the OWASP Top 10 for Agentic Applications (2026), MITRE ATLAS and the
+  NIST AI RMF, listed in [docs/coverage.md](docs/coverage.md).
+- JSON Schemas for the snapshot, the report and the diff, published in `schemas/` and printed by
+  `wardscape schema`. CI validates example output against them. Finding fingerprints are
+  specified and pinned.
+- Two example applications on which every rule is tried: a fictional fleet-finance assistant with
+  a lab that attacks it with a local model, and an IT service desk. Prowler results appear next to
+  findings.
+- Versioning and deprecation policy, code of conduct, governance, issue forms, a threat model and
+  architecture decision records.
+- A release workflow, not yet run, that would publish through trusted publishing, with
+  signed build provenance.
+
+### Known limits
+
+- The account collector was run on one sandbox account in one region and matched an AWS CLI count
+  of every resource type or gave a gap. It has not been tried on large or varied accounts.
+- A runtime is not linked to a gateway unless a manifest says so or a harness configures it; each
+  other tool keeps a gap.
+- Gateway policy engines, interceptors and targets are not read. A gateway whose authorizer only
+  authenticates (`AUTHENTICATE_ONLY`) leaves `caller_authentication` unknown.
+- Service control policies, session policies and bucket and key policies are not read. Function
+  policies are read from an account and, as `AWS::Lambda::Permission`, from a template.
+- Collection covers Amazon Bedrock and Bedrock AgentCore only.
+
+### Deprecations and removals
+
+None. This is the first release.

@@ -1,0 +1,53 @@
+# Identifiers and titles only. See https://genai.owasp.org/ for the source text.
+# Controls without rules are listed so that a test can check that all ten risks are present.
+name: OWASP Top 10 for Agentic Applications
+version: "2026"
+controls:
+  - id: ASI01
+    title: Agent Goal Hijack
+    rules:
+      - model_without_prompt_attack_filter
+      - untrusted_content_not_separated
+      - untrusted_input_to_business_write
+      - untrusted_input_to_external_channel
+  - id: ASI02
+    title: Tool Misuse and Exploitation
+    rules:
+      - agent_without_audit_logging
+      - irreversible_tool_without_approval
+      - tool_without_caller_authentication
+      - untrusted_input_to_business_write
+  - id: ASI03
+    title: Identity and Privilege Abuse
+    rules:
+      - agent_bypasses_user_permissions
+      - identity_shared_between_agents
+      - identity_with_excess_access
+      - shared_key_access_enabled
+      - tool_without_caller_authentication
+  - id: ASI04
+    title: Agentic Supply Chain Vulnerabilities
+    rules:
+      - untrusted_input_to_business_write
+      - untrusted_input_to_external_channel
+  - id: ASI05
+    title: Unexpected Code Execution (RCE)
+    rules:
+      - unconfined_code_execution
+  - id: ASI06
+    title: Memory & Context Poisoning
+    rules:
+      - untrusted_content_not_separated
+  - id: ASI07
+    title: Insecure Inter-Agent Communication
+    rules: []
+  - id: ASI08
+    title: Cascading Failures
+    rules: []
+  - id: ASI09
+    title: Human-Agent Trust Exploitation
+    rules: []
+  - id: ASI10
+    title: Rogue Agents
+    rules:
+      - agent_without_audit_logging

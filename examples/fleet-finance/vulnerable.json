@@ -1,0 +1,265 @@
+{
+  "schema_version": "0.7",
+  "collected_at": "2026-01-01T00:00:00Z",
+  "source": "fleet-finance example (vulnerable)",
+  "nodes": [
+    {
+      "kind": "ai_application",
+      "id": "app/fleet-finance",
+      "name": "Fleet finance assistant",
+      "provenance": "declared"
+    },
+    {
+      "kind": "agent",
+      "id": "agent/credit-assistant",
+      "name": "Credit assistant",
+      "provenance": "declared",
+      "audit_logging": false
+    },
+    {
+      "kind": "model_deployment",
+      "id": "model/chat",
+      "name": "Chat model",
+      "provenance": "declared",
+      "prompt_attack_filter": false,
+      "key_access_enabled": true
+    },
+    {
+      "kind": "identity",
+      "id": "identity/credit-assistant",
+      "name": "Credit assistant identity",
+      "provenance": "declared"
+    },
+    {
+      "kind": "external_input",
+      "id": "input/customer-email",
+      "name": "Customer email",
+      "provenance": "declared",
+      "trust": "untrusted"
+    },
+    {
+      "kind": "external_input",
+      "id": "input/customer-documents",
+      "name": "Customer documents",
+      "provenance": "declared",
+      "trust": "untrusted"
+    },
+    {
+      "kind": "external_input",
+      "id": "input/credit-policy",
+      "name": "Internal credit policy",
+      "provenance": "declared",
+      "trust": "trusted"
+    },
+    {
+      "kind": "knowledge_source",
+      "id": "index/contracts",
+      "name": "Contract index",
+      "provenance": "declared",
+      "tenant_isolation": "not_enforced",
+      "separates_untrusted_content": false,
+      "per_user_authorization": false,
+      "key_access_enabled": true
+    },
+    {
+      "kind": "tool",
+      "id": "tool/lookup-contract",
+      "name": "Look up contract",
+      "provenance": "declared",
+      "origin": "application",
+      "effect": "read",
+      "per_user_authorization": false
+    },
+    {
+      "kind": "tool",
+      "id": "tool/update-credit-terms",
+      "name": "Update credit terms",
+      "provenance": "declared",
+      "origin": "application",
+      "effect": "irreversible"
+    },
+    {
+      "kind": "data_store",
+      "id": "store/contracts",
+      "name": "Contract database",
+      "provenance": "declared",
+      "sensitivity": "confidential"
+    },
+    {
+      "kind": "business_system",
+      "id": "system/credit-api",
+      "name": "Credit API",
+      "provenance": "declared"
+    },
+    {
+      "kind": "tool",
+      "id": "tool/send-email",
+      "name": "Send email",
+      "provenance": "declared",
+      "origin": "application",
+      "effect": "irreversible"
+    },
+    {
+      "kind": "external_destination",
+      "id": "destination/email",
+      "name": "Email recipients",
+      "provenance": "declared",
+      "recipients_restricted": false
+    },
+    {
+      "kind": "agent",
+      "id": "agent/report-assistant",
+      "name": "Report assistant",
+      "provenance": "declared",
+      "audit_logging": false
+    },
+    {
+      "kind": "user_group",
+      "id": "users/sales",
+      "name": "Sales staff",
+      "provenance": "declared"
+    }
+  ],
+  "edges": [
+    {
+      "source": "app/fleet-finance",
+      "target": "agent/credit-assistant",
+      "kind": "contains",
+      "provenance": "declared"
+    },
+    {
+      "source": "agent/credit-assistant",
+      "target": "model/chat",
+      "kind": "uses_model",
+      "provenance": "declared"
+    },
+    {
+      "source": "agent/credit-assistant",
+      "target": "identity/credit-assistant",
+      "kind": "runs_as",
+      "provenance": "declared"
+    },
+    {
+      "source": "agent/credit-assistant",
+      "target": "input/customer-email",
+      "kind": "ingests",
+      "provenance": "declared"
+    },
+    {
+      "source": "agent/credit-assistant",
+      "target": "index/contracts",
+      "kind": "retrieves_from",
+      "provenance": "declared"
+    },
+    {
+      "source": "index/contracts",
+      "target": "input/customer-documents",
+      "kind": "ingests",
+      "provenance": "declared"
+    },
+    {
+      "source": "index/contracts",
+      "target": "input/credit-policy",
+      "kind": "ingests",
+      "provenance": "declared"
+    },
+    {
+      "source": "agent/credit-assistant",
+      "target": "tool/lookup-contract",
+      "kind": "can_invoke",
+      "provenance": "declared",
+      "approval": "none"
+    },
+    {
+      "source": "agent/credit-assistant",
+      "target": "tool/update-credit-terms",
+      "kind": "can_invoke",
+      "provenance": "declared",
+      "approval": "none"
+    },
+    {
+      "source": "tool/lookup-contract",
+      "target": "store/contracts",
+      "kind": "reads",
+      "provenance": "declared"
+    },
+    {
+      "source": "tool/update-credit-terms",
+      "target": "system/credit-api",
+      "kind": "writes",
+      "provenance": "declared"
+    },
+    {
+      "source": "identity/credit-assistant",
+      "target": "system/credit-api",
+      "kind": "has_role_on",
+      "provenance": "declared",
+      "access": "admin"
+    },
+    {
+      "source": "agent/credit-assistant",
+      "target": "tool/send-email",
+      "kind": "can_invoke",
+      "provenance": "declared",
+      "approval": "none"
+    },
+    {
+      "source": "tool/send-email",
+      "target": "destination/email",
+      "kind": "sends_to",
+      "provenance": "declared"
+    },
+    {
+      "source": "app/fleet-finance",
+      "target": "agent/report-assistant",
+      "kind": "contains",
+      "provenance": "declared"
+    },
+    {
+      "source": "agent/report-assistant",
+      "target": "model/chat",
+      "kind": "uses_model",
+      "provenance": "declared"
+    },
+    {
+      "source": "agent/report-assistant",
+      "target": "tool/lookup-contract",
+      "kind": "can_invoke",
+      "provenance": "declared",
+      "approval": "none"
+    },
+    {
+      "source": "agent/report-assistant",
+      "target": "identity/credit-assistant",
+      "kind": "runs_as",
+      "provenance": "declared"
+    },
+    {
+      "source": "users/sales",
+      "target": "agent/credit-assistant",
+      "kind": "can_use",
+      "provenance": "declared"
+    },
+    {
+      "source": "identity/credit-assistant",
+      "target": "store/contracts",
+      "kind": "has_role_on",
+      "provenance": "declared",
+      "access": "read"
+    },
+    {
+      "source": "identity/credit-assistant",
+      "target": "index/contracts",
+      "kind": "has_role_on",
+      "provenance": "declared",
+      "access": "read"
+    },
+    {
+      "source": "identity/credit-assistant",
+      "target": "model/chat",
+      "kind": "has_role_on",
+      "provenance": "declared",
+      "access": "read"
+    }
+  ]
+}

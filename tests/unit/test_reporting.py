@@ -1,0 +1,83 @@
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from wardscape.checks.registry import load_rules
+from wardscape.engine import Report, analyze
+from wardscape.model.snapshot import Snapshot
+from wardscape.reporting.html import render_html
+from wardscape.reporting.sarif import render_sarif
+
+
+def run(data: dict[str, Any]) -> Report:
+    return analyze(Snapshot.model_validate(data))
+
+
+def sarif_run(data: dict[str, Any], path: Path = Path("app.yaml")) -> dict[str, Any]:
+    return json.loads(render_sarif(run(data), load_rules(), path))["runs"][0]
+
+
+def test_sarif_lists_failures_with_stable_fingerprints(vulnerable: dict[str, Any]) -> None:
+    results = sarif_run(vulnerable)["results"]
+    assert len(results) == 16
+    assert {item["kind"] for item in results} == {"fail"}
+    assert {item["level"] for item in results} == {"error", "warning"}
+    assert len({item["partialFingerprints"]["wardscape/v1"] for item in results}) == 16
+
+
+def test_sarif_marks_undecided_rules_as_open(hardened: dict[str, Any]) -> None:
+    del next(node for node in hardened["nodes"] if node["kind"] == "agent")["audit_logging"]
+    (result,) = sarif_run(hardened)["results"]
+    assert (result["kind"], result["level"]) == ("open", "none")
+
+
+def test_sarif_rule_indexes_match(vulnerable: dict[str, Any]) -> None:
+    run_data = sarif_run(vulnerable)
+    rules = run_data["tool"]["driver"]["rules"]
+    assert all(rules[item["ruleIndex"]]["id"] == item["ruleId"] for item in run_data["results"])
+
+
+def test_sarif_location_does_not_reveal_outside_directories(
+    vulnerable: dict[str, Any], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    inside = tmp_path / "work"
+    inside.mkdir()
+    monkeypatch.chdir(inside)
+
+    def uri(path: Path) -> str:
+        location = sarif_run(vulnerable, path)["results"][0]["locations"][0]
+        return location["physicalLocation"]["artifactLocation"]["uri"]
+
+    assert uri(inside / "docs" / "my app.yaml") == "docs/my%20app.yaml"
+    assert uri(tmp_path / "secret-project" / "app.yaml") == "app.yaml"
+
+
+def test_html_escapes_collected_text(vulnerable: dict[str, Any]) -> None:
+    payload = "</title><script>alert(1)</script><img src=x onerror=alert(1)>\" onload='x'"
+    vulnerable["source"] = payload
+    vulnerable["gaps"] = [{"scope": payload, "reason": payload}]
+    for node in vulnerable["nodes"]:
+        node["name"] = payload
+    html = render_html(run(vulnerable))
+    assert "<script" not in html
+    assert "<img" not in html
+    assert "&lt;script&gt;" in html
+
+
+def test_html_renders_each_finding_as_an_article(vulnerable: dict[str, Any]) -> None:
+    html = render_html(run(vulnerable))
+    assert html.count("<article>") == 16
+    assert "&lt;" not in html
+
+
+def test_html_does_not_load_anything(vulnerable: dict[str, Any]) -> None:
+    html = render_html(run(vulnerable))
+    assert "default-src 'none'" in html
+    assert not any(token in html for token in ("src=", "href=", "url(", "@import"))
+
+
+def test_html_explains_an_empty_result(hardened: dict[str, Any]) -> None:
+    html = render_html(run({**hardened, "nodes": [], "edges": []}))
+    assert "not evidence of safety" in html

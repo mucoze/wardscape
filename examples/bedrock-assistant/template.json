@@ -1,0 +1,251 @@
+{
+ "AWSTemplateFormatVersion": "2010-09-09",
+ "Description": "Fictional credit assistant on Amazon Bedrock, for wardscape. It has not been deployed. The template shows what the CloudFormation collector reads; it is not a deployable reference.\n",
+ "Parameters": {
+  "Environment": {
+   "Type": "String",
+   "Default": "dev"
+  }
+ },
+ "Resources": {
+  "AgentRole": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "RoleName": "credit-agents",
+    "AssumeRolePolicyDocument": {
+     "Version": "2012-10-17",
+     "Statement": [
+      {
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "bedrock.amazonaws.com"
+       },
+       "Action": "sts:AssumeRole"
+      }
+     ]
+    }
+   }
+  },
+  "ContractToolRole": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "RoleName": "contract-tool",
+    "AssumeRolePolicyDocument": {
+     "Version": "2012-10-17",
+     "Statement": [
+      {
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "lambda.amazonaws.com"
+       },
+       "Action": "sts:AssumeRole"
+      }
+     ]
+    }
+   }
+  },
+  "ContractFunction": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Runtime": "python3.12",
+    "Handler": "index.handler",
+    "Role": {
+     "Fn::GetAtt": [
+      "ContractToolRole",
+      "Arn"
+     ]
+    },
+    "Code": {
+     "ZipFile": "def handler(event, context):\n    return {}\n"
+    }
+   }
+  },
+  "InputGuardrail": {
+   "Type": "AWS::Bedrock::Guardrail",
+   "Properties": {
+    "Name": "credit-input",
+    "BlockedInputMessaging": "The request was blocked.",
+    "BlockedOutputsMessaging": "The answer was blocked.",
+    "ContentPolicyConfig": {
+     "FiltersConfig": [
+      {
+       "Type": "PROMPT_ATTACK",
+       "InputStrength": "HIGH",
+       "OutputStrength": "NONE"
+      }
+     ]
+    }
+   }
+  },
+  "ContractsBucket": {
+   "Type": "AWS::S3::Bucket"
+  },
+  "ContractsIndex": {
+   "Type": "AWS::Bedrock::KnowledgeBase",
+   "Properties": {
+    "Name": "contracts",
+    "RoleArn": {
+     "Fn::GetAtt": [
+      "AgentRole",
+      "Arn"
+     ]
+    },
+    "KnowledgeBaseConfiguration": {
+     "Type": "VECTOR"
+    }
+   }
+  },
+  "ContractDocuments": {
+   "Type": "AWS::Bedrock::DataSource",
+   "Properties": {
+    "Name": "contract-documents",
+    "KnowledgeBaseId": {
+     "Fn::GetAtt": [
+      "ContractsIndex",
+      "KnowledgeBaseId"
+     ]
+    },
+    "DataSourceConfiguration": {
+     "Type": "S3",
+     "S3Configuration": {
+      "BucketArn": {
+       "Fn::GetAtt": [
+        "ContractsBucket",
+        "Arn"
+       ]
+      }
+     }
+    }
+   }
+  },
+  "MarketNews": {
+   "Type": "AWS::Bedrock::DataSource",
+   "Properties": {
+    "Name": "market-news",
+    "KnowledgeBaseId": {
+     "Ref": "ContractsIndex"
+    },
+    "DataSourceConfiguration": {
+     "Type": "WEB",
+     "WebConfiguration": {
+      "SourceConfiguration": {
+       "UrlConfiguration": {
+        "SeedUrls": [
+         {
+          "Url": "https://news.example.com/fleet?source=wardscape"
+         }
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  "CreditAssistant": {
+   "Type": "AWS::Bedrock::Agent",
+   "Properties": {
+    "AgentName": "credit-assistant",
+    "FoundationModel": "anthropic.claude-example-v1",
+    "AgentResourceRoleArn": {
+     "Fn::GetAtt": [
+      "AgentRole",
+      "Arn"
+     ]
+    },
+    "Instruction": "Answer questions about fleet financing contracts and change credit terms.",
+    "GuardrailConfiguration": {
+     "GuardrailIdentifier": {
+      "Fn::GetAtt": [
+       "InputGuardrail",
+       "GuardrailId"
+      ]
+     },
+     "GuardrailVersion": "DRAFT"
+    },
+    "KnowledgeBases": [
+     {
+      "KnowledgeBaseId": {
+       "Fn::GetAtt": [
+        "ContractsIndex",
+        "KnowledgeBaseId"
+       ]
+      },
+      "Description": "Contracts and market news"
+     }
+    ],
+    "ActionGroups": [
+     {
+      "ActionGroupName": "contracts",
+      "ActionGroupExecutor": {
+       "Lambda": {
+        "Fn::GetAtt": [
+         "ContractFunction",
+         "Arn"
+        ]
+       }
+      },
+      "FunctionSchema": {
+       "Functions": [
+        {
+         "Name": "lookup_contract",
+         "RequireConfirmation": "DISABLED"
+        },
+        {
+         "Name": "update_credit_terms",
+         "RequireConfirmation": "ENABLED"
+        }
+       ]
+      }
+     },
+     {
+      "ActionGroupName": "ask-user",
+      "ParentActionGroupSignature": "AMAZON.UserInput"
+     }
+    ]
+   }
+  },
+  "ReportAssistant": {
+   "Type": "AWS::Bedrock::Agent",
+   "Properties": {
+    "AgentName": {
+     "Fn::Sub": "${Environment}-report-assistant"
+    },
+    "FoundationModel": "anthropic.claude-example-v1",
+    "AgentResourceRoleArn": {
+     "Fn::GetAtt": [
+      "AgentRole",
+      "Arn"
+     ]
+    },
+    "Instruction": "Prepare portfolio reports and send them to the finance team.",
+    "KnowledgeBases": [
+     {
+      "KnowledgeBaseId": {
+       "Ref": "ContractsIndex"
+      },
+      "Description": "Contracts and market news"
+     }
+    ],
+    "ActionGroups": [
+     {
+      "ActionGroupName": "analysis",
+      "ParentActionGroupSignature": "AMAZON.CodeInterpreter"
+     },
+     {
+      "ActionGroupName": "send-report",
+      "ActionGroupExecutor": {
+       "CustomControl": "RETURN_CONTROL"
+      },
+      "FunctionSchema": {
+       "Functions": [
+        {
+         "Name": "send_email"
+        }
+       ]
+      }
+     }
+    ]
+   }
+  }
+ }
+}

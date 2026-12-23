@@ -1,0 +1,298 @@
+{
+  "schema_version": "0.7",
+  "collected_at": "2026-12-22T22:25:45.930540Z",
+  "source": "cloudformation:template.yaml",
+  "nodes": [
+    {
+      "id": "agent/CreditAssistant",
+      "name": "credit-assistant",
+      "provenance": "declared",
+      "kind": "agent",
+      "audit_logging": null
+    },
+    {
+      "id": "agent/ReportAssistant",
+      "name": "ReportAssistant",
+      "provenance": "declared",
+      "kind": "agent",
+      "audit_logging": null
+    },
+    {
+      "id": "app/template",
+      "name": "template",
+      "provenance": "declared",
+      "kind": "ai_application"
+    },
+    {
+      "id": "identity/AgentRole",
+      "name": "credit-agents",
+      "provenance": "declared",
+      "kind": "identity"
+    },
+    {
+      "id": "identity/ContractToolRole",
+      "name": "contract-tool",
+      "provenance": "declared",
+      "kind": "identity"
+    },
+    {
+      "id": "index/ContractsIndex",
+      "name": "contracts",
+      "provenance": "declared",
+      "kind": "knowledge_source",
+      "key_access_enabled": null,
+      "tenant_isolation": null,
+      "per_user_authorization": null,
+      "separates_untrusted_content": null
+    },
+    {
+      "id": "input/MarketNews",
+      "name": "web: news.example.com",
+      "provenance": "declared",
+      "kind": "external_input",
+      "trust": "untrusted"
+    },
+    {
+      "id": "model/CreditAssistant",
+      "name": "anthropic.claude-example-v1 for credit-assistant",
+      "provenance": "declared",
+      "kind": "model_deployment",
+      "prompt_attack_filter": true,
+      "key_access_enabled": null
+    },
+    {
+      "id": "model/ReportAssistant",
+      "name": "anthropic.claude-example-v1 for ReportAssistant",
+      "provenance": "declared",
+      "kind": "model_deployment",
+      "prompt_attack_filter": false,
+      "key_access_enabled": null
+    },
+    {
+      "id": "store/ContractsBucket",
+      "name": "ContractsBucket",
+      "provenance": "declared",
+      "kind": "data_store",
+      "sensitivity": null
+    },
+    {
+      "id": "tool/CreditAssistant/contracts",
+      "name": "contracts",
+      "provenance": "declared",
+      "kind": "tool",
+      "effect": null,
+      "origin": "application",
+      "per_user_authorization": null,
+      "file_access": null,
+      "network_access": null,
+      "call_logging": null,
+      "caller_authentication": null
+    },
+    {
+      "id": "tool/ReportAssistant/analysis",
+      "name": "analysis",
+      "provenance": "declared",
+      "kind": "tool",
+      "effect": "code_execution",
+      "origin": "platform",
+      "per_user_authorization": null,
+      "file_access": null,
+      "network_access": null,
+      "call_logging": null,
+      "caller_authentication": null
+    },
+    {
+      "id": "tool/ReportAssistant/send-report",
+      "name": "send-report",
+      "provenance": "declared",
+      "kind": "tool",
+      "effect": null,
+      "origin": "application",
+      "per_user_authorization": null,
+      "file_access": null,
+      "network_access": null,
+      "call_logging": null,
+      "caller_authentication": null
+    }
+  ],
+  "edges": [
+    {
+      "source": "agent/CreditAssistant",
+      "target": "identity/AgentRole",
+      "kind": "runs_as",
+      "provenance": "declared",
+      "access": null,
+      "approval": null
+    },
+    {
+      "source": "agent/CreditAssistant",
+      "target": "index/ContractsIndex",
+      "kind": "retrieves_from",
+      "provenance": "declared",
+      "access": null,
+      "approval": null
+    },
+    {
+      "source": "agent/CreditAssistant",
+      "target": "model/CreditAssistant",
+      "kind": "uses_model",
+      "provenance": "declared",
+      "access": null,
+      "approval": null
+    },
+    {
+      "source": "agent/CreditAssistant",
+      "target": "tool/CreditAssistant/contracts",
+      "kind": "can_invoke",
+      "provenance": "declared",
+      "access": null,
+      "approval": "some_calls"
+    },
+    {
+      "source": "agent/ReportAssistant",
+      "target": "identity/AgentRole",
+      "kind": "runs_as",
+      "provenance": "declared",
+      "access": null,
+      "approval": null
+    },
+    {
+      "source": "agent/ReportAssistant",
+      "target": "index/ContractsIndex",
+      "kind": "retrieves_from",
+      "provenance": "declared",
+      "access": null,
+      "approval": null
+    },
+    {
+      "source": "agent/ReportAssistant",
+      "target": "model/ReportAssistant",
+      "kind": "uses_model",
+      "provenance": "declared",
+      "access": null,
+      "approval": null
+    },
+    {
+      "source": "agent/ReportAssistant",
+      "target": "tool/ReportAssistant/analysis",
+      "kind": "can_invoke",
+      "provenance": "declared",
+      "access": null,
+      "approval": null
+    },
+    {
+      "source": "agent/ReportAssistant",
+      "target": "tool/ReportAssistant/send-report",
+      "kind": "can_invoke",
+      "provenance": "declared",
+      "access": null,
+      "approval": null
+    },
+    {
+      "source": "app/template",
+      "target": "agent/CreditAssistant",
+      "kind": "contains",
+      "provenance": "declared",
+      "access": null,
+      "approval": null
+    },
+    {
+      "source": "app/template",
+      "target": "agent/ReportAssistant",
+      "kind": "contains",
+      "provenance": "declared",
+      "access": null,
+      "approval": null
+    },
+    {
+      "source": "index/ContractsIndex",
+      "target": "input/MarketNews",
+      "kind": "ingests",
+      "provenance": "declared",
+      "access": null,
+      "approval": null
+    },
+    {
+      "source": "index/ContractsIndex",
+      "target": "store/ContractsBucket",
+      "kind": "ingests",
+      "provenance": "declared",
+      "access": null,
+      "approval": null
+    },
+    {
+      "source": "tool/CreditAssistant/contracts",
+      "target": "identity/ContractToolRole",
+      "kind": "runs_as",
+      "provenance": "declared",
+      "access": null,
+      "approval": null
+    }
+  ],
+  "gaps": [
+    {
+      "scope": "agent/CreditAssistant.inputs",
+      "reason": "not stated in the Bedrock configuration"
+    },
+    {
+      "scope": "agent/CreditAssistant.users",
+      "reason": "not stated in the Bedrock configuration"
+    },
+    {
+      "scope": "agent/ReportAssistant.inputs",
+      "reason": "not stated in the Bedrock configuration"
+    },
+    {
+      "scope": "agent/ReportAssistant.users",
+      "reason": "not stated in the Bedrock configuration"
+    },
+    {
+      "scope": "identity/AgentRole.roles",
+      "reason": "a bucket policy can grant more and is not read"
+    },
+    {
+      "scope": "identity/ContractToolRole.roles",
+      "reason": "a bucket policy can grant more and is not read"
+    },
+    {
+      "scope": "tool/CreditAssistant/contracts.reads",
+      "reason": "not stated in the Bedrock configuration"
+    },
+    {
+      "scope": "tool/CreditAssistant/contracts.sends_to",
+      "reason": "not stated in the Bedrock configuration"
+    },
+    {
+      "scope": "tool/CreditAssistant/contracts.writes",
+      "reason": "not stated in the Bedrock configuration"
+    },
+    {
+      "scope": "tool/ReportAssistant/analysis.reads",
+      "reason": "not stated in the Bedrock configuration"
+    },
+    {
+      "scope": "tool/ReportAssistant/analysis.sends_to",
+      "reason": "not stated in the Bedrock configuration"
+    },
+    {
+      "scope": "tool/ReportAssistant/analysis.writes",
+      "reason": "not stated in the Bedrock configuration"
+    },
+    {
+      "scope": "tool/ReportAssistant/send-report.identity",
+      "reason": "the application runs the calls"
+    },
+    {
+      "scope": "tool/ReportAssistant/send-report.reads",
+      "reason": "not stated in the Bedrock configuration"
+    },
+    {
+      "scope": "tool/ReportAssistant/send-report.sends_to",
+      "reason": "not stated in the Bedrock configuration"
+    },
+    {
+      "scope": "tool/ReportAssistant/send-report.writes",
+      "reason": "not stated in the Bedrock configuration"
+    }
+  ]
+}

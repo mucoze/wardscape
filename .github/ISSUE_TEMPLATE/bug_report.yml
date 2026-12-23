@@ -1,0 +1,29 @@
+name: Bug report
+description: wardscape crashes, gives a wrong result or misreads an input
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not report a vulnerability here; follow SECURITY.md. Remove real infrastructure details,
+        prompts, document contents and secrets from anything you attach.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The package version or the commit.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The command you ran and a minimal manifest or snapshot.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual result
+    validations:
+      required: true

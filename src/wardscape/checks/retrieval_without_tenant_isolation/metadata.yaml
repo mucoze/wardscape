@@ -1,0 +1,9 @@
+id: retrieval_without_tenant_isolation
+title: Retrieval must be limited to the tenant of the caller
+severity: high
+description: >-
+  An agent retrieves from a source that holds content of several tenants, and nothing outside the
+  model limits results to the caller. One tenant may receive another tenant's content.
+remediation: >-
+  Derive the tenant from the authenticated session and apply it as a mandatory filter in the
+  retrieval service, or keep a separate index for each tenant. Do not let the model set the filter.

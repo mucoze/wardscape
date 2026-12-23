@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pyright
+      - run: uv run pytest
+      - name: Validate SARIF output against the official schema
+        run: |
+          uv run wardscape scan examples/fleet-finance/wardscape.yaml -f sarif --accept examples/fleet-finance/accepted-risks.yaml > report.sarif
+          uvx check-jsonschema==0.40.0 --schemafile "$(jq -r '.["$schema"]' report.sarif)" report.sarif
+      - name: Validate JSON output against the published schemas
+        run: |
+          uv run wardscape scan examples/fleet-finance/wardscape.yaml -f json --accept examples/fleet-finance/accepted-risks.yaml > report.json
+          uv run wardscape diff examples/fleet-finance/vulnerable.json examples/fleet-finance/hardened.json -f json --accept examples/fleet-finance/accepted-risks.yaml > diff.json
+          uvx check-jsonschema==0.40.0 --schemafile schemas/report.schema.json report.json
+          uvx check-jsonschema==0.40.0 --schemafile schemas/diff.schema.json diff.json
+
+  dependencies:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Check for known vulnerabilities
+        run: |
+          uv sync --locked
+          uv run pip-audit --skip-editable
+      - name: Check licenses of runtime dependencies
+        run: |
+          uv sync --locked --no-dev --all-extras
+          uvx pip-licenses==5.5.5 --python .venv/bin/python --partial-match --allow-only "Apache;BSD;MIT;PSF;ISC"

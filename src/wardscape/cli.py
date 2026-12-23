@@ -1,0 +1,261 @@
+"""Command-line interface."""
+
+import json
+from collections.abc import Callable
+from datetime import date
+from enum import StrEnum
+from pathlib import Path
+from typing import Annotated, Any
+
+import typer
+
+from wardscape import __version__
+from wardscape.accept import apply_acceptances
+from wardscape.checks.registry import load_rules
+from wardscape.collectors.acceptance import load_acceptances
+from wardscape.collectors.base import CollectionError, Collector
+from wardscape.collectors.bedrock_account import BedrockAccountCollector
+from wardscape.collectors.cloudformation import CloudFormationCollector
+from wardscape.collectors.evidence import load_evidence
+from wardscape.collectors.fixture import FixtureCollector
+from wardscape.collectors.manifest import ManifestCollector
+from wardscape.collectors.prowler import load_prowler
+from wardscape.collectors.supplement import supplement
+from wardscape.diff import Diff, compare
+from wardscape.engine import Report, analyze
+from wardscape.model.acceptance import Acceptance
+from wardscape.model.finding import Severity
+from wardscape.model.snapshot import Snapshot
+from wardscape.reporting.html import render_html
+from wardscape.reporting.sarif import render_sarif
+from wardscape.reporting.text import render_diff, render_text, sanitize
+
+app = typer.Typer(
+    help="Find attack paths from untrusted input to critical systems in AI applications.",
+    no_args_is_help=True,
+    pretty_exceptions_enable=False,
+)
+collect_app = typer.Typer(
+    help="Build a snapshot from configuration files.",
+    no_args_is_help=True,
+    pretty_exceptions_enable=False,
+)
+app.add_typer(collect_app, name="collect")
+
+
+class OutputFormat(StrEnum):
+    TEXT = "text"
+    JSON = "json"
+    SARIF = "sarif"
+    HTML = "html"
+
+
+class DiffFormat(StrEnum):
+    TEXT = "text"
+    JSON = "json"
+
+
+def _today() -> date:
+    return date.today()
+
+
+def _read_acceptances(path: Path | None) -> tuple[Acceptance, ...] | None:
+    if path is None:
+        return None
+    try:
+        return load_acceptances(path)
+    except CollectionError as error:
+        typer.echo(f"error: {sanitize(str(error))}", err=True)
+        raise typer.Exit(2) from error
+
+
+def _analyze(
+    path: Path,
+    evidence: Path | None = None,
+    prowler: list[Path] | None = None,
+    acceptances: tuple[Acceptance, ...] | None = None,
+) -> Report:
+    is_manifest = path.suffix.lower() in {".yaml", ".yml"}
+    collector = (ManifestCollector if is_manifest else FixtureCollector)(path)
+    try:
+        external = tuple(result for item in prowler or [] for result in load_prowler(item))
+        report = analyze(
+            collector.collect(), load_evidence(evidence) if evidence else None, external
+        )
+    except CollectionError as error:
+        typer.echo(f"error: {sanitize(str(error))}", err=True)
+        raise typer.Exit(2) from error
+    return report if acceptances is None else apply_acceptances(report, acceptances, _today())
+
+
+_ACCEPT_HELP = (
+    "Accepted risks (.yaml): failures that a named owner keeps until an expiry date. "
+    "They stay listed and counted as accepted, and do not count towards --fail-on."
+)
+
+
+@app.command()
+def scan(
+    path: Annotated[Path, typer.Argument(help="Manifest (.yaml, .yml) or snapshot (.json).")],
+    output_format: Annotated[
+        OutputFormat, typer.Option("--format", "-f", help="Output format.")
+    ] = OutputFormat.TEXT,
+    fail_on: Annotated[
+        Severity | None,
+        typer.Option(help="Exit with code 1 if a finding has at least this severity."),
+    ] = None,
+    fail_on_unknown: Annotated[
+        bool,
+        typer.Option("--fail-on-unknown", help="Exit with code 1 if the analysis is incomplete."),
+    ] = False,
+    evidence: Annotated[
+        Path | None,
+        typer.Option(help="Attack test results (.json) to show next to the findings."),
+    ] = None,
+    prowler: Annotated[
+        list[Path] | None,
+        typer.Option(
+            help="Prowler JSON-OCSF output to show next to the findings. May be repeated."
+        ),
+    ] = None,
+    accept: Annotated[Path | None, typer.Option(help=_ACCEPT_HELP)] = None,
+) -> None:
+    """Analyze a manifest or snapshot. Exits with 2 if a file cannot be read."""
+    report = _analyze(path, evidence, prowler, _read_acceptances(accept))
+    match output_format:
+        case OutputFormat.TEXT:
+            typer.echo(render_text(report))
+        case OutputFormat.JSON:
+            typer.echo(report.model_dump_json(indent=2, ensure_ascii=True))
+        case OutputFormat.SARIF:
+            typer.echo(render_sarif(report, load_rules(), path))
+        case OutputFormat.HTML:
+            typer.echo(render_html(report))
+
+    failed = fail_on is not None and report.fails_at(fail_on)
+    if failed or (fail_on_unknown and report.is_incomplete):
+        raise typer.Exit(1)
+
+
+@app.command()
+def diff(
+    before: Annotated[Path, typer.Argument(help="Earlier manifest or snapshot.")],
+    after: Annotated[Path, typer.Argument(help="Later manifest or snapshot.")],
+    output_format: Annotated[
+        DiffFormat, typer.Option("--format", "-f", help="Output format.")
+    ] = DiffFormat.TEXT,
+    fail_on: Annotated[
+        Severity | None,
+        typer.Option(help="Exit with code 1 if an introduced finding has at least this severity."),
+    ] = None,
+    accept: Annotated[Path | None, typer.Option(help=_ACCEPT_HELP)] = None,
+) -> None:
+    """Show which failures appeared or disappeared between two files."""
+    acceptances = _read_acceptances(accept)
+    changes = compare(
+        _analyze(before, acceptances=acceptances), _analyze(after, acceptances=acceptances)
+    )
+    if output_format is DiffFormat.JSON:
+        typer.echo(changes.model_dump_json(indent=2, ensure_ascii=True))
+    else:
+        typer.echo(render_diff(changes))
+    if fail_on is not None and changes.introduces_at(fail_on):
+        raise typer.Exit(1)
+
+
+def _collect(
+    make_collector: Callable[[], Collector], manifest: Path | None, output: Path | None
+) -> None:
+    try:
+        snapshot = make_collector().collect()
+        if manifest is not None:
+            snapshot = supplement(snapshot, ManifestCollector(manifest).collect())
+    except CollectionError as error:
+        typer.echo(f"error: {sanitize(str(error))}", err=True)
+        raise typer.Exit(2) from error
+    content = snapshot.model_dump_json(indent=2, ensure_ascii=True)
+    if output is None:
+        typer.echo(content)
+    else:
+        output.write_text(f"{content}\n", encoding="utf-8")
+
+
+_Output = Annotated[
+    Path | None,
+    typer.Option("--output", "-o", help="Write the snapshot here instead of printing it."),
+]
+_Manifest = Annotated[
+    Path | None,
+    typer.Option(help="Manifest (.yaml) that states what the collector cannot see."),
+]
+
+
+@collect_app.command("cloudformation")
+def collect_cloudformation(
+    template: Annotated[Path, typer.Argument(help="CloudFormation template (.json, .yaml).")],
+    output: _Output = None,
+    manifest: _Manifest = None,
+) -> None:
+    """Read Amazon Bedrock resources from a template. Exits with 2 if a file cannot be read."""
+    _collect(lambda: CloudFormationCollector(template), manifest, output)
+
+
+@collect_app.command("bedrock")
+def collect_bedrock(
+    region: Annotated[
+        list[str],
+        typer.Option(help="AWS region to read, such as eu-central-1. Repeat for several regions."),
+    ],
+    profile: Annotated[
+        str | None, typer.Option(help="Named AWS profile. Default: the standard credential chain.")
+    ] = None,
+    output: _Output = None,
+    manifest: _Manifest = None,
+) -> None:
+    """Read Amazon Bedrock agents from an AWS account, read-only. Needs wardscape[aws].
+
+    Exits with 2 if boto3 is missing, the credentials do not work, no region can be read or a file
+    cannot be read. A region that cannot be read while others can becomes a gap.
+    """
+    _collect(lambda: BedrockAccountCollector(region, profile), manifest, output)
+
+
+class SchemaKind(StrEnum):
+    SNAPSHOT = "snapshot"
+    REPORT = "report"
+    DIFF = "diff"
+
+
+def _open_objects(document: dict[str, Any]) -> dict[str, Any]:
+    """Drop `additionalProperties: false`, so a later additive key does not fail old validators."""
+
+    def keep(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        return {
+            key: value for key, value in pairs if (key, value) != ("additionalProperties", False)
+        }
+
+    return json.loads(json.dumps(document), object_pairs_hook=keep)
+
+
+@app.command()
+def schema(
+    kind: Annotated[
+        SchemaKind, typer.Argument(help="Which document: snapshot, report or diff.")
+    ] = SchemaKind.SNAPSHOT,
+) -> None:
+    """Print the JSON Schema for snapshot files, or for `scan -f json` and `diff -f json` output."""
+    # Output schemas use serialization mode so that the computed fingerprint is described.
+    match kind:
+        case SchemaKind.SNAPSHOT:
+            document = Snapshot.model_json_schema()
+        case SchemaKind.REPORT:
+            document = _open_objects(Report.model_json_schema(mode="serialization"))
+        case SchemaKind.DIFF:
+            document = _open_objects(Diff.model_json_schema(mode="serialization"))
+    typer.echo(json.dumps(document, indent=2))
+
+
+@app.command()
+def version() -> None:
+    """Print the installed version."""
+    typer.echo(__version__)

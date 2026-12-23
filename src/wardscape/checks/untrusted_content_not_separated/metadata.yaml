@@ -1,0 +1,9 @@
+id: untrusted_content_not_separated
+title: Untrusted content must stay distinguishable after indexing
+severity: medium
+description: >-
+  A knowledge source mixes content from untrusted inputs with other content. After retrieval, the
+  application cannot tell them apart, so hidden instructions look like trusted knowledge.
+remediation: >-
+  Store untrusted content in a separate index or attach a trust label that the ingestion service
+  sets. Use it after retrieval to restrict tools. Labels reduce the risk but do not stop injection.

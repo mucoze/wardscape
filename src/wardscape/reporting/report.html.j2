@@ -1,0 +1,134 @@
+{% macro card(finding, related) %}
+<article>
+  <p class="label {{ finding.severity if finding.status == 'fail' else 'unknown' }}">
+    {{ finding.severity if finding.status == "fail" else "unknown" }}
+  </p>
+  <h3>{{ finding.title }}</h3>
+  <p>{{ finding.message }}</p>
+  {% if finding.path %}
+  <ol class="path" aria-label="Path">
+    {% for step in finding.path %}
+    <li><strong>{{ step.node_name }}</strong>
+      <small>{{ step.node_kind.replace("_", " ") }}, {{ step.node_provenance }}
+      {%- if step.link_provenance %}; link {{ step.link_provenance }}{% endif %}</small></li>
+    {% endfor %}
+  </ol>
+  {% endif %}
+  {% for test in finding.evidence %}
+  <p><strong>Test:</strong> {{ test | describe_test }}</p>
+  {% endfor %}
+  {% if finding.acceptance %}
+  <p><strong>Accepted:</strong> {{ finding.acceptance | describe_acceptance }}</p>
+  {% endif %}
+  {% for item in related %}
+  <p><strong>Prowler:</strong> {{ item | describe_external }}</p>
+  {% endfor %}
+  <p><strong>Fix:</strong> {{ finding.remediation }}</p>
+  <footer>
+    {% for reference in finding.references %}{{ reference }}<br>{% endfor %}
+    <code>{{ finding.rule_id }}</code> <code>{{ finding.fingerprint }}</code>
+  </footer>
+</article>
+{% endmacro %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>wardscape report: {{ report.snapshot_source }}</title>
+<style>
+:root { color-scheme: light dark; --text: #1c2330; --muted: #566072; --page: #f6f7f9;
+  --card: #fff; --line: #d9dee6; --critical: #a3123a; --high: #b23c00; --medium: #7a5900;
+  --low: #35618a; --unknown: #5b5f97; --pass: #1f6b45; }
+@media (prefers-color-scheme: dark) { :root { --text: #e5e9f0; --muted: #a0a9b8; --page: #12161d;
+  --card: #1a2029; --line: #333c4a; --critical: #ff8aa5; --high: #ffa070; --medium: #e8c15a;
+  --low: #8fc0ee; --unknown: #b3b6f2; --pass: #7fd1a6; } }
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 60rem; padding: 2rem 1rem 4rem; background: var(--page);
+  color: var(--text); font: 1rem/1.55 system-ui, sans-serif; overflow-wrap: anywhere; }
+h1 { margin: 0; font-size: 1.6rem; } h2 { margin: 2.5rem 0 .75rem; font-size: 1.2rem; }
+h3 { margin: .15rem 0 .5rem; font-size: 1.05rem; } p { margin: 0 0 .75rem; }
+small, footer, .meta { color: var(--muted); font-size: .85rem; }
+dl { display: flex; flex-wrap: wrap; gap: .5rem 2.5rem; margin: 1.25rem 0 0; }
+dl div { display: flex; flex-direction: column-reverse; } dt { color: var(--muted); }
+dd { margin: 0; font-size: 1.8rem; font-weight: 650; line-height: 1.2; }
+article { margin-bottom: 1rem; padding: 1rem 1.25rem; border: 1px solid var(--line);
+  border-radius: 8px; background: var(--card); }
+.label { margin: 0; font-size: .85rem; font-weight: 650; text-transform: capitalize; }
+.critical { color: var(--critical); } .high { color: var(--high); } .medium { color: var(--medium); }
+.low { color: var(--low); } .unknown { color: var(--unknown); } .pass { color: var(--pass); }
+.path { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 .75rem; padding: 0; list-style: none; }
+.path li { padding: .35rem .65rem; border: 1px solid var(--line); border-radius: 6px; }
+.path li + li::before { content: "\2192\00a0"; color: var(--muted); }
+.path small { display: block; }
+code { font-size: .8rem; margin-right: .75rem; }
+@media print { body { max-width: none; } article { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>{{ report.snapshot_source }}</h1>
+  <p class="meta">{{ report.resource_count }} resources, described as of
+    {{ report.snapshot_collected_at.strftime("%Y-%m-%d") }}. wardscape {{ report.tool_version }}.</p>
+  <dl>
+    <div><dt>Failed</dt><dd>{{ failed | length }}</dd></div>
+    <div><dt>Unknown</dt><dd>{{ unknown | length }}</dd></div>
+    {% if report.acceptances_read %}
+    <div><dt>Accepted</dt><dd>{{ accepted | length }}</dd></div>
+    {% endif %}
+    <div><dt>Passed</dt><dd>{{ passed | length }}</dd></div>
+    <div><dt>Collection gaps</dt><dd>{{ report.gaps | length }}</dd></div>
+  </dl>
+</header>
+<main>
+{% if not report.findings %}
+<p>No rule applied to this snapshot. This is not evidence of safety.</p>
+{% endif %}
+{% if report.evidence_issues %}
+<h2>Evidence that needs attention</h2>
+<ul>{% for issue in report.evidence_issues %}<li>{{ issue }}</li>{% endfor %}</ul>
+{% endif %}
+{% if report.expired_acceptances or report.unmatched_acceptances %}
+<h2>Accepted risks that need attention</h2>
+<ul>
+{% for item in report.expired_acceptances %}
+<li>Expired on {{ item.expires.isoformat() }}, so the failure counts again: <code>{{ item.fingerprint }}</code> ({{ item.owner }})</li>
+{% endfor %}
+{% for item in report.unmatched_acceptances %}
+<li>No failing finding has this fingerprint: <code>{{ item.fingerprint }}</code> ({{ item.owner }}, until {{ item.expires.isoformat() }})</li>
+{% endfor %}
+</ul>
+{% endif %}
+{% if changes %}
+<h2>Most effective single changes</h2>
+<p>Make these changes in the application first, then update its description.</p>
+<ol>{% for change in changes %}<li>{{ change }}</li>{% endfor %}</ol>
+{% endif %}
+{% if failed %}
+<h2>Failed</h2>
+{% for finding in failed %}{{ card(finding, report.related_external(finding)) }}{% endfor %}
+{% endif %}
+{% if unknown %}
+<h2>Unknown</h2>
+<p>Information is missing, so these rules could not decide.</p>
+{% for finding in unknown %}{{ card(finding, report.related_external(finding)) }}{% endfor %}
+{% endif %}
+{% if external_summary %}
+<h2>Prowler results</h2>
+<p>{{ external_summary }}</p>
+{% if external %}
+<ul>{% for item in external %}<li>{{ item | describe_external }}</li>{% endfor %}</ul>
+{% endif %}
+{% endif %}
+{% if report.gaps %}
+<h2>Collection gaps</h2>
+<ul>{% for gap in report.gaps %}<li>{{ gap.scope }}: {{ gap.reason }}</li>{% endfor %}</ul>
+{% endif %}
+{% if passed %}
+<h2>Passed</h2>
+<ul>{% for finding in passed %}<li>{{ finding.message }}</li>{% endfor %}</ul>
+{% endif %}
+</main>
+</body>
+</html>

@@ -1,0 +1,112 @@
+# Describes the same application as vulnerable.json.
+# Every relationship is stated: an empty list or {} means none, a field that is left out is a gap.
+# A pair such as {send-email: human} states who approves the calls of that tool.
+version: 1
+name: fleet-finance example (vulnerable)
+last_reviewed: 2026-01-01
+
+applications:
+  fleet-finance:
+    name: Fleet finance assistant
+    agents: [credit-assistant, report-assistant]
+
+agents:
+  credit-assistant:
+    name: Credit assistant
+    identity: credit-assistant
+    models: [chat]
+    users: [sales]
+    inputs: [customer-email]
+    knowledge: [contracts]
+    tools:
+      - {lookup-contract: none}
+      - {update-credit-terms: none}
+      - {send-email: none}
+    audit_logging: false
+  report-assistant:
+    name: Report assistant
+    identity: credit-assistant
+    models: [chat]
+    users: []
+    inputs: []
+    knowledge: []
+    tools: [{lookup-contract: none}]
+    audit_logging: false
+
+models:
+  chat:
+    name: Chat model
+    prompt_attack_filter: false
+    key_access_enabled: true
+
+tools:
+  lookup-contract:
+    name: Look up contract
+    origin: application
+    effect: read
+    per_user_authorization: false
+    reads: [contracts]
+    writes: []
+    sends_to: []
+  update-credit-terms:
+    name: Update credit terms
+    origin: application
+    effect: irreversible
+    reads: []
+    writes: [credit-api]
+    sends_to: []
+  send-email:
+    name: Send email
+    origin: application
+    effect: irreversible
+    reads: []
+    writes: []
+    sends_to: [email]
+
+knowledge_sources:
+  contracts:
+    name: Contract index
+    content: [customer-documents, credit-policy]
+    tenant_isolation: not_enforced
+    per_user_authorization: false
+    separates_untrusted_content: false
+    key_access_enabled: true
+
+external_inputs:
+  customer-email:
+    name: Customer email
+    trust: untrusted
+  customer-documents:
+    name: Customer documents
+    trust: untrusted
+  credit-policy:
+    name: Internal credit policy
+    trust: trusted
+
+user_groups:
+  sales:
+    name: Sales staff
+    roles: {}
+
+identities:
+  credit-assistant:
+    name: Credit assistant identity
+    roles:
+      credit-api: admin
+      chat: read
+      data_stores.contracts: read
+      knowledge_sources.contracts: read
+
+data_stores:
+  contracts:
+    name: Contract database
+    sensitivity: confidential
+
+business_systems:
+  credit-api:
+    name: Credit API
+
+external_destinations:
+  email:
+    name: Email recipients
+    recipients_restricted: false

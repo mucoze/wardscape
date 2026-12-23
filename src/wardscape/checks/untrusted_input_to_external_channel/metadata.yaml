@@ -1,0 +1,9 @@
+id: untrusted_input_to_external_channel
+title: Untrusted input must not drive data to external recipients
+severity: high
+description: >-
+  Content controlled by an outside party reaches an agent that can read non-public data and send
+  messages outside the organization. Hidden instructions may cause the agent to disclose that data.
+remediation: >-
+  Limit recipients to an allowlist enforced outside the model, or require human approval for each
+  message. Otherwise, keep untrusted content, non-public data and external sending in separate agents.

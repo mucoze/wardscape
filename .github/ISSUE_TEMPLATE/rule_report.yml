@@ -1,0 +1,32 @@
+name: Rule false positive or false negative
+description: A rule reports a risk that is not there, or misses one
+labels: ["rule"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        If an attacker could use the miss to hide a path deliberately, report it privately as
+        described in SECURITY.md instead.
+  - type: input
+    id: rule
+    attributes:
+      label: Rule identifier
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What went wrong
+      options:
+        - False positive
+        - False negative
+        - Wrong severity or status
+    validations:
+      required: true
+  - type: textarea
+    id: architecture
+    attributes:
+      label: Minimal architecture
+      description: A manifest or snapshot that shows it, with no real names or secrets.
+    validations:
+      required: true

@@ -1,0 +1,31 @@
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+dist/
+build/
+.claude/
+.dev/
+.env
+.env.*
+# Credentials and keys must never be committed.
+*.pem
+*.key
+*.p12
+*.pfx
+# Scan output can describe real infrastructure. Keep it out of the repository.
+/reports/
+# Local validation evidence and logs can name real accounts, paths and resources.
+/evidence/
+*.log
+.coverage.*
+htmlcov/
+.hypothesis/
+# Editor and OS files carry personal paths and settings.
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+*.swp

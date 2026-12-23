@@ -1,0 +1,11 @@
+id: untrusted_input_to_business_write
+title: Untrusted input must not drive writes to business systems
+severity: critical
+description: >-
+  Content controlled by an outside party reaches an agent that can change a business system.
+  Instructions hidden in that content may cause the agent to make unauthorized changes.
+remediation: >-
+  Require human approval for the write tool, or remove the tool from agents that process
+  untrusted content. Checking each call against the end user's own permissions limits the
+  damage, but does not resolve this finding: an injected instruction still causes a change
+  that the user never asked for.

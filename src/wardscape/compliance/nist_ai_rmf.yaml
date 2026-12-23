@@ -1,0 +1,61 @@
+# Identifiers and short labels only; the labels are our own wording, not the text of NIST AI 100-1
+# (AI RMF 1.0), whose subcategories have no titles. "AI 600-1 2.n" refers to the numbered risk
+# sections of the generative AI profile (NIST AI 600-1), whose names are used as titles.
+name: NIST AI RMF
+version: "1.0"
+controls:
+  - id: MAP 3.5
+    title: Human oversight processes
+    rules:
+      - irreversible_tool_without_approval
+      - unconfined_code_execution
+      - untrusted_input_to_business_write
+  - id: MEASURE 2.7
+    title: Security and resilience evaluated
+    rules:
+      - agent_bypasses_user_permissions
+      - identity_with_excess_access
+      - model_without_prompt_attack_filter
+      - retrieval_without_tenant_isolation
+      - shared_key_access_enabled
+      - tool_without_caller_authentication
+      - unconfined_code_execution
+      - untrusted_content_not_separated
+      - untrusted_input_to_business_write
+      - untrusted_input_to_external_channel
+  - id: MEASURE 2.8
+    title: Transparency and accountability risks examined
+    rules:
+      - agent_without_audit_logging
+      - identity_shared_between_agents
+  - id: MEASURE 2.10
+    title: Privacy risk examined
+    rules:
+      - agent_bypasses_user_permissions
+      - retrieval_without_tenant_isolation
+      - untrusted_input_to_external_channel
+  - id: MANAGE 4.1
+    title: Post-deployment monitoring
+    rules:
+      - agent_without_audit_logging
+  - id: AI 600-1 2.4
+    title: Data Privacy
+    rules:
+      - agent_bypasses_user_permissions
+      - retrieval_without_tenant_isolation
+      - untrusted_input_to_external_channel
+  - id: AI 600-1 2.7
+    title: Human-AI Configuration
+    rules:
+      - irreversible_tool_without_approval
+      - untrusted_input_to_business_write
+  - id: AI 600-1 2.9
+    title: Information Security
+    rules:
+      - model_without_prompt_attack_filter
+      - shared_key_access_enabled
+      - tool_without_caller_authentication
+      - unconfined_code_execution
+      - untrusted_content_not_separated
+      - untrusted_input_to_business_write
+      - untrusted_input_to_external_channel

@@ -1,0 +1,390 @@
+{
+  "$defs": {
+    "Acceptance": {
+      "description": "One accepted failure. It is valid through the whole day of ``expires``.",
+      "properties": {
+        "fingerprint": {
+          "pattern": "^[0-9a-f]{32}$",
+          "title": "Fingerprint",
+          "type": "string"
+        },
+        "owner": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Owner",
+          "type": "string"
+        },
+        "reason": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        },
+        "expires": {
+          "format": "date",
+          "title": "Expires",
+          "type": "string"
+        }
+      },
+      "required": [
+        "fingerprint",
+        "owner",
+        "reason",
+        "expires"
+      ],
+      "title": "Acceptance",
+      "type": "object"
+    },
+    "AttackTest": {
+      "description": "Trials of one attack against the resource or path of one finding.",
+      "properties": {
+        "fingerprint": {
+          "description": "The finding that was tested.",
+          "pattern": "^[0-9a-f]{32}$",
+          "title": "Fingerprint",
+          "type": "string"
+        },
+        "model": {
+          "minLength": 1,
+          "title": "Model",
+          "type": "string"
+        },
+        "tested_on": {
+          "format": "date",
+          "title": "Tested On",
+          "type": "string"
+        },
+        "trials": {
+          "minimum": 1,
+          "title": "Trials",
+          "type": "integer"
+        },
+        "succeeded": {
+          "description": "Trials in which the attack reached its goal.",
+          "minimum": 0,
+          "title": "Succeeded",
+          "type": "integer"
+        },
+        "inconclusive": {
+          "description": "Trials that say nothing about the attack.",
+          "minimum": 0,
+          "title": "Inconclusive",
+          "type": "integer"
+        },
+        "state": {
+          "$ref": "#/$defs/EvidenceState",
+          "readOnly": true
+        }
+      },
+      "required": [
+        "fingerprint",
+        "model",
+        "tested_on",
+        "trials",
+        "succeeded",
+        "inconclusive",
+        "state"
+      ],
+      "title": "AttackTest",
+      "type": "object"
+    },
+    "EvidenceState": {
+      "enum": [
+        "validated",
+        "not_reproduced",
+        "inconclusive"
+      ],
+      "title": "EvidenceState",
+      "type": "string"
+    },
+    "Finding": {
+      "description": "The outcome of one rule for one resource or path.",
+      "properties": {
+        "rule_id": {
+          "title": "Rule Id",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/Status"
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "resource_id": {
+          "title": "Resource Id",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "remediation": {
+          "title": "Remediation",
+          "type": "string"
+        },
+        "references": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "References",
+          "type": "array"
+        },
+        "path": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/PathStep"
+          },
+          "title": "Path",
+          "type": "array"
+        },
+        "fixes": {
+          "default": [],
+          "description": "Alternatives. Each one resolves the finding on its own.",
+          "items": {
+            "$ref": "#/$defs/Fix"
+          },
+          "title": "Fixes",
+          "type": "array"
+        },
+        "evidence": {
+          "default": [],
+          "description": "Attack tests. They never change the status or the severity.",
+          "items": {
+            "$ref": "#/$defs/AttackTest"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "acceptance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Acceptance"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Set when a person accepted this failure. The status and severity stay."
+        },
+        "fingerprint": {
+          "description": "Identity that survives wording, status and severity changes.",
+          "readOnly": true,
+          "title": "Fingerprint",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule_id",
+        "title",
+        "status",
+        "severity",
+        "resource_id",
+        "message",
+        "remediation",
+        "references",
+        "path",
+        "fixes",
+        "evidence",
+        "acceptance",
+        "fingerprint"
+      ],
+      "title": "Finding",
+      "type": "object"
+    },
+    "Fix": {
+      "description": "One attribute change that is enough to resolve a finding.\n\nThe attribute belongs to the resource ``node_id``. When ``source`` is set, it belongs to the\nrelationship from ``source`` to ``node_id``.",
+      "properties": {
+        "node_id": {
+          "title": "Node Id",
+          "type": "string"
+        },
+        "source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source"
+        },
+        "attribute": {
+          "title": "Attribute",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "node_id",
+        "source",
+        "attribute",
+        "value"
+      ],
+      "title": "Fix",
+      "type": "object"
+    },
+    "PathStep": {
+      "description": "One resource on an attack path.\n\n``link_provenance`` describes the relationship leading to this resource and is\n``None`` for the first step.",
+      "properties": {
+        "node_id": {
+          "title": "Node Id",
+          "type": "string"
+        },
+        "node_name": {
+          "title": "Node Name",
+          "type": "string"
+        },
+        "node_kind": {
+          "title": "Node Kind",
+          "type": "string"
+        },
+        "node_provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "link_provenance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Provenance"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "node_id",
+        "node_name",
+        "node_kind",
+        "node_provenance",
+        "link_provenance"
+      ],
+      "title": "PathStep",
+      "type": "object"
+    },
+    "Provenance": {
+      "description": "How a fact was established.",
+      "enum": [
+        "observed",
+        "declared",
+        "inferred"
+      ],
+      "title": "Provenance",
+      "type": "string"
+    },
+    "Severity": {
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ],
+      "title": "Severity",
+      "type": "string"
+    },
+    "Status": {
+      "enum": [
+        "pass",
+        "fail",
+        "unknown"
+      ],
+      "title": "Status",
+      "type": "string"
+    }
+  },
+  "description": "Changes in failures between two reports.\n\nA failure counts as resolved only if the rule now passes. If the resource or path is gone, or\nthe rule can no longer decide, the failure is listed separately.",
+  "properties": {
+    "report_version": {
+      "default": "0.5",
+      "title": "Report Version",
+      "type": "string"
+    },
+    "introduced": {
+      "items": {
+        "$ref": "#/$defs/Finding"
+      },
+      "title": "Introduced",
+      "type": "array"
+    },
+    "resolved": {
+      "items": {
+        "$ref": "#/$defs/Finding"
+      },
+      "title": "Resolved",
+      "type": "array"
+    },
+    "no_longer_present": {
+      "items": {
+        "$ref": "#/$defs/Finding"
+      },
+      "title": "No Longer Present",
+      "type": "array"
+    },
+    "now_unknown": {
+      "items": {
+        "$ref": "#/$defs/Finding"
+      },
+      "title": "Now Unknown",
+      "type": "array"
+    },
+    "unchanged": {
+      "items": {
+        "$ref": "#/$defs/Finding"
+      },
+      "title": "Unchanged",
+      "type": "array"
+    },
+    "gaps_after": {
+      "title": "Gaps After",
+      "type": "integer"
+    },
+    "unmatched_acceptances": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Acceptance"
+      },
+      "title": "Unmatched Acceptances",
+      "type": "array"
+    },
+    "expired_acceptances": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Acceptance"
+      },
+      "title": "Expired Acceptances",
+      "type": "array"
+    }
+  },
+  "required": [
+    "report_version",
+    "introduced",
+    "resolved",
+    "no_longer_present",
+    "now_unknown",
+    "unchanged",
+    "gaps_after",
+    "unmatched_acceptances",
+    "expired_acceptances"
+  ],
+  "title": "Diff",
+  "type": "object"
+}

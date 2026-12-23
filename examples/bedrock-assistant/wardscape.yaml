@@ -1,0 +1,58 @@
+# States what template.yaml cannot show. Each key is the id of a collected resource without its
+# prefix, as the gap lines of a report show it: agents.CreditAssistant describes
+# agent/CreditAssistant. Collect both with:
+#   wardscape collect cloudformation template.yaml --manifest wardscape.yaml
+version: 1
+last_reviewed: 2026-12-21
+name: credit-assistant
+
+agents:
+  CreditAssistant:
+    users: [brokers]
+    inputs: [customer-email]
+  ReportAssistant:
+    users: [analysts]
+    inputs: []
+
+tools:
+  CreditAssistant/contracts:
+    effect: write
+    reads: [contracts-db]
+    writes: [credit-api]
+    sends_to: []
+  ReportAssistant/analysis:
+    reads: []
+    writes: []
+    sends_to: []
+  ReportAssistant/send-report:
+    effect: irreversible
+    identity: mailer
+    reads: []
+    writes: []
+    sends_to: [finance-team]
+
+identities:
+  AgentRole:
+    roles: {contracts-db: read}
+  ContractToolRole:
+    roles: {contracts-db: read, credit-api: write}
+  mailer:
+    roles: {}
+
+user_groups:
+  brokers:
+    roles: {}
+  analysts:
+    roles: {contracts-db: read}
+
+external_inputs:
+  customer-email: {name: Customer email, trust: untrusted}
+
+data_stores:
+  contracts-db: {name: Contract database, sensitivity: confidential}
+
+business_systems:
+  credit-api: {name: Credit API}
+
+external_destinations:
+  finance-team: {name: Finance team mailbox, recipients_restricted: true}

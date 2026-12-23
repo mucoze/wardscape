@@ -1,0 +1,845 @@
+{
+  "$defs": {
+    "AIApplication": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "kind": {
+          "const": "ai_application",
+          "default": "ai_application",
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "provenance"
+      ],
+      "title": "AIApplication",
+      "type": "object"
+    },
+    "AccessLevel": {
+      "enum": [
+        "read",
+        "write",
+        "admin"
+      ],
+      "title": "AccessLevel",
+      "type": "string"
+    },
+    "Agent": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "kind": {
+          "const": "agent",
+          "default": "agent",
+          "title": "Kind",
+          "type": "string"
+        },
+        "audit_logging": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Whether tool calls are logged with the agent, the user and the outcome.",
+          "title": "Audit Logging"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "provenance"
+      ],
+      "title": "Agent",
+      "type": "object"
+    },
+    "Approval": {
+      "description": "Who decides whether a call of a tool may run, outside the model.",
+      "enum": [
+        "human",
+        "none",
+        "model",
+        "some_calls"
+      ],
+      "title": "Approval",
+      "type": "string"
+    },
+    "BusinessSystem": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "kind": {
+          "const": "business_system",
+          "default": "business_system",
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "provenance"
+      ],
+      "title": "BusinessSystem",
+      "type": "object"
+    },
+    "CollectionGap": {
+      "additionalProperties": false,
+      "description": "Something a collector tried to read and could not.",
+      "properties": {
+        "scope": {
+          "minLength": 1,
+          "title": "Scope",
+          "type": "string"
+        },
+        "reason": {
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "scope",
+        "reason"
+      ],
+      "title": "CollectionGap",
+      "type": "object"
+    },
+    "DataStore": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "kind": {
+          "const": "data_store",
+          "default": "data_store",
+          "title": "Kind",
+          "type": "string"
+        },
+        "sensitivity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sensitivity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "provenance"
+      ],
+      "title": "DataStore",
+      "type": "object"
+    },
+    "Edge": {
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        },
+        "target": {
+          "minLength": 1,
+          "title": "Target",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/EdgeKind"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "access": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AccessLevel"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Access granted by a has_role_on relationship."
+        },
+        "approval": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Approval"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Who decides whether a call may run, outside the model."
+        }
+      },
+      "required": [
+        "source",
+        "target",
+        "kind",
+        "provenance"
+      ],
+      "title": "Edge",
+      "type": "object"
+    },
+    "EdgeKind": {
+      "enum": [
+        "contains",
+        "can_use",
+        "uses_model",
+        "can_invoke",
+        "retrieves_from",
+        "ingests",
+        "runs_as",
+        "has_role_on",
+        "reads",
+        "writes",
+        "sends_to"
+      ],
+      "title": "EdgeKind",
+      "type": "string"
+    },
+    "ExternalDestination": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "kind": {
+          "const": "external_destination",
+          "default": "external_destination",
+          "title": "Kind",
+          "type": "string"
+        },
+        "recipients_restricted": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Whether recipients are limited to an allowlist enforced outside the model.",
+          "title": "Recipients Restricted"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "provenance"
+      ],
+      "title": "ExternalDestination",
+      "type": "object"
+    },
+    "ExternalInput": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "kind": {
+          "const": "external_input",
+          "default": "external_input",
+          "title": "Kind",
+          "type": "string"
+        },
+        "trust": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Trust"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "provenance"
+      ],
+      "title": "ExternalInput",
+      "type": "object"
+    },
+    "FileAccess": {
+      "description": "Which files the code of a tool may change.",
+      "enum": [
+        "none",
+        "limited",
+        "full"
+      ],
+      "title": "FileAccess",
+      "type": "string"
+    },
+    "Identity": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "kind": {
+          "const": "identity",
+          "default": "identity",
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "provenance"
+      ],
+      "title": "Identity",
+      "type": "object"
+    },
+    "KnowledgeSource": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "kind": {
+          "const": "knowledge_source",
+          "default": "knowledge_source",
+          "title": "Kind",
+          "type": "string"
+        },
+        "key_access_enabled": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Whether clients can authenticate with a shared key instead of an identity.",
+          "title": "Key Access Enabled"
+        },
+        "tenant_isolation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TenantIsolation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Whether retrieval is limited to the caller's tenant, enforced outside the model. Use single_tenant if the source only ever holds one tenant's content."
+        },
+        "per_user_authorization": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Whether results are limited to what the end user may read.",
+          "title": "Per User Authorization"
+        },
+        "separates_untrusted_content": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Whether content from untrusted inputs is kept apart or labeled at indexing time, so that the application can treat it differently after retrieval.",
+          "title": "Separates Untrusted Content"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "provenance"
+      ],
+      "title": "KnowledgeSource",
+      "type": "object"
+    },
+    "ModelDeployment": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "kind": {
+          "const": "model_deployment",
+          "default": "model_deployment",
+          "title": "Kind",
+          "type": "string"
+        },
+        "prompt_attack_filter": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Whether a filter for direct and indirect prompt attacks blocks requests.",
+          "title": "Prompt Attack Filter"
+        },
+        "key_access_enabled": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Whether clients can authenticate with a shared key instead of an identity.",
+          "title": "Key Access Enabled"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "provenance"
+      ],
+      "title": "ModelDeployment",
+      "type": "object"
+    },
+    "NetworkAccess": {
+      "description": "Whether the code of a tool may open network connections.",
+      "enum": [
+        "blocked",
+        "restricted",
+        "open"
+      ],
+      "title": "NetworkAccess",
+      "type": "string"
+    },
+    "Provenance": {
+      "description": "How a fact was established.",
+      "enum": [
+        "observed",
+        "declared",
+        "inferred"
+      ],
+      "title": "Provenance",
+      "type": "string"
+    },
+    "Sensitivity": {
+      "enum": [
+        "public",
+        "internal",
+        "confidential"
+      ],
+      "title": "Sensitivity",
+      "type": "string"
+    },
+    "TenantIsolation": {
+      "enum": [
+        "enforced",
+        "not_enforced",
+        "single_tenant"
+      ],
+      "title": "TenantIsolation",
+      "type": "string"
+    },
+    "Tool": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "kind": {
+          "const": "tool",
+          "default": "tool",
+          "title": "Kind",
+          "type": "string"
+        },
+        "effect": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ToolEffect"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ToolOrigin"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Who controls the code, description and results of the tool: the team that runs the application, the model or agent platform, another party, or users of the application."
+        },
+        "per_user_authorization": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Whether each call is checked against the permissions of the end user.",
+          "title": "Per User Authorization"
+        },
+        "file_access": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FileAccess"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Which files the code of the tool can change."
+        },
+        "network_access": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NetworkAccess"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Whether the code of the tool can open network connections."
+        },
+        "call_logging": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Whether each call of the tool is logged with its caller and outcome, outside the agent, such as by the gateway in front of it.",
+          "title": "Call Logging"
+        },
+        "caller_authentication": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Whether a call must carry the credentials of its caller and the caller must be allowed to use the tool, checked outside the tool and the model, such as by the gateway in front of it. False means anyone who can reach the tool can call it. Leave it out if callers authenticate but nothing known restricts who may call.",
+          "title": "Caller Authentication"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "provenance"
+      ],
+      "title": "Tool",
+      "type": "object"
+    },
+    "ToolEffect": {
+      "enum": [
+        "read",
+        "write",
+        "irreversible",
+        "code_execution"
+      ],
+      "title": "ToolEffect",
+      "type": "string"
+    },
+    "ToolOrigin": {
+      "description": "Who controls the code, description and results of a tool.",
+      "enum": [
+        "application",
+        "platform",
+        "third_party",
+        "users"
+      ],
+      "title": "ToolOrigin",
+      "type": "string"
+    },
+    "Trust": {
+      "enum": [
+        "trusted",
+        "untrusted"
+      ],
+      "title": "Trust",
+      "type": "string"
+    },
+    "UserGroup": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "kind": {
+          "const": "user_group",
+          "default": "user_group",
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "provenance"
+      ],
+      "title": "UserGroup",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Metadata describing an AI estate at one point in time.\n\nSnapshots must not contain prompts, document contents or secret values.",
+  "properties": {
+    "schema_version": {
+      "const": "0.7",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "collected_at": {
+      "format": "date-time",
+      "title": "Collected At",
+      "type": "string"
+    },
+    "source": {
+      "minLength": 1,
+      "title": "Source",
+      "type": "string"
+    },
+    "nodes": {
+      "items": {
+        "discriminator": {
+          "mapping": {
+            "agent": "#/$defs/Agent",
+            "ai_application": "#/$defs/AIApplication",
+            "business_system": "#/$defs/BusinessSystem",
+            "data_store": "#/$defs/DataStore",
+            "external_destination": "#/$defs/ExternalDestination",
+            "external_input": "#/$defs/ExternalInput",
+            "identity": "#/$defs/Identity",
+            "knowledge_source": "#/$defs/KnowledgeSource",
+            "model_deployment": "#/$defs/ModelDeployment",
+            "tool": "#/$defs/Tool",
+            "user_group": "#/$defs/UserGroup"
+          },
+          "propertyName": "kind"
+        },
+        "oneOf": [
+          {
+            "$ref": "#/$defs/AIApplication"
+          },
+          {
+            "$ref": "#/$defs/Agent"
+          },
+          {
+            "$ref": "#/$defs/ModelDeployment"
+          },
+          {
+            "$ref": "#/$defs/Tool"
+          },
+          {
+            "$ref": "#/$defs/KnowledgeSource"
+          },
+          {
+            "$ref": "#/$defs/DataStore"
+          },
+          {
+            "$ref": "#/$defs/Identity"
+          },
+          {
+            "$ref": "#/$defs/UserGroup"
+          },
+          {
+            "$ref": "#/$defs/ExternalInput"
+          },
+          {
+            "$ref": "#/$defs/BusinessSystem"
+          },
+          {
+            "$ref": "#/$defs/ExternalDestination"
+          }
+        ]
+      },
+      "title": "Nodes",
+      "type": "array"
+    },
+    "edges": {
+      "items": {
+        "$ref": "#/$defs/Edge"
+      },
+      "title": "Edges",
+      "type": "array"
+    },
+    "gaps": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/CollectionGap"
+      },
+      "title": "Gaps",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "collected_at",
+    "source",
+    "nodes",
+    "edges"
+  ],
+  "title": "Snapshot",
+  "type": "object"
+}

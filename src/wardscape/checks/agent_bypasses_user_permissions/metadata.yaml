@@ -1,0 +1,10 @@
+id: agent_bypasses_user_permissions
+title: Agents must not give users data they cannot access themselves
+severity: high
+description: >-
+  Users reach non-public data through an agent that reads it with its own identity. The users
+  have no role on that data, and nothing checks their permissions, so the agent bypasses access
+  control.
+remediation: >-
+  Check each call against the permissions of the signed-in user, for example by passing on a
+  delegated token instead of using the agent's identity. Do not rely on the prompt for this.

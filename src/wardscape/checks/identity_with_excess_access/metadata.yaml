@@ -1,0 +1,9 @@
+id: identity_with_excess_access
+title: Identities must hold only the access their agents use
+severity: high
+description: >-
+  An identity has roles that none of the modeled tools, indexes or models of its agents need. If
+  an agent is manipulated or its credentials leak, the excess access widens the damage.
+remediation: >-
+  Remove the unused roles and reduce the others to the level that is needed. If the access is
+  intended, add the missing tool or relationship to the snapshot.

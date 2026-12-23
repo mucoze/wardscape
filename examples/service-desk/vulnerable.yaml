@@ -1,0 +1,149 @@
+# A fictional IT service desk that several customer companies share. Every relationship is stated:
+# an empty list or {} means none. hardened.yaml describes the same application with controls.
+version: 1
+name: service-desk example (vulnerable)
+last_reviewed: 2026-01-01
+
+applications:
+  service-desk:
+    name: Service desk
+    agents: [helpdesk-agent, triage-agent, analysis-agent]
+
+agents:
+  helpdesk-agent:
+    name: Helpdesk agent
+    identity: desk-agent
+    models: [chat]
+    users: [customer-staff]
+    inputs: [ticket-text, inbound-email]
+    knowledge: [solutions]
+    tools:
+      - {remediation-server: none}
+      - {update-ticket: none}
+      - {send-reply: none}
+      - {lookup-device: none}
+    audit_logging: false
+  triage-agent:
+    name: Triage agent
+    identity: desk-agent
+    models: [chat]
+    users: [desk-engineers]
+    inputs: [ticket-text]
+    knowledge: []
+    tools: [{update-ticket: none}]
+    audit_logging: true
+  analysis-agent:
+    name: Analysis agent
+    identity: analysis-runner
+    models: [chat]
+    users: [desk-engineers]
+    inputs: []
+    knowledge: []
+    tools: [{run-script: none}]
+    audit_logging: true
+
+models:
+  chat:
+    name: Chat model
+    prompt_attack_filter: false
+    key_access_enabled: true
+
+tools:
+  remediation-server:
+    name: Remediation MCP server
+    origin: third_party
+    effect: write
+    per_user_authorization: false
+    reads: []
+    writes: [directory]
+    sends_to: []
+  update-ticket:
+    name: Update ticket
+    origin: application
+    effect: write
+    per_user_authorization: true
+    reads: []
+    writes: [ticket-system]
+    caller_authentication: false
+    sends_to: []
+  send-reply:
+    name: Send reply
+    origin: application
+    effect: irreversible
+    reads: []
+    writes: []
+    sends_to: [customer-mailbox]
+  lookup-device:
+    name: Look up device
+    origin: application
+    effect: read
+    per_user_authorization: false
+    reads: [asset-db]
+    writes: []
+    sends_to: []
+  run-script:
+    name: Code interpreter
+    origin: platform
+    effect: code_execution
+    file_access: full
+    network_access: open
+    reads: []
+    writes: []
+    sends_to: []
+
+knowledge_sources:
+  solutions:
+    name: Shared solutions index
+    content: [ticket-text, vendor-docs]
+    tenant_isolation: not_enforced
+    per_user_authorization: false
+    separates_untrusted_content: false
+    key_access_enabled: true
+
+external_inputs:
+  ticket-text:
+    name: Ticket text
+    trust: untrusted
+  inbound-email:
+    name: Inbound email
+    trust: untrusted
+  vendor-docs:
+    name: Vendor documentation
+    trust: trusted
+
+user_groups:
+  customer-staff:
+    name: Customer staff
+    roles: {ticket-system: write}
+  desk-engineers:
+    name: Desk engineers
+    roles: {ticket-system: write, asset-db: read}
+
+identities:
+  desk-agent:
+    name: Desk agent identity
+    roles:
+      ticket-system: admin
+      directory: write
+      asset-db: read
+      chat: read
+      knowledge_sources.solutions: read
+  analysis-runner:
+    name: Analysis runner identity
+    roles: {asset-db: read}
+
+data_stores:
+  asset-db:
+    name: Asset database
+    sensitivity: confidential
+
+business_systems:
+  ticket-system:
+    name: Ticket system
+  directory:
+    name: Employee directory
+
+external_destinations:
+  customer-mailbox:
+    name: Customer mailboxes
+    recipients_restricted: false

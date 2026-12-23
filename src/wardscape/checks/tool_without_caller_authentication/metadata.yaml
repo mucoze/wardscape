@@ -1,0 +1,13 @@
+id: tool_without_caller_authentication
+title: Tools that write or send must not take calls from unauthenticated callers
+severity: high
+description: >-
+  A tool that changes a business system or sends to an outside recipient accepts calls without
+  checking who the caller is, such as an AgentCore gateway with no inbound authorizer. Anyone who
+  can reach it can make the change, with no agent and no injected content in between, so approval
+  of the agent's calls does not apply.
+remediation: >-
+  Set an inbound authorizer on the gateway (AWS_IAM or CUSTOM_JWT) so that every call carries the
+  credentials of its caller, and restrict who may call it. If the endpoint must stay open, remove
+  the write or send tool from it. A private network path narrows who can reach the gateway, but
+  wardscape does not read it, so the finding stays until the authorizer is set.

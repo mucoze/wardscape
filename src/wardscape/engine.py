@@ -1,0 +1,117 @@
+"""Analyze a snapshot. Has no knowledge of files, networks or cloud providers."""
+
+from pydantic import AwareDatetime, BaseModel, ConfigDict
+
+from wardscape import __version__
+from wardscape.break_points import BreakPoint, rank_break_points
+from wardscape.checks.registry import load_rules, run_rules
+from wardscape.external import attach
+from wardscape.graph.builder import build_graph
+from wardscape.model.acceptance import Acceptance
+from wardscape.model.evidence import AttackTest, Evidence, EvidenceState, application_digest
+from wardscape.model.external import ExternalFinding, ExternalResult
+from wardscape.model.finding import Finding, Severity, Status
+from wardscape.model.snapshot import CollectionGap, Snapshot
+
+REPORT_VERSION = "0.5"
+
+
+class Report(BaseModel):
+    # The output always contains every field, so the schema requires them (report_version first).
+    model_config = ConfigDict(frozen=True, json_schema_serialization_defaults_required=True)
+
+    report_version: str = REPORT_VERSION
+    tool_version: str
+    snapshot_source: str
+    snapshot_collected_at: AwareDatetime
+    resource_count: int
+    gaps: tuple[CollectionGap, ...]
+    findings: tuple[Finding, ...]
+    break_points: tuple[BreakPoint, ...]
+    evidence_issues: tuple[str, ...] = ()
+    # Results of other tools on resources of the snapshot. They never change a finding (ADR 0007).
+    external_findings: tuple[ExternalFinding, ...] = ()
+    external_read: int = 0
+    external_unmatched: int = 0
+    # Accepted risks (ADR 0009). The findings carry their own acceptance.
+    acceptances_read: int = 0
+    unmatched_acceptances: tuple[Acceptance, ...] = ()
+    expired_acceptances: tuple[Acceptance, ...] = ()
+
+    def with_status(self, status: Status) -> tuple[Finding, ...]:
+        return tuple(item for item in self.findings if item.status is status)
+
+    @property
+    def accepted(self) -> tuple[Finding, ...]:
+        return tuple(item for item in self.with_status(Status.FAIL) if item.acceptance)
+
+    def fails_at(self, threshold: Severity) -> bool:
+        """Accepted failures do not count. Their status and severity are unchanged."""
+        return any(
+            item.severity.rank >= threshold.rank and item.acceptance is None
+            for item in self.with_status(Status.FAIL)
+        )
+
+    def related_external(self, finding: Finding) -> tuple[ExternalFinding, ...]:
+        """Listed results of other tools on the resource or the path of a finding."""
+        nodes = {finding.resource_id, *(step.node_id for step in finding.path)}
+        return tuple(
+            item for item in self.external_findings if item.is_listed and item.node_id in nodes
+        )
+
+    @property
+    def is_incomplete(self) -> bool:
+        return bool(self.gaps or self.with_status(Status.UNKNOWN))
+
+
+def analyze(
+    snapshot: Snapshot,
+    evidence: Evidence | None = None,
+    external: tuple[ExternalResult, ...] = (),
+) -> Report:
+    graph = build_graph(snapshot)
+    findings = run_rules(graph, load_rules())
+    issues: tuple[str, ...] = ()
+    if evidence is not None:
+        findings, issues = _attach(evidence, findings, application_digest(snapshot))
+    attached, unmatched = attach(external, {node.id for node in snapshot.nodes})
+    return Report(
+        tool_version=__version__,
+        snapshot_source=snapshot.source,
+        snapshot_collected_at=snapshot.collected_at,
+        resource_count=len(snapshot.nodes),
+        gaps=snapshot.gaps,
+        findings=findings,
+        break_points=rank_break_points(findings, graph.nodes),
+        evidence_issues=issues,
+        external_findings=attached,
+        external_read=len(external),
+        external_unmatched=unmatched,
+    )
+
+
+def _attach(
+    evidence: Evidence, findings: tuple[Finding, ...], digest: str
+) -> tuple[tuple[Finding, ...], tuple[str, ...]]:
+    """Add test results to their findings, and explain every result that needs attention."""
+    if evidence.application_digest != digest:
+        return findings, (
+            "The evidence was ignored because the description of the application has changed "
+            "since the tests. Run them again.",
+        )
+    tests: dict[str, list[AttackTest]] = {}
+    for test in evidence.tests:
+        tests.setdefault(test.fingerprint, []).append(test)
+    attached = tuple(
+        item.model_copy(update={"evidence": tuple(tests.pop(item.fingerprint, ()))})
+        for item in findings
+    )
+    contradicted = [
+        f"An attack succeeded although the rule passes, so a stated control may not work: "
+        f"{item.message}"
+        for item in attached
+        if item.status is Status.PASS
+        and any(test.state is EvidenceState.VALIDATED for test in item.evidence)
+    ]
+    unmatched = [f"No finding matches the tested fingerprint {item}." for item in tests]
+    return attached, (*contradicted, *unmatched)

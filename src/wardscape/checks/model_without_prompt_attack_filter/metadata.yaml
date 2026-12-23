@@ -1,0 +1,9 @@
+id: model_without_prompt_attack_filter
+title: Models used by agents must filter prompt attacks
+severity: medium
+description: >-
+  An agent uses a model deployment that does not block known prompt attacks in user messages and
+  retrieved content.
+remediation: >-
+  Enable a filter for direct and indirect prompt attacks and set it to block. Filters miss some
+  attacks, so keep the controls on tools and data.

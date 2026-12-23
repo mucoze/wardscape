@@ -1,0 +1,81 @@
+[project]
+name = "wardscape"
+version = "0.2.0"
+description = "Find and explain attack paths from untrusted input to critical systems in AI agent and RAG applications."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+keywords = ["ai-security", "ai-spm", "llm", "agents", "attack-path"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Information Technology",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Security",
+]
+dependencies = [
+    "jinja2>=3.1.5",
+    "markupsafe>=3.0",
+    "networkx>=3.4",
+    "pydantic>=2.10",
+    "pyyaml>=6.0.2",
+    "typer>=0.15",
+]
+
+[project.urls]
+Homepage = "https://github.com/mucoze/wardscape"
+Documentation = "https://github.com/mucoze/wardscape/tree/main/docs"
+Repository = "https://github.com/mucoze/wardscape"
+Issues = "https://github.com/mucoze/wardscape/issues"
+Changelog = "https://github.com/mucoze/wardscape/blob/main/CHANGELOG.md"
+Security = "https://github.com/mucoze/wardscape/security/policy"
+
+[project.scripts]
+wardscape = "wardscape.cli:app"
+
+[project.optional-dependencies]
+aws = [
+    "boto3>=1.42.94",
+]
+
+[dependency-groups]
+dev = [
+    "boto3>=1.42.94",
+    "pip-audit>=2.7",
+    "pyright>=1.1.390",
+    "pytest>=8.3",
+    "ruff>=0.9",
+    "types-networkx>=3.4",
+    "types-pyyaml>=6.0.12",
+]
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/wardscape"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["B", "E", "F", "I", "PTH", "RUF", "S", "SIM", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]
+
+[tool.pyright]
+include = ["src", "tests", "examples"]
+extraPaths = ["src", "examples/fleet-finance"]
+typeCheckingMode = "strict"
+pythonVersion = "3.12"
+venvPath = "."
+venv = ".venv"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["examples/fleet-finance"]
+addopts = "--strict-markers --strict-config"

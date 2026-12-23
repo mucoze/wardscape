@@ -1,0 +1,8 @@
+# Failures that a named owner keeps for a limited time. See docs/specs/accepted-risks.md.
+# The expiry is far away so that CI keeps validating the output for this example.
+version: 1
+accepted:
+  - fingerprint: "46985a870711215e6b1f61a097b07332"
+    owner: platform-security
+    reason: Audit logging for the credit assistant ships with the audit platform.
+    expires: 2099-12-31

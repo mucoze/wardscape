@@ -1,0 +1,32 @@
+# Identifiers and titles only. See https://genai.owasp.org/llm-top-10/ for the source text.
+name: OWASP Top 10 for LLM Applications
+version: "2025"
+controls:
+  - id: LLM01:2025
+    title: Prompt Injection
+    rules:
+      - model_without_prompt_attack_filter
+      - untrusted_content_not_separated
+      - untrusted_input_to_business_write
+      - untrusted_input_to_external_channel
+  - id: LLM02:2025
+    title: Sensitive Information Disclosure
+    rules:
+      - agent_bypasses_user_permissions
+      - retrieval_without_tenant_isolation
+      - untrusted_input_to_external_channel
+  - id: LLM06:2025
+    title: Excessive Agency
+    rules:
+      - agent_bypasses_user_permissions
+      - agent_without_audit_logging
+      - identity_shared_between_agents
+      - identity_with_excess_access
+      - irreversible_tool_without_approval
+      - unconfined_code_execution
+      - untrusted_input_to_business_write
+  - id: LLM08:2025
+    title: Vector and Embedding Weaknesses
+    rules:
+      - retrieval_without_tenant_isolation
+      - untrusted_content_not_separated

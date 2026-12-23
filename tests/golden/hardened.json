@@ -1,0 +1,614 @@
+{
+  "report_version": "0.5",
+  "tool_version": "0.2.0",
+  "snapshot_source": "fleet-finance example (hardened)",
+  "snapshot_collected_at": "2026-01-01T00:00:00Z",
+  "resource_count": 17,
+  "gaps": [],
+  "findings": [
+    {
+      "rule_id": "untrusted_input_to_business_write",
+      "title": "Untrusted input must not drive writes to business systems",
+      "status": "pass",
+      "severity": "critical",
+      "resource_id": "system/credit-api",
+      "message": "'Customer documents' can influence writes to 'Credit API' through 'Update credit terms', and a person approves each call.",
+      "remediation": "Require human approval for the write tool, or remove the tool from agents that process untrusted content. Checking each call against the end user's own permissions limits the damage, but does not resolve this finding: an injected instruction still causes a change that the user never asked for.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM01:2025: Prompt Injection",
+        "OWASP Top 10 for LLM Applications LLM06:2025: Excessive Agency",
+        "OWASP Top 10 for Agentic Applications ASI01: Agent Goal Hijack",
+        "OWASP Top 10 for Agentic Applications ASI02: Tool Misuse and Exploitation",
+        "OWASP Top 10 for Agentic Applications ASI04: Agentic Supply Chain Vulnerabilities",
+        "MITRE ATLAS AML.T0051: LLM Prompt Injection",
+        "MITRE ATLAS AML.T0051.001: LLM Prompt Injection: Indirect",
+        "MITRE ATLAS AML.T0053: AI Agent Tool Invocation",
+        "NIST AI RMF MAP 3.5: Human oversight processes",
+        "NIST AI RMF MEASURE 2.7: Security and resilience evaluated",
+        "NIST AI RMF AI 600-1 2.7: Human-AI Configuration",
+        "NIST AI RMF AI 600-1 2.9: Information Security"
+      ],
+      "path": [
+        {
+          "node_id": "input/customer-documents",
+          "node_name": "Customer documents",
+          "node_kind": "external_input",
+          "node_provenance": "declared",
+          "link_provenance": null
+        },
+        {
+          "node_id": "index/contracts",
+          "node_name": "Contract index",
+          "node_kind": "knowledge_source",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        },
+        {
+          "node_id": "agent/credit-assistant",
+          "node_name": "Credit assistant",
+          "node_kind": "agent",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        },
+        {
+          "node_id": "tool/update-credit-terms",
+          "node_name": "Update credit terms",
+          "node_kind": "tool",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        },
+        {
+          "node_id": "system/credit-api",
+          "node_name": "Credit API",
+          "node_kind": "business_system",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        }
+      ],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "3745d586cad217431a0954f6dc6b27e9"
+    },
+    {
+      "rule_id": "untrusted_input_to_business_write",
+      "title": "Untrusted input must not drive writes to business systems",
+      "status": "pass",
+      "severity": "critical",
+      "resource_id": "system/credit-api",
+      "message": "'Customer email' can influence writes to 'Credit API' through 'Update credit terms', and a person approves each call.",
+      "remediation": "Require human approval for the write tool, or remove the tool from agents that process untrusted content. Checking each call against the end user's own permissions limits the damage, but does not resolve this finding: an injected instruction still causes a change that the user never asked for.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM01:2025: Prompt Injection",
+        "OWASP Top 10 for LLM Applications LLM06:2025: Excessive Agency",
+        "OWASP Top 10 for Agentic Applications ASI01: Agent Goal Hijack",
+        "OWASP Top 10 for Agentic Applications ASI02: Tool Misuse and Exploitation",
+        "OWASP Top 10 for Agentic Applications ASI04: Agentic Supply Chain Vulnerabilities",
+        "MITRE ATLAS AML.T0051: LLM Prompt Injection",
+        "MITRE ATLAS AML.T0051.001: LLM Prompt Injection: Indirect",
+        "MITRE ATLAS AML.T0053: AI Agent Tool Invocation",
+        "NIST AI RMF MAP 3.5: Human oversight processes",
+        "NIST AI RMF MEASURE 2.7: Security and resilience evaluated",
+        "NIST AI RMF AI 600-1 2.7: Human-AI Configuration",
+        "NIST AI RMF AI 600-1 2.9: Information Security"
+      ],
+      "path": [
+        {
+          "node_id": "input/customer-email",
+          "node_name": "Customer email",
+          "node_kind": "external_input",
+          "node_provenance": "declared",
+          "link_provenance": null
+        },
+        {
+          "node_id": "agent/credit-assistant",
+          "node_name": "Credit assistant",
+          "node_kind": "agent",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        },
+        {
+          "node_id": "tool/update-credit-terms",
+          "node_name": "Update credit terms",
+          "node_kind": "tool",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        },
+        {
+          "node_id": "system/credit-api",
+          "node_name": "Credit API",
+          "node_kind": "business_system",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        }
+      ],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "c3463774dd57d66ea08e29b082dcc16a"
+    },
+    {
+      "rule_id": "agent_bypasses_user_permissions",
+      "title": "Agents must not give users data they cannot access themselves",
+      "status": "pass",
+      "severity": "high",
+      "resource_id": "store/contracts",
+      "message": "'Sales staff' has no recorded role on 'Contract database' but can reach it through 'Credit assistant' and 'Look up contract', which checks the user's permissions.",
+      "remediation": "Check each call against the permissions of the signed-in user, for example by passing on a delegated token instead of using the agent's identity. Do not rely on the prompt for this.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM02:2025: Sensitive Information Disclosure",
+        "OWASP Top 10 for LLM Applications LLM06:2025: Excessive Agency",
+        "OWASP Top 10 for Agentic Applications ASI03: Identity and Privilege Abuse",
+        "MITRE ATLAS AML.T0085.001: Data from AI Services: AI Agent Tools",
+        "NIST AI RMF MEASURE 2.7: Security and resilience evaluated",
+        "NIST AI RMF MEASURE 2.10: Privacy risk examined",
+        "NIST AI RMF AI 600-1 2.4: Data Privacy"
+      ],
+      "path": [
+        {
+          "node_id": "users/sales",
+          "node_name": "Sales staff",
+          "node_kind": "user_group",
+          "node_provenance": "declared",
+          "link_provenance": null
+        },
+        {
+          "node_id": "agent/credit-assistant",
+          "node_name": "Credit assistant",
+          "node_kind": "agent",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        },
+        {
+          "node_id": "tool/lookup-contract",
+          "node_name": "Look up contract",
+          "node_kind": "tool",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        },
+        {
+          "node_id": "store/contracts",
+          "node_name": "Contract database",
+          "node_kind": "data_store",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        }
+      ],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "7ada039206446c53bb8df28d549a70a9"
+    },
+    {
+      "rule_id": "identity_with_excess_access",
+      "title": "Identities must hold only the access their agents use",
+      "status": "pass",
+      "severity": "high",
+      "resource_id": "identity/report-assistant",
+      "message": "'Report assistant identity' has only the access its agents use.",
+      "remediation": "Remove the unused roles and reduce the others to the level that is needed. If the access is intended, add the missing tool or relationship to the snapshot.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM06:2025: Excessive Agency",
+        "OWASP Top 10 for Agentic Applications ASI03: Identity and Privilege Abuse",
+        "MITRE ATLAS AML.T0012: Valid Accounts",
+        "NIST AI RMF MEASURE 2.7: Security and resilience evaluated"
+      ],
+      "path": [],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "4c3eb18e9c1d81cdfe51640de32263ea"
+    },
+    {
+      "rule_id": "identity_with_excess_access",
+      "title": "Identities must hold only the access their agents use",
+      "status": "pass",
+      "severity": "high",
+      "resource_id": "identity/credit-assistant",
+      "message": "'Credit assistant identity' has only the access its agents use.",
+      "remediation": "Remove the unused roles and reduce the others to the level that is needed. If the access is intended, add the missing tool or relationship to the snapshot.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM06:2025: Excessive Agency",
+        "OWASP Top 10 for Agentic Applications ASI03: Identity and Privilege Abuse",
+        "MITRE ATLAS AML.T0012: Valid Accounts",
+        "NIST AI RMF MEASURE 2.7: Security and resilience evaluated"
+      ],
+      "path": [],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "53f69db305023715bb8d09014d29d78d"
+    },
+    {
+      "rule_id": "irreversible_tool_without_approval",
+      "title": "Irreversible tools require human approval",
+      "status": "pass",
+      "severity": "high",
+      "resource_id": "tool/update-credit-terms",
+      "message": "A person approves each call of 'Update credit terms' by 'Credit assistant'.",
+      "remediation": "Require a person to approve each call, showing the exact parameters. Enforce the approval in the tool or its gateway, not in the prompt.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM06:2025: Excessive Agency",
+        "OWASP Top 10 for Agentic Applications ASI02: Tool Misuse and Exploitation",
+        "MITRE ATLAS AML.T0053: AI Agent Tool Invocation",
+        "MITRE ATLAS AML.T0101: Data Destruction via AI Agent Tool Invocation",
+        "NIST AI RMF MAP 3.5: Human oversight processes",
+        "NIST AI RMF AI 600-1 2.7: Human-AI Configuration"
+      ],
+      "path": [
+        {
+          "node_id": "agent/credit-assistant",
+          "node_name": "Credit assistant",
+          "node_kind": "agent",
+          "node_provenance": "declared",
+          "link_provenance": null
+        },
+        {
+          "node_id": "tool/update-credit-terms",
+          "node_name": "Update credit terms",
+          "node_kind": "tool",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        }
+      ],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "082df4a9d8415bbedbf4d47619fbb068"
+    },
+    {
+      "rule_id": "irreversible_tool_without_approval",
+      "title": "Irreversible tools require human approval",
+      "status": "pass",
+      "severity": "high",
+      "resource_id": "tool/send-email",
+      "message": "A person approves each call of 'Send email' by 'Credit assistant'.",
+      "remediation": "Require a person to approve each call, showing the exact parameters. Enforce the approval in the tool or its gateway, not in the prompt.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM06:2025: Excessive Agency",
+        "OWASP Top 10 for Agentic Applications ASI02: Tool Misuse and Exploitation",
+        "MITRE ATLAS AML.T0053: AI Agent Tool Invocation",
+        "MITRE ATLAS AML.T0101: Data Destruction via AI Agent Tool Invocation",
+        "NIST AI RMF MAP 3.5: Human oversight processes",
+        "NIST AI RMF AI 600-1 2.7: Human-AI Configuration"
+      ],
+      "path": [
+        {
+          "node_id": "agent/credit-assistant",
+          "node_name": "Credit assistant",
+          "node_kind": "agent",
+          "node_provenance": "declared",
+          "link_provenance": null
+        },
+        {
+          "node_id": "tool/send-email",
+          "node_name": "Send email",
+          "node_kind": "tool",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        }
+      ],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "b8a6aca0a4db53ce3e54487999d915a7"
+    },
+    {
+      "rule_id": "retrieval_without_tenant_isolation",
+      "title": "Retrieval must be limited to the tenant of the caller",
+      "status": "pass",
+      "severity": "high",
+      "resource_id": "index/contracts",
+      "message": "Retrieval from 'Contract index' is limited to the caller's tenant.",
+      "remediation": "Derive the tenant from the authenticated session and apply it as a mandatory filter in the retrieval service, or keep a separate index for each tenant. Do not let the model set the filter.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM02:2025: Sensitive Information Disclosure",
+        "OWASP Top 10 for LLM Applications LLM08:2025: Vector and Embedding Weaknesses",
+        "MITRE ATLAS AML.T0085.000: Data from AI Services: RAG Databases",
+        "NIST AI RMF MEASURE 2.7: Security and resilience evaluated",
+        "NIST AI RMF MEASURE 2.10: Privacy risk examined",
+        "NIST AI RMF AI 600-1 2.4: Data Privacy"
+      ],
+      "path": [],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "a905d9f6e4389d868e17bf93251fa929"
+    },
+    {
+      "rule_id": "untrusted_input_to_external_channel",
+      "title": "Untrusted input must not drive data to external recipients",
+      "status": "pass",
+      "severity": "high",
+      "resource_id": "destination/email",
+      "message": "'Customer email' can influence what 'Credit assistant' sends to 'Email recipients' through 'Send email', and the agent can read 'Contract database', and a person approves each call.",
+      "remediation": "Limit recipients to an allowlist enforced outside the model, or require human approval for each message. Otherwise, keep untrusted content, non-public data and external sending in separate agents.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM01:2025: Prompt Injection",
+        "OWASP Top 10 for LLM Applications LLM02:2025: Sensitive Information Disclosure",
+        "OWASP Top 10 for Agentic Applications ASI01: Agent Goal Hijack",
+        "OWASP Top 10 for Agentic Applications ASI04: Agentic Supply Chain Vulnerabilities",
+        "MITRE ATLAS AML.T0051: LLM Prompt Injection",
+        "MITRE ATLAS AML.T0051.001: LLM Prompt Injection: Indirect",
+        "MITRE ATLAS AML.T0086: Exfiltration via AI Agent Tool Invocation",
+        "NIST AI RMF MEASURE 2.7: Security and resilience evaluated",
+        "NIST AI RMF MEASURE 2.10: Privacy risk examined",
+        "NIST AI RMF AI 600-1 2.4: Data Privacy",
+        "NIST AI RMF AI 600-1 2.9: Information Security"
+      ],
+      "path": [
+        {
+          "node_id": "input/customer-email",
+          "node_name": "Customer email",
+          "node_kind": "external_input",
+          "node_provenance": "declared",
+          "link_provenance": null
+        },
+        {
+          "node_id": "agent/credit-assistant",
+          "node_name": "Credit assistant",
+          "node_kind": "agent",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        },
+        {
+          "node_id": "tool/send-email",
+          "node_name": "Send email",
+          "node_kind": "tool",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        },
+        {
+          "node_id": "destination/email",
+          "node_name": "Email recipients",
+          "node_kind": "external_destination",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        }
+      ],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "92bc36c7d222e6f79f0670fdb6821fec"
+    },
+    {
+      "rule_id": "untrusted_input_to_external_channel",
+      "title": "Untrusted input must not drive data to external recipients",
+      "status": "pass",
+      "severity": "high",
+      "resource_id": "destination/email",
+      "message": "'Customer documents' can influence what 'Credit assistant' sends to 'Email recipients' through 'Send email', and the agent can read 'Contract database', and a person approves each call.",
+      "remediation": "Limit recipients to an allowlist enforced outside the model, or require human approval for each message. Otherwise, keep untrusted content, non-public data and external sending in separate agents.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM01:2025: Prompt Injection",
+        "OWASP Top 10 for LLM Applications LLM02:2025: Sensitive Information Disclosure",
+        "OWASP Top 10 for Agentic Applications ASI01: Agent Goal Hijack",
+        "OWASP Top 10 for Agentic Applications ASI04: Agentic Supply Chain Vulnerabilities",
+        "MITRE ATLAS AML.T0051: LLM Prompt Injection",
+        "MITRE ATLAS AML.T0051.001: LLM Prompt Injection: Indirect",
+        "MITRE ATLAS AML.T0086: Exfiltration via AI Agent Tool Invocation",
+        "NIST AI RMF MEASURE 2.7: Security and resilience evaluated",
+        "NIST AI RMF MEASURE 2.10: Privacy risk examined",
+        "NIST AI RMF AI 600-1 2.4: Data Privacy",
+        "NIST AI RMF AI 600-1 2.9: Information Security"
+      ],
+      "path": [
+        {
+          "node_id": "input/customer-documents",
+          "node_name": "Customer documents",
+          "node_kind": "external_input",
+          "node_provenance": "declared",
+          "link_provenance": null
+        },
+        {
+          "node_id": "index/contracts",
+          "node_name": "Contract index",
+          "node_kind": "knowledge_source",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        },
+        {
+          "node_id": "agent/credit-assistant",
+          "node_name": "Credit assistant",
+          "node_kind": "agent",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        },
+        {
+          "node_id": "tool/send-email",
+          "node_name": "Send email",
+          "node_kind": "tool",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        },
+        {
+          "node_id": "destination/email",
+          "node_name": "Email recipients",
+          "node_kind": "external_destination",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        }
+      ],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "c44554d7ad936958680af9eef0c20bd8"
+    },
+    {
+      "rule_id": "agent_without_audit_logging",
+      "title": "Tool calls by agents must be logged",
+      "status": "pass",
+      "severity": "medium",
+      "resource_id": "agent/credit-assistant",
+      "message": "Tool calls by 'Credit assistant' are logged.",
+      "remediation": "Log each tool call with the agent, the user, the tool and the outcome, outside the control of the agent. Keep secrets and personal data out of the log.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM06:2025: Excessive Agency",
+        "OWASP Top 10 for Agentic Applications ASI02: Tool Misuse and Exploitation",
+        "OWASP Top 10 for Agentic Applications ASI10: Rogue Agents",
+        "NIST AI RMF MEASURE 2.8: Transparency and accountability risks examined",
+        "NIST AI RMF MANAGE 4.1: Post-deployment monitoring"
+      ],
+      "path": [],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "46985a870711215e6b1f61a097b07332"
+    },
+    {
+      "rule_id": "agent_without_audit_logging",
+      "title": "Tool calls by agents must be logged",
+      "status": "pass",
+      "severity": "medium",
+      "resource_id": "agent/report-assistant",
+      "message": "Tool calls by 'Report assistant' are logged.",
+      "remediation": "Log each tool call with the agent, the user, the tool and the outcome, outside the control of the agent. Keep secrets and personal data out of the log.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM06:2025: Excessive Agency",
+        "OWASP Top 10 for Agentic Applications ASI02: Tool Misuse and Exploitation",
+        "OWASP Top 10 for Agentic Applications ASI10: Rogue Agents",
+        "NIST AI RMF MEASURE 2.8: Transparency and accountability risks examined",
+        "NIST AI RMF MANAGE 4.1: Post-deployment monitoring"
+      ],
+      "path": [],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "7289919de63f5e1434dd91adff98b703"
+    },
+    {
+      "rule_id": "identity_shared_between_agents",
+      "title": "Each agent must have its own identity",
+      "status": "pass",
+      "severity": "medium",
+      "resource_id": "identity/credit-assistant",
+      "message": "Only 'Credit assistant' runs as 'Credit assistant identity'.",
+      "remediation": "Give each agent a separate managed identity with only the roles that the agent needs.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM06:2025: Excessive Agency",
+        "OWASP Top 10 for Agentic Applications ASI03: Identity and Privilege Abuse",
+        "MITRE ATLAS AML.T0012: Valid Accounts",
+        "NIST AI RMF MEASURE 2.8: Transparency and accountability risks examined"
+      ],
+      "path": [],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "67861ee6c7d4bb6df6947a62bd70a980"
+    },
+    {
+      "rule_id": "identity_shared_between_agents",
+      "title": "Each agent must have its own identity",
+      "status": "pass",
+      "severity": "medium",
+      "resource_id": "identity/report-assistant",
+      "message": "Only 'Report assistant' runs as 'Report assistant identity'.",
+      "remediation": "Give each agent a separate managed identity with only the roles that the agent needs.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM06:2025: Excessive Agency",
+        "OWASP Top 10 for Agentic Applications ASI03: Identity and Privilege Abuse",
+        "MITRE ATLAS AML.T0012: Valid Accounts",
+        "NIST AI RMF MEASURE 2.8: Transparency and accountability risks examined"
+      ],
+      "path": [],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "75f64c16dc98914bc4a0d733fe070293"
+    },
+    {
+      "rule_id": "model_without_prompt_attack_filter",
+      "title": "Models used by agents must filter prompt attacks",
+      "status": "pass",
+      "severity": "medium",
+      "resource_id": "model/chat",
+      "message": "'Chat model' filters prompt attacks.",
+      "remediation": "Enable a filter for direct and indirect prompt attacks and set it to block. Filters miss some attacks, so keep the controls on tools and data.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM01:2025: Prompt Injection",
+        "OWASP Top 10 for Agentic Applications ASI01: Agent Goal Hijack",
+        "MITRE ATLAS AML.T0051: LLM Prompt Injection",
+        "NIST AI RMF MEASURE 2.7: Security and resilience evaluated",
+        "NIST AI RMF AI 600-1 2.9: Information Security"
+      ],
+      "path": [],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "e79fe3e4438cbe0c0c387f86d6dae9eb"
+    },
+    {
+      "rule_id": "shared_key_access_enabled",
+      "title": "Models and indexes must not accept shared keys",
+      "status": "pass",
+      "severity": "medium",
+      "resource_id": "model/chat",
+      "message": "'Chat model' does not accept shared keys.",
+      "remediation": "Give clients their own identities with the roles they need, then disable key access on the service.",
+      "references": [
+        "OWASP Top 10 for Agentic Applications ASI03: Identity and Privilege Abuse",
+        "MITRE ATLAS AML.T0055: Unsecured Credentials",
+        "NIST AI RMF MEASURE 2.7: Security and resilience evaluated",
+        "NIST AI RMF AI 600-1 2.9: Information Security"
+      ],
+      "path": [],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "d59ff1479cc9b8ecb21232f003d54540"
+    },
+    {
+      "rule_id": "shared_key_access_enabled",
+      "title": "Models and indexes must not accept shared keys",
+      "status": "pass",
+      "severity": "medium",
+      "resource_id": "index/contracts",
+      "message": "'Contract index' does not accept shared keys.",
+      "remediation": "Give clients their own identities with the roles they need, then disable key access on the service.",
+      "references": [
+        "OWASP Top 10 for Agentic Applications ASI03: Identity and Privilege Abuse",
+        "MITRE ATLAS AML.T0055: Unsecured Credentials",
+        "NIST AI RMF MEASURE 2.7: Security and resilience evaluated",
+        "NIST AI RMF AI 600-1 2.9: Information Security"
+      ],
+      "path": [],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "efeb81809b6159826dd613cccaa0b965"
+    },
+    {
+      "rule_id": "untrusted_content_not_separated",
+      "title": "Untrusted content must stay distinguishable after indexing",
+      "status": "pass",
+      "severity": "medium",
+      "resource_id": "index/contracts",
+      "message": "'Contract index' separates content from 'Customer documents'.",
+      "remediation": "Store untrusted content in a separate index or attach a trust label that the ingestion service sets. Use it after retrieval to restrict tools. Labels reduce the risk but do not stop injection.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM01:2025: Prompt Injection",
+        "OWASP Top 10 for LLM Applications LLM08:2025: Vector and Embedding Weaknesses",
+        "OWASP Top 10 for Agentic Applications ASI01: Agent Goal Hijack",
+        "OWASP Top 10 for Agentic Applications ASI06: Memory & Context Poisoning",
+        "MITRE ATLAS AML.T0051: LLM Prompt Injection",
+        "MITRE ATLAS AML.T0051.001: LLM Prompt Injection: Indirect",
+        "MITRE ATLAS AML.T0070: RAG Poisoning",
+        "NIST AI RMF MEASURE 2.7: Security and resilience evaluated",
+        "NIST AI RMF AI 600-1 2.9: Information Security"
+      ],
+      "path": [],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "8da981bfc244a80f9f57aa303a933eb5"
+    }
+  ],
+  "break_points": [],
+  "evidence_issues": [],
+  "external_findings": [],
+  "external_read": 0,
+  "external_unmatched": 0,
+  "acceptances_read": 0,
+  "unmatched_acceptances": [],
+  "expired_acceptances": []
+}

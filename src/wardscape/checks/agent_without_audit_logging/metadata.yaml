@@ -1,0 +1,9 @@
+id: agent_without_audit_logging
+title: Tool calls by agents must be logged
+severity: medium
+description: >-
+  Tool calls by an agent are not logged. An unauthorized action may stay unnoticed and cannot be
+  traced to an agent, user or input.
+remediation: >-
+  Log each tool call with the agent, the user, the tool and the outcome, outside the control of
+  the agent. Keep secrets and personal data out of the log.

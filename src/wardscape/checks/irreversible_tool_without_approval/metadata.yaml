@@ -1,0 +1,10 @@
+id: irreversible_tool_without_approval
+title: Irreversible tools require human approval
+severity: high
+description: >-
+  An agent can call a tool whose effect cannot be undone, or run code through one. Without an
+  approval step enforced outside the model, a wrong or manipulated decision takes effect
+  immediately.
+remediation: >-
+  Require a person to approve each call, showing the exact parameters. Enforce the approval in
+  the tool or its gateway, not in the prompt.

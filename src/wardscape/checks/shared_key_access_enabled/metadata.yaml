@@ -1,0 +1,9 @@
+id: shared_key_access_enabled
+title: Models and indexes must not accept shared keys
+severity: medium
+description: >-
+  A model deployment or index accepts a shared key. Anyone who obtains the key has its full
+  access, without an individual identity that can be restricted or traced.
+remediation: >-
+  Give clients their own identities with the roles they need, then disable key access on the
+  service.

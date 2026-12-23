@@ -1,0 +1,9 @@
+id: unconfined_code_execution
+title: Code run by an agent must stay inside a boundary
+severity: high
+description: >-
+  A tool runs code that the model wrote. Content that influences the model can make that code change
+  files or call hosts with the access of the identity of the tool.
+remediation: >-
+  Run the code in a sandbox that limits which files it can change and which hosts it can reach, or
+  require a person to approve each call. State both limits in the description of the tool.

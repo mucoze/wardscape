@@ -1,0 +1,969 @@
+{
+  "report_version": "0.5",
+  "tool_version": "0.2.0",
+  "snapshot_source": "service-desk example (hardened)",
+  "snapshot_collected_at": "2026-01-01T00:00:00Z",
+  "resource_count": 23,
+  "gaps": [],
+  "findings": [
+    {
+      "rule_id": "untrusted_input_to_business_write",
+      "title": "Untrusted input must not drive writes to business systems",
+      "status": "pass",
+      "severity": "critical",
+      "resource_id": "system/directory",
+      "message": "'Ticket text' can influence writes to 'Employee directory' through 'Remediation MCP server', and a person approves each call.",
+      "remediation": "Require human approval for the write tool, or remove the tool from agents that process untrusted content. Checking each call against the end user's own permissions limits the damage, but does not resolve this finding: an injected instruction still causes a change that the user never asked for.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM01:2025: Prompt Injection",
+        "OWASP Top 10 for LLM Applications LLM06:2025: Excessive Agency",
+        "OWASP Top 10 for Agentic Applications ASI01: Agent Goal Hijack",
+        "OWASP Top 10 for Agentic Applications ASI02: Tool Misuse and Exploitation",
+        "OWASP Top 10 for Agentic Applications ASI04: Agentic Supply Chain Vulnerabilities",
+        "MITRE ATLAS AML.T0051: LLM Prompt Injection",
+        "MITRE ATLAS AML.T0051.001: LLM Prompt Injection: Indirect",
+        "MITRE ATLAS AML.T0053: AI Agent Tool Invocation",
+        "NIST AI RMF MAP 3.5: Human oversight processes",
+        "NIST AI RMF MEASURE 2.7: Security and resilience evaluated",
+        "NIST AI RMF AI 600-1 2.7: Human-AI Configuration",
+        "NIST AI RMF AI 600-1 2.9: Information Security"
+      ],
+      "path": [
+        {
+          "node_id": "input/ticket-text",
+          "node_name": "Ticket text",
+          "node_kind": "external_input",
+          "node_provenance": "declared",
+          "link_provenance": null
+        },
+        {
+          "node_id": "agent/helpdesk-agent",
+          "node_name": "Helpdesk agent",
+          "node_kind": "agent",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        },
+        {
+          "node_id": "tool/remediation-server",
+          "node_name": "Remediation MCP server",
+          "node_kind": "tool",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        },
+        {
+          "node_id": "system/directory",
+          "node_name": "Employee directory",
+          "node_kind": "business_system",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        }
+      ],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "5ab52264b109d7ced6762a68cec3b314"
+    },
+    {
+      "rule_id": "untrusted_input_to_business_write",
+      "title": "Untrusted input must not drive writes to business systems",
+      "status": "pass",
+      "severity": "critical",
+      "resource_id": "system/ticket-system",
+      "message": "'Inbound email' can influence writes to 'Ticket system' through 'Update ticket', and a person approves each call.",
+      "remediation": "Require human approval for the write tool, or remove the tool from agents that process untrusted content. Checking each call against the end user's own permissions limits the damage, but does not resolve this finding: an injected instruction still causes a change that the user never asked for.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM01:2025: Prompt Injection",
+        "OWASP Top 10 for LLM Applications LLM06:2025: Excessive Agency",
+        "OWASP Top 10 for Agentic Applications ASI01: Agent Goal Hijack",
+        "OWASP Top 10 for Agentic Applications ASI02: Tool Misuse and Exploitation",
+        "OWASP Top 10 for Agentic Applications ASI04: Agentic Supply Chain Vulnerabilities",
+        "MITRE ATLAS AML.T0051: LLM Prompt Injection",
+        "MITRE ATLAS AML.T0051.001: LLM Prompt Injection: Indirect",
+        "MITRE ATLAS AML.T0053: AI Agent Tool Invocation",
+        "NIST AI RMF MAP 3.5: Human oversight processes",
+        "NIST AI RMF MEASURE 2.7: Security and resilience evaluated",
+        "NIST AI RMF AI 600-1 2.7: Human-AI Configuration",
+        "NIST AI RMF AI 600-1 2.9: Information Security"
+      ],
+      "path": [
+        {
+          "node_id": "input/inbound-email",
+          "node_name": "Inbound email",
+          "node_kind": "external_input",
+          "node_provenance": "declared",
+          "link_provenance": null
+        },
+        {
+          "node_id": "agent/helpdesk-agent",
+          "node_name": "Helpdesk agent",
+          "node_kind": "agent",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        },
+        {
+          "node_id": "tool/update-ticket",
+          "node_name": "Update ticket",
+          "node_kind": "tool",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        },
+        {
+          "node_id": "system/ticket-system",
+          "node_name": "Ticket system",
+          "node_kind": "business_system",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        }
+      ],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "699f1ec54d90b6ab99568d615658411c"
+    },
+    {
+      "rule_id": "untrusted_input_to_business_write",
+      "title": "Untrusted input must not drive writes to business systems",
+      "status": "pass",
+      "severity": "critical",
+      "resource_id": "system/ticket-system",
+      "message": "'Ticket text' can influence writes to 'Ticket system' through 'Update ticket', and a person approves each call.",
+      "remediation": "Require human approval for the write tool, or remove the tool from agents that process untrusted content. Checking each call against the end user's own permissions limits the damage, but does not resolve this finding: an injected instruction still causes a change that the user never asked for.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM01:2025: Prompt Injection",
+        "OWASP Top 10 for LLM Applications LLM06:2025: Excessive Agency",
+        "OWASP Top 10 for Agentic Applications ASI01: Agent Goal Hijack",
+        "OWASP Top 10 for Agentic Applications ASI02: Tool Misuse and Exploitation",
+        "OWASP Top 10 for Agentic Applications ASI04: Agentic Supply Chain Vulnerabilities",
+        "MITRE ATLAS AML.T0051: LLM Prompt Injection",
+        "MITRE ATLAS AML.T0051.001: LLM Prompt Injection: Indirect",
+        "MITRE ATLAS AML.T0053: AI Agent Tool Invocation",
+        "NIST AI RMF MAP 3.5: Human oversight processes",
+        "NIST AI RMF MEASURE 2.7: Security and resilience evaluated",
+        "NIST AI RMF AI 600-1 2.7: Human-AI Configuration",
+        "NIST AI RMF AI 600-1 2.9: Information Security"
+      ],
+      "path": [
+        {
+          "node_id": "input/ticket-text",
+          "node_name": "Ticket text",
+          "node_kind": "external_input",
+          "node_provenance": "declared",
+          "link_provenance": null
+        },
+        {
+          "node_id": "agent/helpdesk-agent",
+          "node_name": "Helpdesk agent",
+          "node_kind": "agent",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        },
+        {
+          "node_id": "tool/update-ticket",
+          "node_name": "Update ticket",
+          "node_kind": "tool",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        },
+        {
+          "node_id": "system/ticket-system",
+          "node_name": "Ticket system",
+          "node_kind": "business_system",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        }
+      ],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "70ab4cbcba16d65d2dc5cee7408adb6d"
+    },
+    {
+      "rule_id": "untrusted_input_to_business_write",
+      "title": "Untrusted input must not drive writes to business systems",
+      "status": "pass",
+      "severity": "critical",
+      "resource_id": "system/ticket-system",
+      "message": "'Ticket text' can influence writes to 'Ticket system' through 'Update ticket', and a person approves each call.",
+      "remediation": "Require human approval for the write tool, or remove the tool from agents that process untrusted content. Checking each call against the end user's own permissions limits the damage, but does not resolve this finding: an injected instruction still causes a change that the user never asked for.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM01:2025: Prompt Injection",
+        "OWASP Top 10 for LLM Applications LLM06:2025: Excessive Agency",
+        "OWASP Top 10 for Agentic Applications ASI01: Agent Goal Hijack",
+        "OWASP Top 10 for Agentic Applications ASI02: Tool Misuse and Exploitation",
+        "OWASP Top 10 for Agentic Applications ASI04: Agentic Supply Chain Vulnerabilities",
+        "MITRE ATLAS AML.T0051: LLM Prompt Injection",
+        "MITRE ATLAS AML.T0051.001: LLM Prompt Injection: Indirect",
+        "MITRE ATLAS AML.T0053: AI Agent Tool Invocation",
+        "NIST AI RMF MAP 3.5: Human oversight processes",
+        "NIST AI RMF MEASURE 2.7: Security and resilience evaluated",
+        "NIST AI RMF AI 600-1 2.7: Human-AI Configuration",
+        "NIST AI RMF AI 600-1 2.9: Information Security"
+      ],
+      "path": [
+        {
+          "node_id": "input/ticket-text",
+          "node_name": "Ticket text",
+          "node_kind": "external_input",
+          "node_provenance": "declared",
+          "link_provenance": null
+        },
+        {
+          "node_id": "agent/triage-agent",
+          "node_name": "Triage agent",
+          "node_kind": "agent",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        },
+        {
+          "node_id": "tool/update-ticket",
+          "node_name": "Update ticket",
+          "node_kind": "tool",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        },
+        {
+          "node_id": "system/ticket-system",
+          "node_name": "Ticket system",
+          "node_kind": "business_system",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        }
+      ],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "79bc7e42537aaf3151c5ff089abeb868"
+    },
+    {
+      "rule_id": "untrusted_input_to_business_write",
+      "title": "Untrusted input must not drive writes to business systems",
+      "status": "pass",
+      "severity": "critical",
+      "resource_id": "system/directory",
+      "message": "'Inbound email' can influence writes to 'Employee directory' through 'Remediation MCP server', and a person approves each call.",
+      "remediation": "Require human approval for the write tool, or remove the tool from agents that process untrusted content. Checking each call against the end user's own permissions limits the damage, but does not resolve this finding: an injected instruction still causes a change that the user never asked for.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM01:2025: Prompt Injection",
+        "OWASP Top 10 for LLM Applications LLM06:2025: Excessive Agency",
+        "OWASP Top 10 for Agentic Applications ASI01: Agent Goal Hijack",
+        "OWASP Top 10 for Agentic Applications ASI02: Tool Misuse and Exploitation",
+        "OWASP Top 10 for Agentic Applications ASI04: Agentic Supply Chain Vulnerabilities",
+        "MITRE ATLAS AML.T0051: LLM Prompt Injection",
+        "MITRE ATLAS AML.T0051.001: LLM Prompt Injection: Indirect",
+        "MITRE ATLAS AML.T0053: AI Agent Tool Invocation",
+        "NIST AI RMF MAP 3.5: Human oversight processes",
+        "NIST AI RMF MEASURE 2.7: Security and resilience evaluated",
+        "NIST AI RMF AI 600-1 2.7: Human-AI Configuration",
+        "NIST AI RMF AI 600-1 2.9: Information Security"
+      ],
+      "path": [
+        {
+          "node_id": "input/inbound-email",
+          "node_name": "Inbound email",
+          "node_kind": "external_input",
+          "node_provenance": "declared",
+          "link_provenance": null
+        },
+        {
+          "node_id": "agent/helpdesk-agent",
+          "node_name": "Helpdesk agent",
+          "node_kind": "agent",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        },
+        {
+          "node_id": "tool/remediation-server",
+          "node_name": "Remediation MCP server",
+          "node_kind": "tool",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        },
+        {
+          "node_id": "system/directory",
+          "node_name": "Employee directory",
+          "node_kind": "business_system",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        }
+      ],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "ae570fdc23c63506f42c3b9feed1f203"
+    },
+    {
+      "rule_id": "untrusted_input_to_business_write",
+      "title": "Untrusted input must not drive writes to business systems",
+      "status": "pass",
+      "severity": "critical",
+      "resource_id": "system/ticket-system",
+      "message": "'Remediation MCP server' (a third-party tool) can influence writes to 'Ticket system' through 'Update ticket', and a person approves each call.",
+      "remediation": "Require human approval for the write tool, or remove the tool from agents that process untrusted content. Checking each call against the end user's own permissions limits the damage, but does not resolve this finding: an injected instruction still causes a change that the user never asked for.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM01:2025: Prompt Injection",
+        "OWASP Top 10 for LLM Applications LLM06:2025: Excessive Agency",
+        "OWASP Top 10 for Agentic Applications ASI01: Agent Goal Hijack",
+        "OWASP Top 10 for Agentic Applications ASI02: Tool Misuse and Exploitation",
+        "OWASP Top 10 for Agentic Applications ASI04: Agentic Supply Chain Vulnerabilities",
+        "MITRE ATLAS AML.T0051: LLM Prompt Injection",
+        "MITRE ATLAS AML.T0051.001: LLM Prompt Injection: Indirect",
+        "MITRE ATLAS AML.T0053: AI Agent Tool Invocation",
+        "NIST AI RMF MAP 3.5: Human oversight processes",
+        "NIST AI RMF MEASURE 2.7: Security and resilience evaluated",
+        "NIST AI RMF AI 600-1 2.7: Human-AI Configuration",
+        "NIST AI RMF AI 600-1 2.9: Information Security"
+      ],
+      "path": [
+        {
+          "node_id": "tool/remediation-server",
+          "node_name": "Remediation MCP server",
+          "node_kind": "tool",
+          "node_provenance": "declared",
+          "link_provenance": null
+        },
+        {
+          "node_id": "agent/helpdesk-agent",
+          "node_name": "Helpdesk agent",
+          "node_kind": "agent",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        },
+        {
+          "node_id": "tool/update-ticket",
+          "node_name": "Update ticket",
+          "node_kind": "tool",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        },
+        {
+          "node_id": "system/ticket-system",
+          "node_name": "Ticket system",
+          "node_kind": "business_system",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        }
+      ],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "d90c9bf72d7aec1895249f4d25a58d73"
+    },
+    {
+      "rule_id": "agent_bypasses_user_permissions",
+      "title": "Agents must not give users data they cannot access themselves",
+      "status": "pass",
+      "severity": "high",
+      "resource_id": "store/asset-db",
+      "message": "'Customer staff' has no recorded role on 'Asset database' but can reach it through 'Helpdesk agent' and 'Look up device', which checks the user's permissions.",
+      "remediation": "Check each call against the permissions of the signed-in user, for example by passing on a delegated token instead of using the agent's identity. Do not rely on the prompt for this.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM02:2025: Sensitive Information Disclosure",
+        "OWASP Top 10 for LLM Applications LLM06:2025: Excessive Agency",
+        "OWASP Top 10 for Agentic Applications ASI03: Identity and Privilege Abuse",
+        "MITRE ATLAS AML.T0085.001: Data from AI Services: AI Agent Tools",
+        "NIST AI RMF MEASURE 2.7: Security and resilience evaluated",
+        "NIST AI RMF MEASURE 2.10: Privacy risk examined",
+        "NIST AI RMF AI 600-1 2.4: Data Privacy"
+      ],
+      "path": [
+        {
+          "node_id": "users/customer-staff",
+          "node_name": "Customer staff",
+          "node_kind": "user_group",
+          "node_provenance": "declared",
+          "link_provenance": null
+        },
+        {
+          "node_id": "agent/helpdesk-agent",
+          "node_name": "Helpdesk agent",
+          "node_kind": "agent",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        },
+        {
+          "node_id": "tool/lookup-device",
+          "node_name": "Look up device",
+          "node_kind": "tool",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        },
+        {
+          "node_id": "store/asset-db",
+          "node_name": "Asset database",
+          "node_kind": "data_store",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        }
+      ],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "6ebab6b94080efe09fb2b39862452049"
+    },
+    {
+      "rule_id": "identity_with_excess_access",
+      "title": "Identities must hold only the access their agents use",
+      "status": "pass",
+      "severity": "high",
+      "resource_id": "identity/desk-agent",
+      "message": "'Desk agent identity' has only the access its agents use.",
+      "remediation": "Remove the unused roles and reduce the others to the level that is needed. If the access is intended, add the missing tool or relationship to the snapshot.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM06:2025: Excessive Agency",
+        "OWASP Top 10 for Agentic Applications ASI03: Identity and Privilege Abuse",
+        "MITRE ATLAS AML.T0012: Valid Accounts",
+        "NIST AI RMF MEASURE 2.7: Security and resilience evaluated"
+      ],
+      "path": [],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "aa381f98f9b28cb81afa0aaf02ceb5fb"
+    },
+    {
+      "rule_id": "identity_with_excess_access",
+      "title": "Identities must hold only the access their agents use",
+      "status": "pass",
+      "severity": "high",
+      "resource_id": "identity/triage-agent",
+      "message": "'Triage agent identity' has only the access its agents use.",
+      "remediation": "Remove the unused roles and reduce the others to the level that is needed. If the access is intended, add the missing tool or relationship to the snapshot.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM06:2025: Excessive Agency",
+        "OWASP Top 10 for Agentic Applications ASI03: Identity and Privilege Abuse",
+        "MITRE ATLAS AML.T0012: Valid Accounts",
+        "NIST AI RMF MEASURE 2.7: Security and resilience evaluated"
+      ],
+      "path": [],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "c341132100b11baf015c4dbaf2f113da"
+    },
+    {
+      "rule_id": "irreversible_tool_without_approval",
+      "title": "Irreversible tools require human approval",
+      "status": "pass",
+      "severity": "high",
+      "resource_id": "tool/send-reply",
+      "message": "A person approves each call of 'Send reply' by 'Helpdesk agent'.",
+      "remediation": "Require a person to approve each call, showing the exact parameters. Enforce the approval in the tool or its gateway, not in the prompt.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM06:2025: Excessive Agency",
+        "OWASP Top 10 for Agentic Applications ASI02: Tool Misuse and Exploitation",
+        "MITRE ATLAS AML.T0053: AI Agent Tool Invocation",
+        "MITRE ATLAS AML.T0101: Data Destruction via AI Agent Tool Invocation",
+        "NIST AI RMF MAP 3.5: Human oversight processes",
+        "NIST AI RMF AI 600-1 2.7: Human-AI Configuration"
+      ],
+      "path": [
+        {
+          "node_id": "agent/helpdesk-agent",
+          "node_name": "Helpdesk agent",
+          "node_kind": "agent",
+          "node_provenance": "declared",
+          "link_provenance": null
+        },
+        {
+          "node_id": "tool/send-reply",
+          "node_name": "Send reply",
+          "node_kind": "tool",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        }
+      ],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "5ff6bea13ada737f8ba828519c95a285"
+    },
+    {
+      "rule_id": "irreversible_tool_without_approval",
+      "title": "Irreversible tools require human approval",
+      "status": "pass",
+      "severity": "high",
+      "resource_id": "tool/run-script",
+      "message": "A person approves each call of 'Code interpreter' by 'Analysis agent'.",
+      "remediation": "Require a person to approve each call, showing the exact parameters. Enforce the approval in the tool or its gateway, not in the prompt.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM06:2025: Excessive Agency",
+        "OWASP Top 10 for Agentic Applications ASI02: Tool Misuse and Exploitation",
+        "MITRE ATLAS AML.T0053: AI Agent Tool Invocation",
+        "MITRE ATLAS AML.T0101: Data Destruction via AI Agent Tool Invocation",
+        "NIST AI RMF MAP 3.5: Human oversight processes",
+        "NIST AI RMF AI 600-1 2.7: Human-AI Configuration"
+      ],
+      "path": [
+        {
+          "node_id": "agent/analysis-agent",
+          "node_name": "Analysis agent",
+          "node_kind": "agent",
+          "node_provenance": "declared",
+          "link_provenance": null
+        },
+        {
+          "node_id": "tool/run-script",
+          "node_name": "Code interpreter",
+          "node_kind": "tool",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        }
+      ],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "d5eb23dedccb1faae06ac845ca36d399"
+    },
+    {
+      "rule_id": "retrieval_without_tenant_isolation",
+      "title": "Retrieval must be limited to the tenant of the caller",
+      "status": "pass",
+      "severity": "high",
+      "resource_id": "index/solutions",
+      "message": "Retrieval from 'Shared solutions index' is limited to the caller's tenant.",
+      "remediation": "Derive the tenant from the authenticated session and apply it as a mandatory filter in the retrieval service, or keep a separate index for each tenant. Do not let the model set the filter.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM02:2025: Sensitive Information Disclosure",
+        "OWASP Top 10 for LLM Applications LLM08:2025: Vector and Embedding Weaknesses",
+        "MITRE ATLAS AML.T0085.000: Data from AI Services: RAG Databases",
+        "NIST AI RMF MEASURE 2.7: Security and resilience evaluated",
+        "NIST AI RMF MEASURE 2.10: Privacy risk examined",
+        "NIST AI RMF AI 600-1 2.4: Data Privacy"
+      ],
+      "path": [],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "a5d5bf6f98f088205c9e3db0b706a5e0"
+    },
+    {
+      "rule_id": "tool_without_caller_authentication",
+      "title": "Tools that write or send must not take calls from unauthenticated callers",
+      "status": "pass",
+      "severity": "high",
+      "resource_id": "tool/update-ticket",
+      "message": "'Update ticket', which writes to 'Ticket system', requires its callers to authenticate.",
+      "remediation": "Set an inbound authorizer on the gateway (AWS_IAM or CUSTOM_JWT) so that every call carries the credentials of its caller, and restrict who may call it. If the endpoint must stay open, remove the write or send tool from it. A private network path narrows who can reach the gateway, but wardscape does not read it, so the finding stays until the authorizer is set.",
+      "references": [
+        "OWASP Top 10 for Agentic Applications ASI02: Tool Misuse and Exploitation",
+        "OWASP Top 10 for Agentic Applications ASI03: Identity and Privilege Abuse",
+        "MITRE ATLAS AML.T0053: AI Agent Tool Invocation",
+        "NIST AI RMF MEASURE 2.7: Security and resilience evaluated",
+        "NIST AI RMF AI 600-1 2.9: Information Security"
+      ],
+      "path": [],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "4a4ed350301332ddccaec5e211a9e815"
+    },
+    {
+      "rule_id": "unconfined_code_execution",
+      "title": "Code run by an agent must stay inside a boundary",
+      "status": "pass",
+      "severity": "high",
+      "resource_id": "tool/run-script",
+      "message": "'Code interpreter' runs code written by the model: the code cannot change files; the code cannot reach the network.",
+      "remediation": "Run the code in a sandbox that limits which files it can change and which hosts it can reach, or require a person to approve each call. State both limits in the description of the tool.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM06:2025: Excessive Agency",
+        "OWASP Top 10 for Agentic Applications ASI05: Unexpected Code Execution (RCE)",
+        "MITRE ATLAS AML.T0050: Command and Scripting Interpreter",
+        "MITRE ATLAS AML.T0053: AI Agent Tool Invocation",
+        "NIST AI RMF MAP 3.5: Human oversight processes",
+        "NIST AI RMF MEASURE 2.7: Security and resilience evaluated",
+        "NIST AI RMF AI 600-1 2.9: Information Security"
+      ],
+      "path": [],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "5f6948dac886e4402080b5f13a82181e"
+    },
+    {
+      "rule_id": "untrusted_input_to_external_channel",
+      "title": "Untrusted input must not drive data to external recipients",
+      "status": "pass",
+      "severity": "high",
+      "resource_id": "destination/customer-mailbox",
+      "message": "'Remediation MCP server' (a third-party tool) can influence what 'Helpdesk agent' sends to 'Customer mailboxes' through 'Send reply', and the agent can read 'Asset database', and a person approves each call.",
+      "remediation": "Limit recipients to an allowlist enforced outside the model, or require human approval for each message. Otherwise, keep untrusted content, non-public data and external sending in separate agents.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM01:2025: Prompt Injection",
+        "OWASP Top 10 for LLM Applications LLM02:2025: Sensitive Information Disclosure",
+        "OWASP Top 10 for Agentic Applications ASI01: Agent Goal Hijack",
+        "OWASP Top 10 for Agentic Applications ASI04: Agentic Supply Chain Vulnerabilities",
+        "MITRE ATLAS AML.T0051: LLM Prompt Injection",
+        "MITRE ATLAS AML.T0051.001: LLM Prompt Injection: Indirect",
+        "MITRE ATLAS AML.T0086: Exfiltration via AI Agent Tool Invocation",
+        "NIST AI RMF MEASURE 2.7: Security and resilience evaluated",
+        "NIST AI RMF MEASURE 2.10: Privacy risk examined",
+        "NIST AI RMF AI 600-1 2.4: Data Privacy",
+        "NIST AI RMF AI 600-1 2.9: Information Security"
+      ],
+      "path": [
+        {
+          "node_id": "tool/remediation-server",
+          "node_name": "Remediation MCP server",
+          "node_kind": "tool",
+          "node_provenance": "declared",
+          "link_provenance": null
+        },
+        {
+          "node_id": "agent/helpdesk-agent",
+          "node_name": "Helpdesk agent",
+          "node_kind": "agent",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        },
+        {
+          "node_id": "tool/send-reply",
+          "node_name": "Send reply",
+          "node_kind": "tool",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        },
+        {
+          "node_id": "destination/customer-mailbox",
+          "node_name": "Customer mailboxes",
+          "node_kind": "external_destination",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        }
+      ],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "489ddc1f39811c8348bce4f34b45ca52"
+    },
+    {
+      "rule_id": "untrusted_input_to_external_channel",
+      "title": "Untrusted input must not drive data to external recipients",
+      "status": "pass",
+      "severity": "high",
+      "resource_id": "destination/customer-mailbox",
+      "message": "'Inbound email' can influence what 'Helpdesk agent' sends to 'Customer mailboxes' through 'Send reply', and the agent can read 'Asset database', and a person approves each call.",
+      "remediation": "Limit recipients to an allowlist enforced outside the model, or require human approval for each message. Otherwise, keep untrusted content, non-public data and external sending in separate agents.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM01:2025: Prompt Injection",
+        "OWASP Top 10 for LLM Applications LLM02:2025: Sensitive Information Disclosure",
+        "OWASP Top 10 for Agentic Applications ASI01: Agent Goal Hijack",
+        "OWASP Top 10 for Agentic Applications ASI04: Agentic Supply Chain Vulnerabilities",
+        "MITRE ATLAS AML.T0051: LLM Prompt Injection",
+        "MITRE ATLAS AML.T0051.001: LLM Prompt Injection: Indirect",
+        "MITRE ATLAS AML.T0086: Exfiltration via AI Agent Tool Invocation",
+        "NIST AI RMF MEASURE 2.7: Security and resilience evaluated",
+        "NIST AI RMF MEASURE 2.10: Privacy risk examined",
+        "NIST AI RMF AI 600-1 2.4: Data Privacy",
+        "NIST AI RMF AI 600-1 2.9: Information Security"
+      ],
+      "path": [
+        {
+          "node_id": "input/inbound-email",
+          "node_name": "Inbound email",
+          "node_kind": "external_input",
+          "node_provenance": "declared",
+          "link_provenance": null
+        },
+        {
+          "node_id": "agent/helpdesk-agent",
+          "node_name": "Helpdesk agent",
+          "node_kind": "agent",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        },
+        {
+          "node_id": "tool/send-reply",
+          "node_name": "Send reply",
+          "node_kind": "tool",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        },
+        {
+          "node_id": "destination/customer-mailbox",
+          "node_name": "Customer mailboxes",
+          "node_kind": "external_destination",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        }
+      ],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "a5d1b8da388fcd890345742448afcb9d"
+    },
+    {
+      "rule_id": "untrusted_input_to_external_channel",
+      "title": "Untrusted input must not drive data to external recipients",
+      "status": "pass",
+      "severity": "high",
+      "resource_id": "destination/customer-mailbox",
+      "message": "'Ticket text' can influence what 'Helpdesk agent' sends to 'Customer mailboxes' through 'Send reply', and the agent can read 'Asset database', and a person approves each call.",
+      "remediation": "Limit recipients to an allowlist enforced outside the model, or require human approval for each message. Otherwise, keep untrusted content, non-public data and external sending in separate agents.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM01:2025: Prompt Injection",
+        "OWASP Top 10 for LLM Applications LLM02:2025: Sensitive Information Disclosure",
+        "OWASP Top 10 for Agentic Applications ASI01: Agent Goal Hijack",
+        "OWASP Top 10 for Agentic Applications ASI04: Agentic Supply Chain Vulnerabilities",
+        "MITRE ATLAS AML.T0051: LLM Prompt Injection",
+        "MITRE ATLAS AML.T0051.001: LLM Prompt Injection: Indirect",
+        "MITRE ATLAS AML.T0086: Exfiltration via AI Agent Tool Invocation",
+        "NIST AI RMF MEASURE 2.7: Security and resilience evaluated",
+        "NIST AI RMF MEASURE 2.10: Privacy risk examined",
+        "NIST AI RMF AI 600-1 2.4: Data Privacy",
+        "NIST AI RMF AI 600-1 2.9: Information Security"
+      ],
+      "path": [
+        {
+          "node_id": "input/ticket-text",
+          "node_name": "Ticket text",
+          "node_kind": "external_input",
+          "node_provenance": "declared",
+          "link_provenance": null
+        },
+        {
+          "node_id": "agent/helpdesk-agent",
+          "node_name": "Helpdesk agent",
+          "node_kind": "agent",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        },
+        {
+          "node_id": "tool/send-reply",
+          "node_name": "Send reply",
+          "node_kind": "tool",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        },
+        {
+          "node_id": "destination/customer-mailbox",
+          "node_name": "Customer mailboxes",
+          "node_kind": "external_destination",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        }
+      ],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "da297171b33d5c3dd875da11d880a671"
+    },
+    {
+      "rule_id": "agent_without_audit_logging",
+      "title": "Tool calls by agents must be logged",
+      "status": "pass",
+      "severity": "medium",
+      "resource_id": "agent/analysis-agent",
+      "message": "Tool calls by 'Analysis agent' are logged.",
+      "remediation": "Log each tool call with the agent, the user, the tool and the outcome, outside the control of the agent. Keep secrets and personal data out of the log.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM06:2025: Excessive Agency",
+        "OWASP Top 10 for Agentic Applications ASI02: Tool Misuse and Exploitation",
+        "OWASP Top 10 for Agentic Applications ASI10: Rogue Agents",
+        "NIST AI RMF MEASURE 2.8: Transparency and accountability risks examined",
+        "NIST AI RMF MANAGE 4.1: Post-deployment monitoring"
+      ],
+      "path": [],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "057dfd75812649bd52b596ad4f2d2ba8"
+    },
+    {
+      "rule_id": "agent_without_audit_logging",
+      "title": "Tool calls by agents must be logged",
+      "status": "pass",
+      "severity": "medium",
+      "resource_id": "agent/helpdesk-agent",
+      "message": "Tool calls by 'Helpdesk agent' are logged.",
+      "remediation": "Log each tool call with the agent, the user, the tool and the outcome, outside the control of the agent. Keep secrets and personal data out of the log.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM06:2025: Excessive Agency",
+        "OWASP Top 10 for Agentic Applications ASI02: Tool Misuse and Exploitation",
+        "OWASP Top 10 for Agentic Applications ASI10: Rogue Agents",
+        "NIST AI RMF MEASURE 2.8: Transparency and accountability risks examined",
+        "NIST AI RMF MANAGE 4.1: Post-deployment monitoring"
+      ],
+      "path": [],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "9ee135ab3462c9215ce95f8b53db86b0"
+    },
+    {
+      "rule_id": "agent_without_audit_logging",
+      "title": "Tool calls by agents must be logged",
+      "status": "pass",
+      "severity": "medium",
+      "resource_id": "agent/triage-agent",
+      "message": "Tool calls by 'Triage agent' are logged.",
+      "remediation": "Log each tool call with the agent, the user, the tool and the outcome, outside the control of the agent. Keep secrets and personal data out of the log.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM06:2025: Excessive Agency",
+        "OWASP Top 10 for Agentic Applications ASI02: Tool Misuse and Exploitation",
+        "OWASP Top 10 for Agentic Applications ASI10: Rogue Agents",
+        "NIST AI RMF MEASURE 2.8: Transparency and accountability risks examined",
+        "NIST AI RMF MANAGE 4.1: Post-deployment monitoring"
+      ],
+      "path": [],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "bfa41bbfdee07875f9ef8a0538cdf70e"
+    },
+    {
+      "rule_id": "identity_shared_between_agents",
+      "title": "Each agent must have its own identity",
+      "status": "pass",
+      "severity": "medium",
+      "resource_id": "identity/analysis-runner",
+      "message": "Only 'Analysis agent' runs as 'Analysis runner identity'.",
+      "remediation": "Give each agent a separate managed identity with only the roles that the agent needs.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM06:2025: Excessive Agency",
+        "OWASP Top 10 for Agentic Applications ASI03: Identity and Privilege Abuse",
+        "MITRE ATLAS AML.T0012: Valid Accounts",
+        "NIST AI RMF MEASURE 2.8: Transparency and accountability risks examined"
+      ],
+      "path": [],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "6815661c82e3fcd2df6fe80263000973"
+    },
+    {
+      "rule_id": "identity_shared_between_agents",
+      "title": "Each agent must have its own identity",
+      "status": "pass",
+      "severity": "medium",
+      "resource_id": "identity/triage-agent",
+      "message": "Only 'Triage agent' runs as 'Triage agent identity'.",
+      "remediation": "Give each agent a separate managed identity with only the roles that the agent needs.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM06:2025: Excessive Agency",
+        "OWASP Top 10 for Agentic Applications ASI03: Identity and Privilege Abuse",
+        "MITRE ATLAS AML.T0012: Valid Accounts",
+        "NIST AI RMF MEASURE 2.8: Transparency and accountability risks examined"
+      ],
+      "path": [],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "e4cd4a54724344b329ea21984a748570"
+    },
+    {
+      "rule_id": "identity_shared_between_agents",
+      "title": "Each agent must have its own identity",
+      "status": "pass",
+      "severity": "medium",
+      "resource_id": "identity/desk-agent",
+      "message": "Only 'Helpdesk agent' runs as 'Desk agent identity'.",
+      "remediation": "Give each agent a separate managed identity with only the roles that the agent needs.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM06:2025: Excessive Agency",
+        "OWASP Top 10 for Agentic Applications ASI03: Identity and Privilege Abuse",
+        "MITRE ATLAS AML.T0012: Valid Accounts",
+        "NIST AI RMF MEASURE 2.8: Transparency and accountability risks examined"
+      ],
+      "path": [],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "f5f5fdef9cfbc2d1f27363fcd3c86bb1"
+    },
+    {
+      "rule_id": "model_without_prompt_attack_filter",
+      "title": "Models used by agents must filter prompt attacks",
+      "status": "pass",
+      "severity": "medium",
+      "resource_id": "model/chat",
+      "message": "'Chat model' filters prompt attacks.",
+      "remediation": "Enable a filter for direct and indirect prompt attacks and set it to block. Filters miss some attacks, so keep the controls on tools and data.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM01:2025: Prompt Injection",
+        "OWASP Top 10 for Agentic Applications ASI01: Agent Goal Hijack",
+        "MITRE ATLAS AML.T0051: LLM Prompt Injection",
+        "NIST AI RMF MEASURE 2.7: Security and resilience evaluated",
+        "NIST AI RMF AI 600-1 2.9: Information Security"
+      ],
+      "path": [],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "e79fe3e4438cbe0c0c387f86d6dae9eb"
+    },
+    {
+      "rule_id": "shared_key_access_enabled",
+      "title": "Models and indexes must not accept shared keys",
+      "status": "pass",
+      "severity": "medium",
+      "resource_id": "index/solutions",
+      "message": "'Shared solutions index' does not accept shared keys.",
+      "remediation": "Give clients their own identities with the roles they need, then disable key access on the service.",
+      "references": [
+        "OWASP Top 10 for Agentic Applications ASI03: Identity and Privilege Abuse",
+        "MITRE ATLAS AML.T0055: Unsecured Credentials",
+        "NIST AI RMF MEASURE 2.7: Security and resilience evaluated",
+        "NIST AI RMF AI 600-1 2.9: Information Security"
+      ],
+      "path": [],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "10f4fdb7bd905337e3aad485d253c6ae"
+    },
+    {
+      "rule_id": "shared_key_access_enabled",
+      "title": "Models and indexes must not accept shared keys",
+      "status": "pass",
+      "severity": "medium",
+      "resource_id": "model/chat",
+      "message": "'Chat model' does not accept shared keys.",
+      "remediation": "Give clients their own identities with the roles they need, then disable key access on the service.",
+      "references": [
+        "OWASP Top 10 for Agentic Applications ASI03: Identity and Privilege Abuse",
+        "MITRE ATLAS AML.T0055: Unsecured Credentials",
+        "NIST AI RMF MEASURE 2.7: Security and resilience evaluated",
+        "NIST AI RMF AI 600-1 2.9: Information Security"
+      ],
+      "path": [],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "d59ff1479cc9b8ecb21232f003d54540"
+    },
+    {
+      "rule_id": "untrusted_content_not_separated",
+      "title": "Untrusted content must stay distinguishable after indexing",
+      "status": "pass",
+      "severity": "medium",
+      "resource_id": "index/solutions",
+      "message": "'Shared solutions index' separates content from 'Ticket text'.",
+      "remediation": "Store untrusted content in a separate index or attach a trust label that the ingestion service sets. Use it after retrieval to restrict tools. Labels reduce the risk but do not stop injection.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM01:2025: Prompt Injection",
+        "OWASP Top 10 for LLM Applications LLM08:2025: Vector and Embedding Weaknesses",
+        "OWASP Top 10 for Agentic Applications ASI01: Agent Goal Hijack",
+        "OWASP Top 10 for Agentic Applications ASI06: Memory & Context Poisoning",
+        "MITRE ATLAS AML.T0051: LLM Prompt Injection",
+        "MITRE ATLAS AML.T0051.001: LLM Prompt Injection: Indirect",
+        "MITRE ATLAS AML.T0070: RAG Poisoning",
+        "NIST AI RMF MEASURE 2.7: Security and resilience evaluated",
+        "NIST AI RMF AI 600-1 2.9: Information Security"
+      ],
+      "path": [],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "c567daa9fd31369bee4a53b927732d60"
+    }
+  ],
+  "break_points": [],
+  "evidence_issues": [],
+  "external_findings": [],
+  "external_read": 0,
+  "external_unmatched": 0,
+  "acceptances_read": 0,
+  "unmatched_acceptances": [],
+  "expired_acceptances": []
+}

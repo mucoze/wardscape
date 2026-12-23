@@ -1,0 +1,8 @@
+id: identity_shared_between_agents
+title: Each agent must have its own identity
+severity: medium
+description: >-
+  Several agents run as the same identity. Each of them holds the permissions of all the others,
+  and logs cannot show which agent acted.
+remediation: >-
+  Give each agent a separate managed identity with only the roles that the agent needs.
