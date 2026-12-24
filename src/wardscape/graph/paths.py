@@ -187,3 +187,25 @@ def step(node: Node, link: Provenance | None = None) -> PathStep:
         node_provenance=node.provenance,
         link_provenance=link,
     )
+
+
+# Gap fields that leave an agent's own inputs or tool list unknown, and the fields of a tool that
+# leave what it writes or sends unknown.
+_AGENT_PATH_GAPS = ("inputs", "tools")
+_TOOL_PATH_GAPS = ("writes", "sends_to")
+
+
+def agents_without_path_verdict(graph: SecurityGraph) -> tuple[str, ...]:
+    """Return the ids of agents that the two path rules cannot judge because of collection gaps.
+
+    The path code yields an outcome only for a complete route, so a gap in an input, in a tool
+    list or in what a tool writes or sends leaves no result at all, not even ``unknown``.
+    """
+    unjudged: set[str] = set()
+    for agent in graph.nodes_of(Agent):
+        if any(f"{agent.id}.{field}" in graph.gap_scopes for field in _AGENT_PATH_GAPS):
+            unjudged.add(agent.id)
+    for edge in graph.edges_of(EdgeKind.CAN_INVOKE):
+        if any(f"{edge.target}.{field}" in graph.gap_scopes for field in _TOOL_PATH_GAPS):
+            unjudged.add(edge.source)
+    return tuple(sorted(item for item in unjudged if isinstance(graph.nodes[item], Agent)))

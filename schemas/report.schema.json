@@ -459,6 +459,14 @@
       "title": "Break Points",
       "type": "array"
     },
+    "path_unjudged_agents": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Path Unjudged Agents",
+      "type": "array"
+    },
     "evidence_issues": {
       "default": [],
       "items": {
@@ -516,6 +524,7 @@
     "gaps",
     "findings",
     "break_points",
+    "path_unjudged_agents",
     "evidence_issues",
     "external_findings",
     "external_read",

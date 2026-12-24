@@ -82,6 +82,9 @@ code { font-size: .8rem; margin-right: .75rem; }
   </dl>
 </header>
 <main>
+{% if path_gap_notice %}
+<p role="note"><strong>Attack paths not fully judged.</strong> {{ path_gap_notice }}</p>
+{% endif %}
 {% if not report.findings %}
 <p>No rule applied to this snapshot. This is not evidence of safety.</p>
 {% endif %}

@@ -7,6 +7,7 @@ from wardscape.break_points import BreakPoint, rank_break_points
 from wardscape.checks.registry import load_rules, run_rules
 from wardscape.external import attach
 from wardscape.graph.builder import build_graph
+from wardscape.graph.paths import agents_without_path_verdict
 from wardscape.model.acceptance import Acceptance
 from wardscape.model.evidence import AttackTest, Evidence, EvidenceState, application_digest
 from wardscape.model.external import ExternalFinding, ExternalResult
@@ -28,6 +29,9 @@ class Report(BaseModel):
     gaps: tuple[CollectionGap, ...]
     findings: tuple[Finding, ...]
     break_points: tuple[BreakPoint, ...]
+    # Agents that untrusted_input_to_business_write and untrusted_input_to_external_channel could
+    # not judge because a gap hides their inputs, tools or what their tools write or send.
+    path_unjudged_agents: tuple[str, ...] = ()
     evidence_issues: tuple[str, ...] = ()
     # Results of other tools on resources of the snapshot. They never change a finding (ADR 0007).
     external_findings: tuple[ExternalFinding, ...] = ()
@@ -37,6 +41,21 @@ class Report(BaseModel):
     acceptances_read: int = 0
     unmatched_acceptances: tuple[Acceptance, ...] = ()
     expired_acceptances: tuple[Acceptance, ...] = ()
+
+    @property
+    def path_gap_notice(self) -> str:
+        """One sentence for every report format, or an empty string when nothing is hidden."""
+        count = len(self.path_unjudged_agents)
+        if not count:
+            return ""
+        agents = "1 agent" if count == 1 else f"{count} agents"
+        return (
+            f"The attack-path rules (untrusted_input_to_business_write, "
+            f"untrusted_input_to_external_channel) could not judge {agents} because collection "
+            "gaps leave inputs, tools, or what tools write or send unknown. No route was judged "
+            "for them, so a missing result from these rules is not a clean result. The collection "
+            "gaps and --fail-on-unknown show the rest."
+        )
 
     def with_status(self, status: Status) -> tuple[Finding, ...]:
         return tuple(item for item in self.findings if item.status is status)
@@ -83,6 +102,7 @@ def analyze(
         gaps=snapshot.gaps,
         findings=findings,
         break_points=rank_break_points(findings, graph.nodes),
+        path_unjudged_agents=agents_without_path_verdict(graph),
         evidence_issues=issues,
         external_findings=attached,
         external_read=len(external),

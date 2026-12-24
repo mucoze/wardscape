@@ -9,6 +9,7 @@ from wardscape.engine import Report, analyze
 from wardscape.model.snapshot import Snapshot
 from wardscape.reporting.html import render_html
 from wardscape.reporting.sarif import render_sarif
+from wardscape.reporting.text import render_text
 
 
 def run(data: dict[str, Any]) -> Report:
@@ -81,3 +82,66 @@ def test_html_does_not_load_anything(vulnerable: dict[str, Any]) -> None:
 def test_html_explains_an_empty_result(hardened: dict[str, Any]) -> None:
     html = render_html(run({**hardened, "nodes": [], "edges": []}))
     assert "not evidence of safety" in html
+
+
+# Intent: Part: say when paths are unjudged. A gap that hides an agent's inputs, tools, or what
+# its tool writes or sends is said in every format, and never changes a result.
+def _with_gap(data: dict[str, Any], scope: str) -> dict[str, Any]:
+    return {**data, "gaps": [*data.get("gaps", []), {"scope": scope, "reason": "not read"}]}
+
+
+def _agent_id(data: dict[str, Any]) -> str:
+    return next(node["id"] for node in data["nodes"] if node["kind"] == "agent")
+
+
+def _written_tool(data: dict[str, Any]) -> tuple[str, str]:
+    edge = next(item for item in data["edges"] if item["kind"] == "writes")
+    agent = next(
+        item["source"]
+        for item in data["edges"]
+        if item["kind"] == "can_invoke" and item["target"] == edge["source"]
+    )
+    return agent, edge["source"]
+
+
+@pytest.mark.parametrize("field", ["inputs", "tools"])
+def test_a_gap_in_an_agent_is_said_in_every_format(hardened: dict[str, Any], field: str) -> None:
+    agent = _agent_id(hardened)
+    data = _with_gap(hardened, f"{agent}.{field}")
+    report = run(data)
+    assert report.path_unjudged_agents == (agent,)
+    for output in (render_text(report), render_html(report)):
+        assert "could not judge 1 agent" in output
+        assert "No route was judged for them" in output
+        assert "--fail-on-unknown" in output
+    assert json.loads(report.model_dump_json())["path_unjudged_agents"] == [agent]
+    (notice,) = [
+        item["message"]["text"]
+        for item in sarif_run(data)["invocations"][0]["toolExecutionNotifications"]
+    ]
+    assert "could not judge 1 agent" in notice
+
+
+@pytest.mark.parametrize("field", ["writes", "sends_to"])
+def test_a_gap_in_what_a_tool_writes_or_sends_names_its_callers(
+    vulnerable: dict[str, Any], field: str
+) -> None:
+    agent, tool = _written_tool(vulnerable)
+    report = run(_with_gap(vulnerable, f"{tool}.{field}"))
+    assert report.path_unjudged_agents == (agent,)
+
+
+def test_a_complete_snapshot_gets_no_notice(hardened: dict[str, Any]) -> None:
+    report = run(hardened)
+    assert report.path_unjudged_agents == ()
+    assert "could not judge" not in render_text(report)
+    assert "could not judge" not in render_html(report)
+    assert "invocations" not in sarif_run(hardened)
+
+
+def test_the_notice_changes_no_status_or_fingerprint(hardened: dict[str, Any]) -> None:
+    before = run(hardened)
+    after = run(_with_gap(hardened, f"{_agent_id(hardened)}.inputs"))
+    assert [(f.rule_id, f.status, f.severity, f.fingerprint) for f in after.findings] == [
+        (f.rule_id, f.status, f.severity, f.fingerprint) for f in before.findings
+    ]
