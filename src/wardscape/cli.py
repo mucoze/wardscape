@@ -212,7 +212,7 @@ def collect_bedrock(
     output: _Output = None,
     manifest: _Manifest = None,
 ) -> None:
-    """Read Amazon Bedrock agents from an AWS account, read-only. Needs wardscape[aws].
+    r"""Read Amazon Bedrock agents from an AWS account, read-only. Needs wardscape\[aws].
 
     Exits with 2 if boto3 is missing, the credentials do not work, no region can be read or a file
     cannot be read. A region that cannot be read while others can becomes a gap.

@@ -384,3 +384,9 @@ def test_manifest_that_states_the_roles_on_a_tool_lets_the_caller_pass(tmp_path:
     named_later = {"Ref": "LookupName"}
     findings = function_findings(tmp_path, [], "--manifest", str(manifest), invoked=named_later)
     assert findings["identity/AgentRole"]["status"] == "pass"
+
+
+def test_bedrock_help_names_the_aws_extra() -> None:
+    # The help renderer reads square brackets as markup and drops them unless escaped.
+    result = runner.invoke(app, ["collect", "bedrock", "--help"])
+    assert "Needs wardscape[aws]." in " ".join(result.stdout.split())
