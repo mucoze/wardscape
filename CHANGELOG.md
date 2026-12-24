@@ -48,8 +48,7 @@ are snapshot `schema_version` `0.7` and `report_version` `0.5`.
   findings.
 - Versioning and deprecation policy, code of conduct, governance, issue forms, a threat model and
   architecture decision records.
-- A release workflow, not yet run, that would publish through trusted publishing, with
-  signed build provenance.
+- A release workflow that checks and builds the package and publishes nothing.
 
 ### Known limits
 

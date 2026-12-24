@@ -1,6 +1,6 @@
 """Release files: the package version, the changelog and the project URLs agree, and the release
-workflow publishes only through trusted publishing from pinned actions and only with a real
-conduct address."""
+workflow runs only on a version tag, uses pinned actions and refuses a placeholder conduct
+address."""
 
 import re
 import subprocess
@@ -46,16 +46,8 @@ def test_release_runs_only_on_a_version_tag() -> None:
     assert all(tag.startswith("v[0-9]") for tag in tags)
 
 
-def test_only_the_publish_job_can_request_an_identity_token() -> None:
-    granted = {name: job.get("permissions", {}).get("id-token") for name, job in JOBS.items()}
-    assert granted == {"build": None, "publish": "write"}
+def test_workflow_grants_no_permission_by_default() -> None:
     assert WORKFLOW["permissions"] == {}
-
-
-def test_publish_runs_in_a_protected_environment_after_the_build() -> None:
-    publish: dict[str, Any] = JOBS["publish"]
-    assert publish["needs"] == "build"
-    assert publish["environment"]["name"] == "pypi"
 
 
 def test_release_refers_to_no_secret() -> None:
