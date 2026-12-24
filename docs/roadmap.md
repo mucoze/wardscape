@@ -28,7 +28,7 @@ Prowler results shown next to findings; reading Bedrock resources from CloudForm
 templates; a `wardscape.yaml` that adds what a template cannot show; read-only collection of Bedrock
 agents, knowledge bases and guardrails; a second example application, an IT service desk, on which every rule reports.
 
-Done when: the inventory of a real account matches a manual count, and release 0.2 is out, with PyPI publishing on hold.
+Done when: the inventory of a real account matches a manual count, and release 0.2 is out.
 
 ## 2. Agents everywhere
 

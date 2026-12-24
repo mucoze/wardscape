@@ -258,11 +258,14 @@ pages that the knowledge base crawls.
 Install the optional AWS support, then collect one or more regions with read-only calls:
 
 ```console
-$ pip install 'wardscape[aws]'
+$ pip install 'wardscape[aws] @ git+https://github.com/mucoze/wardscape.git'
 $ wardscape collect bedrock --region eu-central-1 --region us-east-1 \
     --manifest wardscape.yaml -o snapshot.json
 $ wardscape scan snapshot.json
 ```
+
+The command installs wardscape from this repository; it needs git and installs the newest commit of
+`main`.
 
 Repeat `--region` to read several regions into one snapshot; its source names every region. There is
 no option for all enabled regions: it would need an extra permission and make the scope depend on

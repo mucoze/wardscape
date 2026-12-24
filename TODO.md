@@ -29,9 +29,11 @@ that needs a specification first (see [AGENTS.md](AGENTS.md)).
 
 - [x] Versioning and deprecation policy for the command line, snapshot and report
 - [x] `CHANGELOG.md`
-- [x] Release workflow, prepared and not yet run; publishing is on hold
+- [x] Release workflow, prepared and not yet run; a version tag checks and builds the package
 - [x] Code of conduct, governance and issue templates
-- [ ] Enable private vulnerability reporting and protect `v*` tags with a ruleset
+- [ ] Enable private vulnerability reporting, which [SECURITY.md](SECURITY.md) points to
+- [ ] Protect `main` and `v*` tags with rulesets
+- [ ] Add a GitHub Action that runs `wardscape scan` in other projects' CI
 
 ## Later phases
 
