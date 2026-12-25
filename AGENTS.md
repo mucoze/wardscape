@@ -36,6 +36,7 @@ Commit only when all four pass. Use `uv run python`, not the system Python.
 ## Where decisions go
 
 - **Vision:** [docs/vision.md](docs/vision.md) states the purpose, principles and what 1.0 means.
+- **Roadmap:** [docs/roadmap.md](docs/roadmap.md) describes direction and lists each phase's open work, without dates.
 - **Specification:** Before coding a large change, write about half a page in
   `docs/specs/<topic>.md`: problem, scope, what is out of scope, design and acceptance criteria. A
   change is large if it adds a component, a file format or an external dependency. Smaller changes

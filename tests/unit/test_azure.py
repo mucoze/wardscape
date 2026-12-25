@@ -1,7 +1,7 @@
 """The Azure AI Foundry collector, against responses written from Microsoft's public reference.
 
-Intent: step G of docs/specs/mcp-delegation-memory.md and the Azure collector gaps that TODO.md
-listed after phase 2, specified in docs/specs/azure-foundry-collector.md. No test calls Azure. The
+Intent: step G of docs/specs/mcp-delegation-memory.md and the Azure collector gaps that were open
+after phase 2, specified in docs/specs/azure-foundry-collector.md. No test calls Azure. The
 fixtures in tests/unit/azure use the field names of the Cognitive Services management list
 operations (2025-06-01, content filter policies, network settings and Defender for AI settings
 included), the diagnostic settings list of Microsoft.Insights (2021-05-01-preview), the role

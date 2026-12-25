@@ -1,7 +1,7 @@
 """The Vertex AI collector, against responses written from Google's public v1 discovery documents.
 
 Intent: step F of docs/specs/mcp-delegation-memory.md, specified in docs/specs/vertex-collector.md;
-sections 10 to 13 of that specification close the gaps that TODO.md listed for it. No test calls
+sections 10 to 13 of that specification close the gaps that were open for it. No test calls
 Google Cloud. The fixtures in tests/unit/vertex use the field names of
 <api>.googleapis.com/$discovery/rest?version=v1 for aiplatform, modelarmor, agentregistry,
 cloudasset and iam; the floor settings are the request bodies of Google's Model Armor guides, and

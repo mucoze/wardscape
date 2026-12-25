@@ -1,6 +1,7 @@
 # Roadmap
 
 Phases are completed in order and have no dates. Release numbers are targets, not promises. Plans
+can change. The direction is in the [vision](vision.md); each phase lists its open work.
 
 ## Where it stands
 
@@ -18,6 +19,8 @@ Release 0.2, alpha.
 Work:
 
 - Publish the repository
+- Enable private vulnerability reporting, which the security policy points to
+- Add a GitHub Action that runs `wardscape scan` in other projects' CI
 
 Done: the collector run on a sandbox AWS account, reading IAM permissions, logging and Bedrock
 AgentCore; accepted risks with an owner and an expiry; a stable JSON report format with a schema;
@@ -50,6 +53,16 @@ delegation, memory and outside MCP servers, and three for the network exposure, 
 and threat protection of model deployments. Live read-only tests done against a Google Cloud
 project and an Azure AI Foundry account; the Azure test found that
 projects named `account/project` were skipped and that an account without `disableLocalAuth` left
+key access unknown, both fixed. Also done: readers for LangGraph and LangChain, Claude Agent SDK,
+Strands Agents and Google ADK code, and `wardscape mcp-tools`, which saves one local MCP server's
+tool list.
+
+Open:
+
+- Read VPC Service Controls and Cloud Audit Logs for Vertex AI, which need folder and organization
+  reads (out of scope for now)
+- Read more agent frameworks: Pydantic AI, LlamaIndex, Microsoft Agent Framework, smolagents,
+  AutoGen and Semantic Kernel
 
 ## 3. Continuous posture
 

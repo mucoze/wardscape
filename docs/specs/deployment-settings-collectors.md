@@ -128,4 +128,5 @@ and every value not understood give unknown, never true or `private`.
 - [x] Vertex AI tests for each case of 5 and 6, and that the policy is read without an identity.
 - [x] No detector id, network name, allowed project, exempted member or BigQuery table reaches the
       snapshot, an error or a gap.
+- [x] README (policy and meaning), threat model and the collector specifications are
       updated; golden files are reviewed, not regenerated to pass.

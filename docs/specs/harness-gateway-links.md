@@ -115,4 +115,5 @@ runtime-to-gateway link.
 - [x] The `callers` gap of a linked tool closes; `agent/<key>.tools` stays with the per-call reason.
 - [x] A denied `ListHarnesses` or `GetHarness` gives a gap with operation and code.
 - [x] A canary test finds no dropped field in any node, edge, gap or error.
+- [x] The README policy lists the two actions. The threat model is updated. Golden
       files are reviewed, not regenerated.

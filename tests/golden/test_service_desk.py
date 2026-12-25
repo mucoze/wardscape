@@ -32,6 +32,7 @@ def test_report_matches_golden_file(name: str) -> None:
 
 
 def test_every_registered_rule_gives_a_result_on_the_second_example() -> None:
-    """TODO.md: 'Try every rule on a second realistic example application'."""
+    """Roadmap phase 1, Done: a second example application, an IT service desk, on which every rule
+    reports."""
     answered = {finding.rule_id for finding in scan("vulnerable").findings}
     assert answered == {rule.metadata.id for rule in load_rules()}

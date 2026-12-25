@@ -209,6 +209,7 @@ gives unknown. A denied call must not look like missing logging, nor like loggin
 - [x] A denied call, a trail that may exclude an agent and a trail of another account never give
       `true`.
 - [x] No destination, trail name or account id reaches the snapshot.
+- [x] README (policy and meaning), threat model and `bedrock-api-collector.md` are updated.
 - [x] Golden files are reviewed, not regenerated to pass.
 - [x] Runtimes: unit tests of the runtime selector rules, and Stubber tests that a runtime with no
       covering trail is `false`, a covering trail leaves it unknown with its gap, and a denied
