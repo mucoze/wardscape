@@ -23,13 +23,18 @@ Work:
 Done: the published repository, private vulnerability reporting that the security policy points to,
 a GitHub Action that runs `wardscape scan` in other projects' CI; the collector run on a sandbox AWS
 account, reading IAM permissions, logging and Bedrock AgentCore; accepted risks with an owner and an expiry; a stable JSON report format with a schema;
-changelog, versioning policy and governance files; a release workflow that is prepared and not yet
-run; mappings of the rules to the OWASP agentic list, MITRE ATLAS and the NIST AI RMF ([coverage](coverage.md));
+changelog, versioning policy and governance files; a release workflow that checks and builds the
+package, which passed for tag 0.2.0; mappings of the rules to the OWASP agentic list, MITRE ATLAS and the NIST AI RMF ([coverage](coverage.md));
 Prowler results shown next to findings; reading Bedrock resources from CloudFormation
 templates; a `wardscape.yaml` that adds what a template cannot show; read-only collection of Bedrock
 agents, knowledge bases and guardrails; a second example application, an IT service desk, on which every rule reports.
 
 Done when: the inventory of a real account matches a manual count, and release 0.2 is out.
+
+Status: complete on its finish condition. The inventory of the sandbox account matched an AWS CLI
+count. Release 0.2.0 is out: tag `v0.2.0` is on the repository, its Release workflow run passed
+(build job, with the twine check and the tests), and the GitHub release is published as a
+prerelease, titled "wardscape 0.2.0 - alpha".
 
 ## 2. Agents everywhere
 
