@@ -7,6 +7,8 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validato
 from wardscape.model.edges import ALLOWED_ENDPOINTS, Edge, EdgeKind
 from wardscape.model.nodes import Node
 
+_APPROVAL_KINDS = frozenset({EdgeKind.CAN_INVOKE, EdgeKind.DELEGATES_TO})
+
 
 class CollectionGap(BaseModel):
     """Something a collector tried to read and could not."""
@@ -25,7 +27,7 @@ class Snapshot(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    schema_version: Literal["0.7"]
+    schema_version: Literal["0.8"]
     collected_at: AwareDatetime
     source: str = Field(min_length=1)
     nodes: tuple[Node, ...]
@@ -41,6 +43,7 @@ class Snapshot(BaseModel):
             kinds[node.id] = node.kind
 
         seen: set[tuple[str, str, EdgeKind]] = set()
+        provided: set[str] = set()
         for edge in self.edges:
             label = f"{edge.source} -{edge.kind}-> {edge.target}"
             key = (edge.source, edge.target, edge.kind)
@@ -52,12 +55,23 @@ class Snapshot(BaseModel):
                     raise ValueError(f"edge refers to unknown node {endpoint}: {label}")
             if edge.access is not None and edge.kind is not EdgeKind.HAS_ROLE_ON:
                 raise ValueError(f"access is only valid for has_role_on: {label}")
-            if edge.approval is not None and edge.kind is not EdgeKind.CAN_INVOKE:
-                raise ValueError(f"approval is only valid for can_invoke: {label}")
+            if edge.approval is not None and edge.kind not in _APPROVAL_KINDS:
+                raise ValueError(f"approval is only valid for can_invoke and delegates_to: {label}")
+            if (
+                edge.acts_with_caller_identity is not None
+                and edge.kind is not EdgeKind.DELEGATES_TO
+            ):
+                raise ValueError(
+                    f"acts_with_caller_identity is only valid for delegates_to: {label}"
+                )
             sources, targets = ALLOWED_ENDPOINTS[edge.kind]
             if kinds[edge.source] not in sources or kinds[edge.target] not in targets:
                 raise ValueError(
                     f"edge kind {edge.kind} cannot connect "
                     f"{kinds[edge.source]} to {kinds[edge.target]}: {label}"
                 )
+            if edge.kind is EdgeKind.PROVIDES:
+                if edge.target in provided:
+                    raise ValueError(f"tool has more than one providing server: {edge.target}")
+                provided.add(edge.target)
         return self

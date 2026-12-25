@@ -19,6 +19,10 @@ class EdgeKind(StrEnum):
     READS = "reads"
     WRITES = "writes"
     SENDS_TO = "sends_to"
+    PROVIDES = "provides"
+    DELEGATES_TO = "delegates_to"
+    READS_MEMORY = "reads_memory"
+    WRITES_MEMORY = "writes_memory"
 
 
 class Edge(BaseModel):
@@ -33,6 +37,13 @@ class Edge(BaseModel):
     )
     approval: Approval | None = Field(
         default=None, description="Who decides whether a call may run, outside the model."
+    )
+    acts_with_caller_identity: bool | None = Field(
+        default=None,
+        description=(
+            "Whether the target of a delegates_to relationship works with the permissions of "
+            "the end user (true) or with its own identity (false)."
+        ),
     )
 
 
@@ -58,4 +69,8 @@ ALLOWED_ENDPOINTS: dict[EdgeKind, tuple[frozenset[str], frozenset[str]]] = {
     EdgeKind.READS: (frozenset({"tool"}), frozenset({"business_system", "data_store"})),
     EdgeKind.WRITES: (frozenset({"tool"}), frozenset({"business_system", "data_store"})),
     EdgeKind.SENDS_TO: (frozenset({"tool"}), frozenset({"external_destination"})),
+    EdgeKind.PROVIDES: (frozenset({"mcp_server"}), frozenset({"tool"})),
+    EdgeKind.DELEGATES_TO: (frozenset({"agent"}), frozenset({"agent"})),
+    EdgeKind.READS_MEMORY: (frozenset({"agent"}), frozenset({"agent_memory"})),
+    EdgeKind.WRITES_MEMORY: (frozenset({"agent"}), frozenset({"agent_memory"})),
 }

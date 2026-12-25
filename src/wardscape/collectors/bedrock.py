@@ -390,7 +390,7 @@ def to_snapshot(estate: Estate, source: str, collected_at: datetime) -> Snapshot
     builder.build()
     try:
         return Snapshot(
-            schema_version="0.7",
+            schema_version="0.8",
             collected_at=collected_at,
             source=source,
             nodes=tuple(sorted(builder.nodes.values(), key=lambda node: node.id)),

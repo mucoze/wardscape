@@ -28,7 +28,7 @@ it follows the rules for the command line.
 
 ## Snapshot
 
-A snapshot states its format in `schema_version`, for example `0.7`. The schema is
+A snapshot states its format in `schema_version`, for example `0.8`. The schema is
 [`schemas/snapshot.schema.json`](../schemas/snapshot.schema.json), printed by `wardscape schema`.
 
 - Below 1.0, every change to the schema raises `schema_version`, including an added optional

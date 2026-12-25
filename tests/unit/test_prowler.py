@@ -36,7 +36,7 @@ def snapshot() -> Snapshot:
     observed = {"provenance": "observed"}
     return Snapshot.model_validate(
         {
-            "schema_version": "0.7",
+            "schema_version": "0.8",
             "collected_at": datetime(2026, 1, 1, tzinfo=UTC),
             "source": "bedrock:eu-central-1",
             "nodes": [

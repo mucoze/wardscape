@@ -86,7 +86,7 @@ def supplement(collected: Snapshot, manifest: Snapshot) -> Snapshot:
 
     try:
         return Snapshot(
-            schema_version="0.7",
+            schema_version="0.8",
             collected_at=collected.collected_at,
             source=f"{collected.source} + manifest:{manifest.source}",
             nodes=tuple(nodes[node_id] for node_id in sorted(nodes)),

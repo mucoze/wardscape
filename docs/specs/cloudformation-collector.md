@@ -70,7 +70,6 @@ Reading the template removes manual work, and it needs no cloud account.
 4. **What the template cannot show becomes a gap**, in the form of the manifest
    (`agent/<logical id>.users: not stated in the Bedrock configuration`):
    - for each agent: `users` and `inputs` (who can call it and what it reads directly), and
-     `AgentCollaborators`, because the schema has no relationship between agents
    - for each identity: `roles`
    - for each tool: `reads`, `writes` and `sends_to`
    - for each reference that cannot be resolved inside the template: a parameter, `Fn::ImportValue`,

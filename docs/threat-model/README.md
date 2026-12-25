@@ -1,23 +1,18 @@
 # Threat model
 
 Scope: the command-line tool and its release pipeline as they exist today, including the collector that reads Amazon
-Bedrock and AgentCore from an AWS account. Extend this document before adding another collector that uses the
-network or a module that tests live systems.
 
 ## Assets
 
 - Snapshots and reports, which describe architecture and weaknesses
 - The integrity of findings, because teams may use them to approve a release
-- AWS credentials that the account collector uses, and the agent instructions, API schemas and
   runtime environment variables that its read calls return, and the system prompts, remote MCP
   headers and environment variables of harnesses
 
 ## Trust boundaries
 
 Manifests, CloudFormation templates and snapshots cross into the tool from outside. A template may
-come from an untrusted pull request. Prowler output files cross in as well. Responses from an AWS account, harness responses included, also cross in; anyone who can edit a
 harness controls its tool names and selectors, and so the links drawn from it; anyone who can
-name an agent, a tool or a data source in that account controls part of them. Names and other text in them may be controlled by
 an attacker, for example through the name of a cloud resource.
 
 ## Threats
@@ -28,10 +23,8 @@ an attacker, for example through the name of a cloud resource.
 | Resource names contain terminal control sequences | Text output escapes non-printable characters; JSON output is ASCII | Consumers of the JSON must escape values for their own context |
 | A malformed snapshot hides a path | Strict schema, unique ids, no dangling edges, only valid edge types | A well-formed but false snapshot gives false results |
 | A manifest hides a risky setting behind a duplicate key, or expands aliases to exhaust memory | Duplicate keys and aliases are rejected; only plain data types are loaded | A reviewer can still miss a false statement |
-| Missing permissions look like a clean result | `unknown` status, `gaps` and `--fail-on-unknown`; every report format says near the top how many agents the two path rules could not judge because a gap hides their inputs, tools, or what their tools write or send (`path_unjudged_agents` in JSON), since those rules give no result, not even `unknown`, for an incomplete path; the line changes no status, severity, fingerprint or exit code | Users can ignore the warnings and the line; the default exit code stays 0; an agent whose gap sits elsewhere, such as in a collaborator, is not counted |
 | An evidence file is false or outdated | It cannot change status, severity or exit code; it must match the digest of the application and the finding | Anyone who can edit the file can claim a result; files are not signed |
 | A template holds secrets or business content in instructions, parameters, function code or environment variables | The collector reads only an allowlist of properties; seed and sitemap URLs of web crawlers keep only their host; a test places canary values in every excluded property | A secret placed in a name, such as a role or agent name, is kept as a name |
-| A template hides resources behind a transform, a macro, a condition or a resource type that is not read | A transform gives a gap; a resource with a condition is collected as if it existed; an AgentCore runtime, gateway or gateway target gives a gap | Nested stacks and macros outside the template are not read; AgentCore memory, code interpreters and browsers are read by no collector and give no gap |
 | A template uses YAML tags, aliases or a very large file to hide content or exhaust memory | Only the short forms of intrinsic functions are accepted; aliases and duplicate keys are rejected; files over 5 MB are rejected | None known |
 | The account collector exposes or misuses credentials | Only boto3's default chain or a named profile; nothing is stored, printed or logged; only read calls; a documented policy that grants nothing else | The documented policy lets the identity read instructions and API schemas |
 | Responses carry instructions, schemas, descriptions or tokens in URLs | Only listed fields are copied into records; responses are not logged; seed and sitemap URLs keep only their host; a test places canary values in every dropped field | None known |
@@ -56,5 +49,4 @@ an attacker, for example through the name of a cloud resource.
 | Errors expose sensitive values | Validation errors give the location and reason without the input value | File paths and node ids can appear in errors |
 | A snapshot or report is leaked | Metadata only | The tool does not encrypt files; users must protect them |
 | A very large snapshot exhausts memory | None | Run untrusted files with resource limits |
-| A release is tampered with | `release.yml` runs only on a version tag, checks that the tag names the package version, runs the gate, and builds once. Every action is pinned to a commit | Anyone who can push a tag can start a build; protect tags. A compromised pinned action is not detected until it is updated |
 | A dependency is compromised | Locked versions with hashes, vulnerability audit, actions pinned to commits | New, unpublished compromises are not detected |

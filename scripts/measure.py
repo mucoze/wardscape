@@ -111,7 +111,7 @@ def build_estate(agents: int) -> dict[str, Any]:
         edge(users, agent, "can_use")
 
     return {
-        "schema_version": "0.7",
+        "schema_version": "0.8",
         "collected_at": COLLECTED_AT,
         "source": f"generated estate, {agents} agents",
         "nodes": nodes,

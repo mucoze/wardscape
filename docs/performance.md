@@ -9,7 +9,7 @@ stay within budget at realistic sizes?
 `scripts/measure.py` builds snapshots at each size. Each agent is a copy of the vulnerable
 fleet-finance example: its own identity, two untrusted inputs, a knowledge index, three tools, a
 data store, a business system, a destination and a user group. Models are shared, one per 100
-agents. The snapshots use `schema_version` 0.7 and pass the same validation as any snapshot file
+agents. The snapshots use `schema_version` 0.8 and pass the same validation as any snapshot file
 when the scan loads them.
 
 Each measurement runs in a separate process, so the peak memory is the resident memory of that

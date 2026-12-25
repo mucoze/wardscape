@@ -1,5 +1,5 @@
 {
-  "schema_version": "0.7",
+  "schema_version": "0.8",
   "collected_at": "2026-01-01T00:00:00Z",
   "source": "fleet-finance example (vulnerable)",
   "nodes": [

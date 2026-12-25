@@ -13,6 +13,7 @@ from wardscape.collectors.base import CollectionError, describe_errors
 from wardscape.model.edges import Edge, EdgeKind
 from wardscape.model.nodes import (
     Agent,
+    AgentMemory,
     AIApplication,
     BusinessSystem,
     DataStore,
@@ -20,6 +21,7 @@ from wardscape.model.nodes import (
     ExternalInput,
     Identity,
     KnowledgeSource,
+    McpServer,
     ModelDeployment,
     Node,
     Provenance,
@@ -53,7 +55,13 @@ _ROLES = _Link(
     ("business_systems", "data_stores", "knowledge_sources", "models", "tools"),
 )
 # The attribute of a relationship that a manifest can state as a value next to the target's name.
-_ATTRIBUTE = {EdgeKind.HAS_ROLE_ON: "access", EdgeKind.CAN_INVOKE: "approval"}
+_ATTRIBUTE = {
+    EdgeKind.HAS_ROLE_ON: "access",
+    EdgeKind.CAN_INVOKE: "approval",
+    EdgeKind.DELEGATES_TO: "approval",
+}
+# Relationships whose list entries may be pairs such as {update-credit-terms: human}.
+_PAIRED = frozenset({EdgeKind.CAN_INVOKE, EdgeKind.DELEGATES_TO})
 _RUNS_AS = _Link(EdgeKind.RUNS_AS, ("identities",))
 _RECORDS = ("business_systems", "data_stores")
 
@@ -71,10 +79,16 @@ _SECTIONS: dict[str, _Section] = {
             "models": _Link(EdgeKind.USES_MODEL, ("models",)),
             "tools": _Link(EdgeKind.CAN_INVOKE, ("tools",)),
             "users": _Link(EdgeKind.CAN_USE, ("user_groups",), reverse=True),
+            # Not required: a manifest written before these fields existed stays complete.
+            "delegates_to": _Link(EdgeKind.DELEGATES_TO, ("agents",)),
+            "reads_memory": _Link(EdgeKind.READS_MEMORY, ("agent_memory",)),
+            "writes_memory": _Link(EdgeKind.WRITES_MEMORY, ("agent_memory",)),
         },
         frozenset({"identity", "inputs", "knowledge", "models", "tools", "users"}),
     ),
     "models": _Section(ModelDeployment, "model", {}),
+    "mcp_servers": _Section(McpServer, "mcp", {"provides": _Link(EdgeKind.PROVIDES, ("tools",))}),
+    "agent_memory": _Section(AgentMemory, "memory", {}),
     # A tool without "identity" runs as the identity of its agent, so that field may be left out.
     "tools": _Section(
         Tool,
@@ -156,7 +170,7 @@ def _to_snapshot(document: dict[str, Any]) -> Snapshot:
             gaps.extend(_gaps(spec, key, entry))
     try:
         return Snapshot(
-            schema_version="0.7",
+            schema_version="0.8",
             collected_at=datetime.combine(reviewed, time(), UTC),
             source=document.get("name", "manifest"),
             nodes=tuple(nodes),
@@ -203,6 +217,12 @@ def _to_edges(
             other_id = _resolve(reference, link, entries, location)
             source, target = (other_id, node_id) if link.reverse else (node_id, other_id)
             attribute = _ATTRIBUTE.get(link.kind)
+            # A delegation pair may also give a mapping of edge attributes.
+            attributes = (
+                _mapping(value, location)
+                if isinstance(value, dict)
+                else ({attribute: value} if attribute else {})
+            )
             try:
                 yield Edge.model_validate(
                     {
@@ -210,7 +230,7 @@ def _to_edges(
                         "target": target,
                         "kind": link.kind,
                         "provenance": Provenance.DECLARED,
-                        **({attribute: value} if attribute else {}),
+                        **attributes,
                     }
                 )
             except ValidationError as error:
@@ -231,8 +251,9 @@ def _references(value: Any, link: _Link, location: str) -> Iterator[tuple[str, A
     if not isinstance(value, list):
         raise CollectionError(f"{location}: must be a list")
     for item in cast(list[Any], value):
-        if isinstance(item, dict) and link.kind is EdgeKind.CAN_INVOKE:
+        if isinstance(item, dict) and link.kind in _PAIRED:
             # A pair such as {update-credit-terms: human} also states who approves the calls.
+            # A delegation may give {name: {approval: human, acts_with_caller_identity: false}}.
             pair = _mapping(item, location)
             if len(pair) != 1:
                 raise CollectionError(f"{location}: a pair must hold one name and one value")

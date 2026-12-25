@@ -48,7 +48,7 @@ def test_rejects_access_on_other_edges(vulnerable: dict[str, Any]) -> None:
 
 def test_rejects_approval_on_other_edges(vulnerable: dict[str, Any]) -> None:
     vulnerable["edges"][0]["approval"] = "human"
-    with pytest.raises(ValidationError, match="only valid for can_invoke"):
+    with pytest.raises(ValidationError, match="only valid for can_invoke and delegates_to"):
         Snapshot.model_validate(vulnerable)
 
 

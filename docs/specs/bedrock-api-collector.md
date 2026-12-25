@@ -28,7 +28,6 @@ credentials.
 - IAM policy analysis (`has_role_on`). It is added by [iam-policies.md](iam-policies.md).
 - Merging a template snapshot with an account snapshot, and reporting drift between them.
 - Bedrock Flows and prompt management. AgentCore is read by
-  [agentcore-collector.md](agentcore-collector.md) and logging by [aws-logging.md](aws-logging.md).
 - Validation against a real account. That is the exit criterion of stage 3 and needs an account.
 
 ## Design
@@ -48,7 +47,6 @@ credentials.
    new version.
 3. **Mapping.** The API fields map to the existing records: `agentResourceRoleArn`,
    `foundationModel`, `guardrailConfiguration`, `agentCollaboration` (any value but `DISABLED`
-   means collaborators), `actionGroupExecutor` (`lambda`, `customControl`),
    `functionSchema.functions[].requireConfirmation`, `parentActionSignature`, `knowledgeBaseState`,
    `dataSourceConfiguration` (`type`, `s3Configuration.bucketArn`,
    `webConfiguration.sourceConfiguration.urlConfiguration.seedUrls[].url`) and the guardrail's

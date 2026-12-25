@@ -181,6 +181,33 @@ A `third_party` or `users` tool starts a path at each agent that can call it, an
 rules report it like untrusted input. A tool without `origin` is a source of unknown trust, so the
 path rules report `unknown` until you state it.
 
+### MCP servers, delegation and memory
+
+
+```yaml
+mcp_servers:
+  tickets:
+    origin: third_party      # as for tools
+    transport: remote        # local_process, remote or in_process
+    caller_authentication: false
+    version_pinned: false
+    provides: [create-ticket]  # tools; a tool has at most one server
+agents:
+  triage:
+    delegates_to:
+      - reviewer                                   # or a pair, as for tools:
+      - reviewer: {approval: human, acts_with_caller_identity: false}
+    reads_memory: [case-notes]
+    writes_memory: [case-notes]
+agent_memory:
+  case-notes:
+    scope: shared            # session, user, tenant or shared
+    tenant_isolation: not_enforced
+    retention_limited: true
+```
+
+Everything left out is `unknown`. Unlike the other relationship fields of an agent, `delegates_to`,
+
 ## Read Amazon Bedrock resources from CloudFormation
 
 If you deploy Bedrock agents with CloudFormation or the AWS CDK, wardscape can read the template
@@ -273,9 +300,6 @@ account settings, so you name each region.
 
 Credentials come from the standard AWS credential chain or `--profile`. wardscape never stores or
 prints them. It reads agents, their action groups, knowledge bases, data sources and guardrails,
-the role of each Lambda function that an action group calls, the model invocation logging of each
-region that holds an agent, and the CloudTrail trail configuration of each region that holds an
-agent or an AgentCore runtime. Facts from the account are
 `observed`. Instructions, API schemas and descriptions arrive in the responses but are dropped at
 once and never written or logged.
 
@@ -623,7 +647,6 @@ them as sensitive because they describe your architecture.
 - [Roadmap](docs/roadmap.md)
 - [Changelog](CHANGELOG.md)
 - [Versioning and deprecation](docs/versioning.md)
-- [TODO](TODO.md)
 - [Architecture decisions](docs/adr)
 - [Threat model](docs/threat-model/README.md)
 - [Contributing](CONTRIBUTING.md)

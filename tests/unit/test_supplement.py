@@ -26,7 +26,7 @@ def snapshot(
 ) -> Snapshot:
     return Snapshot.model_validate(
         {
-            "schema_version": "0.7",
+            "schema_version": "0.8",
             "collected_at": WHEN,
             "source": source,
             "nodes": [{"provenance": provenance, "name": item["id"], **item} for item in nodes],

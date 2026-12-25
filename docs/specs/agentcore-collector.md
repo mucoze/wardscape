@@ -47,8 +47,6 @@ stated by a person. Guessing it from names or from the same account would invent
    agent runs as, as for a Bedrock agent, and its policies are read as described in
    [iam-policies.md](iam-policies.md), section 8. A runtime states no model, so the agent has the
    usual model placeholder and the gap `agent/<key>.models`, and the placeholder's prompt attack
-   filter is unknown, not absent. The code of a runtime chooses its tools, knowledge, guardrails and
-   collaborators, so each has a gap (`tools`, `knowledge`, `guardrail`, `collaborators`); the `users`
    and `inputs` gaps are those of every agent. The mapping builds these gaps from the record, so a
    template collector gets the same result.
 2. **Inbound authorizer.** `authorizerConfiguration` with a `customJWTAuthorizer` means callers
@@ -191,4 +189,3 @@ what is kept. The threat model gets rows for these.
       gap, source or error.
 - [x] The README documents the command, the new policy actions and the manifest link. The threat
       model is updated. Golden files are reviewed, not regenerated to pass.
-- [x] The line in `TODO.md` is ticked.

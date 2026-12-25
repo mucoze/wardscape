@@ -1,12 +1,10 @@
 # Roadmap
 
 Phases are completed in order and have no dates. Release numbers are targets, not promises. Plans
-can change. The direction is in the [vision](vision.md); open tasks are in [TODO.md](../TODO.md).
 
 ## Where it stands
 
 Version 0.2.0 can describe an application in a manifest or read Bedrock agents from templates
-and, checked on one sandbox account, from AWS. It finds attack paths and weak settings with 13 rules,
 ranks fixes, compares versions in CI, and reports as text, JSON, SARIF or HTML.
 
 What is missing is breadth and continuity: no history, no continuous scan, and collection covers
@@ -38,7 +36,6 @@ Work:
 
 - Model MCP servers, delegation between agents and agent memory
 - Collect MCP configurations and agent framework code, then Google Vertex AI and Azure AI Foundry
-- Export a CycloneDX AI bill of materials
 - Rules for delegation, memory and outside MCP servers
 
 Done when: each OWASP agentic risk has a rule, or a written reason that posture cannot see it.

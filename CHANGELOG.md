@@ -4,6 +4,14 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 and the package follows [Semantic Versioning](https://semver.org/). What a version change promises
 for each interface is in [docs/versioning.md](docs/versioning.md).
 
+## Unreleased
+
+### Changed
+
+- Snapshot `schema_version` is `0.8`. It adds `mcp_server` and `agent_memory` nodes, the
+- The manifest accepts `mcp_servers` and `agent_memory` sections and the agent fields
+  `delegates_to`, `reads_memory` and `writes_memory`.
+
 ## 0.2.0 - alpha
 
 The first release. It is an alpha: the command line, the snapshot and the report can still change

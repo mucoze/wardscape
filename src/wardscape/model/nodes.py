@@ -86,6 +86,23 @@ class ToolOrigin(StrEnum):
     USERS = "users"
 
 
+class McpTransport(StrEnum):
+    """How an agent host reaches an MCP server."""
+
+    LOCAL_PROCESS = "local_process"
+    REMOTE = "remote"
+    IN_PROCESS = "in_process"
+
+
+class MemoryScope(StrEnum):
+    """Whose runs can read what one run writes to the memory."""
+
+    SESSION = "session"
+    USER = "user"
+    TENANT = "tenant"
+    SHARED = "shared"
+
+
 class NodeBase(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -166,6 +183,59 @@ class Tool(NodeBase):
         return self
 
 
+class McpServer(NodeBase):
+    kind: Literal["mcp_server"] = "mcp_server"
+    origin: ToolOrigin | None = Field(
+        default=None,
+        description="Who controls the code, tool descriptions and results of the server.",
+    )
+    transport: McpTransport | None = Field(
+        default=None, description="How the agent host reaches the server."
+    )
+    caller_authentication: bool | None = Field(
+        default=None,
+        description=(
+            "Whether a connection must present credentials of its caller, checked by the server."
+        ),
+    )
+    version_pinned: bool | None = Field(
+        default=None,
+        description=(
+            "Whether the exact server version or digest is fixed, so that a changed "
+            "description or tool cannot appear unnoticed."
+        ),
+    )
+
+
+class AgentMemory(NodeBase):
+    kind: Literal["agent_memory"] = "agent_memory"
+    scope: MemoryScope | None = Field(
+        default=None, description="Whose runs can read what one run writes."
+    )
+    tenant_isolation: TenantIsolation | None = Field(
+        default=None,
+        description=(
+            "Whether reads are limited to the caller's tenant, enforced outside the model. "
+            "Use single_tenant if the memory only ever holds one tenant's content."
+        ),
+    )
+    per_user_authorization: bool | None = Field(
+        default=None,
+        description="Whether reads are limited to what the end user may read.",
+    )
+    separates_untrusted_content: bool | None = Field(
+        default=None,
+        description=(
+            "Whether content from untrusted inputs is kept apart or labeled when written, "
+            "so that the application can treat it differently after it is read."
+        ),
+    )
+    sensitivity: Sensitivity | None = None
+    retention_limited: bool | None = Field(
+        default=None, description="Whether entries expire or the memory is bounded in size."
+    )
+
+
 class KnowledgeSource(NodeBase):
     kind: Literal["knowledge_source"] = "knowledge_source"
     key_access_enabled: bool | None = Field(
@@ -227,6 +297,8 @@ Node = Annotated[
     | Agent
     | ModelDeployment
     | Tool
+    | McpServer
+    | AgentMemory
     | KnowledgeSource
     | DataStore
     | Identity

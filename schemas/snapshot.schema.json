@@ -84,6 +84,111 @@
       "title": "Agent",
       "type": "object"
     },
+    "AgentMemory": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "kind": {
+          "const": "agent_memory",
+          "default": "agent_memory",
+          "title": "Kind",
+          "type": "string"
+        },
+        "scope": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MemoryScope"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Whose runs can read what one run writes."
+        },
+        "tenant_isolation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TenantIsolation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Whether reads are limited to the caller's tenant, enforced outside the model. Use single_tenant if the memory only ever holds one tenant's content."
+        },
+        "per_user_authorization": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Whether reads are limited to what the end user may read.",
+          "title": "Per User Authorization"
+        },
+        "separates_untrusted_content": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Whether content from untrusted inputs is kept apart or labeled when written, so that the application can treat it differently after it is read.",
+          "title": "Separates Untrusted Content"
+        },
+        "sensitivity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sensitivity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "retention_limited": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Whether entries expire or the memory is bounded in size.",
+          "title": "Retention Limited"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "provenance"
+      ],
+      "title": "AgentMemory",
+      "type": "object"
+    },
     "Approval": {
       "description": "Who decides whether a call of a tool may run, outside the model.",
       "enum": [
@@ -232,6 +337,19 @@
           ],
           "default": null,
           "description": "Who decides whether a call may run, outside the model."
+        },
+        "acts_with_caller_identity": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Whether the target of a delegates_to relationship works with the permissions of the end user (true) or with its own identity (false).",
+          "title": "Acts With Caller Identity"
         }
       },
       "required": [
@@ -255,7 +373,11 @@
         "has_role_on",
         "reads",
         "writes",
-        "sends_to"
+        "sends_to",
+        "provides",
+        "delegates_to",
+        "reads_memory",
+        "writes_memory"
       ],
       "title": "EdgeKind",
       "type": "string"
@@ -468,6 +590,108 @@
       ],
       "title": "KnowledgeSource",
       "type": "object"
+    },
+    "McpServer": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "kind": {
+          "const": "mcp_server",
+          "default": "mcp_server",
+          "title": "Kind",
+          "type": "string"
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ToolOrigin"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Who controls the code, tool descriptions and results of the server."
+        },
+        "transport": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/McpTransport"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "How the agent host reaches the server."
+        },
+        "caller_authentication": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Whether a connection must present credentials of its caller, checked by the server.",
+          "title": "Caller Authentication"
+        },
+        "version_pinned": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Whether the exact server version or digest is fixed, so that a changed description or tool cannot appear unnoticed.",
+          "title": "Version Pinned"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "provenance"
+      ],
+      "title": "McpServer",
+      "type": "object"
+    },
+    "McpTransport": {
+      "description": "How an agent host reaches an MCP server.",
+      "enum": [
+        "local_process",
+        "remote",
+        "in_process"
+      ],
+      "title": "McpTransport",
+      "type": "string"
+    },
+    "MemoryScope": {
+      "description": "Whose runs can read what one run writes to the memory.",
+      "enum": [
+        "session",
+        "user",
+        "tenant",
+        "shared"
+      ],
+      "title": "MemoryScope",
+      "type": "string"
     },
     "ModelDeployment": {
       "additionalProperties": false,
@@ -746,7 +970,7 @@
   "description": "Metadata describing an AI estate at one point in time.\n\nSnapshots must not contain prompts, document contents or secret values.",
   "properties": {
     "schema_version": {
-      "const": "0.7",
+      "const": "0.8",
       "title": "Schema Version",
       "type": "string"
     },
@@ -765,6 +989,7 @@
         "discriminator": {
           "mapping": {
             "agent": "#/$defs/Agent",
+            "agent_memory": "#/$defs/AgentMemory",
             "ai_application": "#/$defs/AIApplication",
             "business_system": "#/$defs/BusinessSystem",
             "data_store": "#/$defs/DataStore",
@@ -772,6 +997,7 @@
             "external_input": "#/$defs/ExternalInput",
             "identity": "#/$defs/Identity",
             "knowledge_source": "#/$defs/KnowledgeSource",
+            "mcp_server": "#/$defs/McpServer",
             "model_deployment": "#/$defs/ModelDeployment",
             "tool": "#/$defs/Tool",
             "user_group": "#/$defs/UserGroup"
@@ -790,6 +1016,12 @@
           },
           {
             "$ref": "#/$defs/Tool"
+          },
+          {
+            "$ref": "#/$defs/McpServer"
+          },
+          {
+            "$ref": "#/$defs/AgentMemory"
           },
           {
             "$ref": "#/$defs/KnowledgeSource"
