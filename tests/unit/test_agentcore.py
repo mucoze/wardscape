@@ -1162,3 +1162,38 @@ def test_canary_values_in_every_dropped_field_never_reach_the_snapshot() -> None
     content = account.collect().model_dump_json()
     assert CANARY not in content
     assert ACCOUNT not in content
+
+
+def test_a_region_with_only_runtimes_reads_no_detector_and_keeps_model_settings_open() -> None:
+    """Source: docs/specs/deployment-settings-collectors.md, out of scope: the code of a runtime
+    chooses its model and the service behind it, so the region's settings say nothing about it."""
+
+    class Recording:
+        def __init__(self) -> None:
+            self.calls: list[str] = []
+
+        def __getattr__(self, name: str) -> Any:
+            def record(**_: Any) -> dict[str, Any]:
+                self.calls.append(name)
+                return {"DetectorIds": []}
+
+            return record
+
+    account = Account()
+    runtime(account, ("support_agent-AbC123", {}))
+    guardduty = Recording()
+    account.clients = replace(account.clients, guardduty=guardduty)
+    snapshot = account.collect()
+    assert guardduty.calls == []
+    model_id = f"model/{REGION}/support_agent-AbC123"
+    model = next(node for node in snapshot.nodes if node.id == model_id)
+    assert isinstance(model, ModelDeployment)
+    assert (model.network_exposure, model.request_logging, model.threat_protection) == (
+        None,
+        None,
+        None,
+    )
+    found = gaps(snapshot)
+    for field in ("network_exposure", "request_logging", "threat_protection"):
+        assert f"{model_id}.{field}" not in found
+    assert f"{SUPPORT}.models" in found

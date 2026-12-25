@@ -1,11 +1,12 @@
 """Read Google Vertex AI reasoning engines, endpoints and models from a project.
 
 The same run reads the MCP servers of Agent Registry, the Model Armor floor setting and the allow
-policy of the project with the permissions of its roles. Every call is a read-only `GET`. Responses
-also carry environment variables, secret references, descriptions, container images, storage URIs,
-tool descriptions and policy conditions; only the fields that the mapping needs are copied into
-records, and responses are never logged. google-auth is an optional dependency and is imported only
-by the transport that signs requests. The specification is docs/specs/vertex-collector.md.
+policy of the project with the permissions of its roles and its audit configuration. Every call is
+a read-only `GET`. Responses also carry environment variables, secret references, descriptions,
+container images, storage URIs, tool descriptions, policy conditions, network names and exempted
+audit log members; only the fields that the mapping needs are copied into records, and responses
+are never logged. google-auth is an optional dependency and is imported only by the transport that
+signs requests. The specification is docs/specs/vertex-collector.md.
 """
 
 import re
@@ -27,6 +28,7 @@ from wardscape.model.nodes import (
     McpServer,
     McpTransport,
     ModelDeployment,
+    NetworkExposure,
     Node,
     Provenance,
     Tool,
@@ -83,6 +85,35 @@ ROLE_LIMIT = f"only the first {MAX_ROLES} roles were read"
 UNCLASSIFIED = "a role holds a Vertex AI permission that is not classified"
 NO_POLICY = "the allow policy of the project was not returned"
 ENDPOINT_POLICIES = "the allow policies of single endpoints are not read"
+
+PUBLIC_ENDPOINT = (
+    "the endpoint is public, and a VPC Service Controls perimeter, which is not read, may still "
+    "refuse requests from outside it"
+)
+ENDPOINT_ODD = "the endpoint has a network setting of an unexpected shape"
+PRIVATE_AUDIT = (
+    "Google does not say whether Data Access audit logs record requests to a private endpoint"
+)
+AUDIT_EXEMPTS = "the Data Access audit logs of Vertex AI exempt some callers in the project"
+AUDIT_ODD = "the audit configuration of the project has a field of an unexpected shape"
+ANCESTOR_EXEMPTS = (
+    "a folder or the organization of the project may exempt callers from Data Access audit logs, "
+    "and their audit configuration is not read"
+)
+ANCESTOR_TURNS_ON = (
+    "the project does not turn on Data Access audit logs of Vertex AI, and a folder or the "
+    "organization of the project may, but their audit configuration is not read"
+)
+OTHER_LOGS = (
+    "the project does not turn on Data Access audit logs of Vertex AI, and Google does not say "
+    "that access logging or request-response logging records every request"
+)
+NO_THREAT_DETECTION = (
+    "threat detection for Vertex AI is part of Security Command Center, which is set for the "
+    "organization and is not read"
+)
+# Data Access audit logs of these services cover the prediction calls of Vertex AI.
+_AUDITED_SERVICES = frozenset({"allServices", "aiplatform.googleapis.com"})
 
 # A project id, a location and a resource id become part of keys, ids and gap scopes, so only these
 # shapes are accepted. Domain-scoped project ids hold a colon and are not.
@@ -217,6 +248,11 @@ class DeployedModel:
     key: str
     name: str
     service_account: str | None
+    # True: only private networks reach its endpoint; False: the endpoint is public; None: a
+    # network field of the endpoint is not understood.
+    private: bool | None = None
+    # Access logging or request-response logging is on, or a field may say so.
+    other_logs: bool = True
 
 
 @dataclass(frozen=True)
@@ -253,6 +289,18 @@ class Grants:
 
 
 @dataclass(frozen=True)
+class Audit:
+    """Data Access audit logs of Vertex AI, as the allow policy of the project sets them."""
+
+    # True: on for every caller; False: off; None: on with exempted callers, or not known.
+    on: bool | None
+    # Why it is unknown; empty when it is known.
+    reason: str = ""
+    # The project has a folder or an organization above it, whose audit configuration is not read.
+    inherits: bool = False
+
+
+@dataclass(frozen=True)
 class Estate:
     project: str
     engines: tuple[Engine, ...] = ()
@@ -265,6 +313,8 @@ class Estate:
     floor: Floor | None = None
     # By identity, as the engine or the deployed model states it. None: the policy was not read.
     grants: Mapping[str, Grants] | None = None
+    # None: the policy was not read, because no endpoint serves a model.
+    audit: Audit | None = None
 
 
 class VertexCollector:
@@ -311,11 +361,13 @@ class VertexCollector:
         identities = [engine.identity for engine in engines if engine.identity is not None]
         identities += [model.service_account for model in deployed if model.service_account]
         members = {value for value in identities if _member(value) is not None}
-        grants = (
-            _Policy(transport, self._project, self._max_resources).grants(members)
-            if members
+        policy = (
+            _read_policy(transport, self._project, self._max_resources)
+            if members or deployed
             else None
         )
+        grants = _Policy(transport).grants(policy, members) if policy and members else None
+        audit = _audit(policy) if policy and deployed else None
         estate = Estate(
             self._project,
             tuple(engines),
@@ -326,6 +378,7 @@ class VertexCollector:
             tuple(unserved),
             floor,
             grants,
+            audit,
         )
         return to_snapshot(
             estate,
@@ -471,6 +524,7 @@ class _Reader:
             self.gap("endpoints", ODD_NAME)
             return set()
         models: set[str] = set()
+        private = _private(item)
         entries = item.get("deployedModels", [])
         for entry in cast(list[Any], entries) if isinstance(entries, list) else []:
             deployed = _object(entry)
@@ -489,6 +543,8 @@ class _Reader:
                     key=f"{self.project}/{self.location}/{endpoint_id}/{deployed_id}",
                     name=name or model_id or deployed_id,
                     service_account=account if isinstance(account, str) else None,
+                    private=private,
+                    other_logs=_other_logs(item, deployed),
                 )
             )
         return models
@@ -517,6 +573,31 @@ class _Reader:
                 tools=tuple(tools),
             )
         )
+
+
+def _private(endpoint: dict[str, Any]) -> bool | None:
+    """Whether only Private Service Connect or a peered network reaches the endpoint.
+
+    Only whether the fields are set is read; network names and allowed projects are dropped.
+    """
+    connect = endpoint.get("privateServiceConnectConfig", {})
+    older = endpoint.get("enablePrivateServiceConnect", False)
+    network = endpoint.get("network", "")
+    if not isinstance(connect, dict) or not isinstance(older, bool) or not isinstance(network, str):
+        return None
+    enabled = cast(dict[str, Any], connect).get("enablePrivateServiceConnect", False)
+    if not isinstance(enabled, bool):
+        return None
+    return enabled or older or bool(network)
+
+
+def _other_logs(endpoint: dict[str, Any], deployed: dict[str, Any]) -> bool:
+    """Whether access logging or request-response logging may be on; only false or absent is off."""
+    sampled = endpoint.get("predictRequestResponseLoggingConfig", {})
+    if not isinstance(sampled, dict):
+        return True
+    enabled = cast(dict[str, Any], sampled).get("enabled", False)
+    return enabled is not False or deployed.get("enableAccessLogging", False) is not False
 
 
 def _effect(annotations: object) -> ToolEffect | None:
@@ -613,38 +694,104 @@ def _role_access(permissions: Iterable[object]) -> _RoleAccess:
     return _RoleAccess(endpoints, models, UNCLASSIFIED if unclassified else "")
 
 
-class _Policy:
-    """Reads the allow policy of the project and the roles it grants to collected identities."""
+@dataclass(frozen=True)
+class _ProjectPolicy:
+    """The Project asset with its allow policy, or None and why it was not read."""
 
-    def __init__(self, transport: Transport, project: str, limit: int) -> None:
+    asset: dict[str, Any] | None
+    reason: str = ""
+
+
+def _read_policy(transport: Transport, project: str, limit: int) -> _ProjectPolicy:
+    try:
+        assets, _ = _pages(
+            transport,
+            _ASSET_HOST,
+            f"projects/{project}/assets",
+            "assets",
+            limit,
+            {"contentType": "IAM_POLICY", "assetTypes": _PROJECT_ASSET},
+        )
+    except ApiError as error:
+        return _ProjectPolicy(None, _failed("assets.list", error))
+    asset = next((item for item in assets if item.get("assetType") == _PROJECT_ASSET), None)
+    return _ProjectPolicy(asset, "" if asset is not None else NO_POLICY)
+
+
+def _inherits(asset: dict[str, Any]) -> bool:
+    """Whether a folder or an organization is above the project, or the ancestors do not say."""
+    ancestors = asset.get("ancestors")
+    return not isinstance(ancestors, list) or any(
+        not isinstance(item, str) or not item.startswith("projects/")
+        for item in cast(list[Any], ancestors)
+    )
+
+
+def _audit(policy: _ProjectPolicy) -> Audit:
+    """Data Access audit logs of Vertex AI, from `auditConfigs` of the project's allow policy.
+
+    A configuration for `allServices` and one for the service apply together: the log types of
+    both are on, and the exempted members of both are exempt. Members are never kept.
+    """
+    if policy.asset is None:
+        return Audit(None, policy.reason)
+    iam_policy = policy.asset.get("iamPolicy")
+    configs = _object(iam_policy).get("auditConfigs", [])
+    if not isinstance(iam_policy, dict) or not isinstance(configs, list):
+        return Audit(None, AUDIT_ODD)
+    on = exempt = False
+    for entry in cast(list[Any], configs):
+        config = _object(entry)
+        service = config.get("service")
+        logs = config.get("auditLogConfigs", [])
+        if not isinstance(service, str) or not isinstance(logs, list):
+            return Audit(None, AUDIT_ODD)
+        if service not in _AUDITED_SERVICES:
+            continue
+        for item in cast(list[Any], logs):
+            log = _object(item)
+            log_type = log.get("logType")
+            members = log.get("exemptedMembers", [])
+            if not isinstance(log_type, str) or not isinstance(members, list):
+                return Audit(None, AUDIT_ODD)
+            if log_type == "DATA_READ":
+                on = True
+                exempt = exempt or bool(cast(list[Any], members))
+    if exempt:
+        return Audit(None, AUDIT_EXEMPTS)
+    return Audit(on, inherits=_inherits(policy.asset))
+
+
+def _request_logging(model: DeployedModel, audit: Audit) -> tuple[bool | None, str]:
+    """Whether every request to the deployed model is logged, and why it is unknown if it is."""
+    if model.private is None:
+        return None, ENDPOINT_ODD
+    if model.private:
+        return None, PRIVATE_AUDIT
+    if audit.on is None:
+        return None, audit.reason
+    if audit.on:
+        return (None, ANCESTOR_EXEMPTS) if audit.inherits else (True, "")
+    if audit.inherits:
+        return None, ANCESTOR_TURNS_ON
+    if model.other_logs:
+        return None, OTHER_LOGS
+    return False, ""
+
+
+class _Policy:
+    """Reads the roles that the allow policy of the project grants to collected identities."""
+
+    def __init__(self, transport: Transport) -> None:
         self.transport = transport
-        self.project = project
-        self.limit = limit
         self.roles: dict[str, _RoleAccess] = {}
 
-    def grants(self, identities: set[str]) -> dict[str, Grants]:
-        try:
-            assets, _ = _pages(
-                self.transport,
-                _ASSET_HOST,
-                f"projects/{self.project}/assets",
-                "assets",
-                self.limit,
-                {"contentType": "IAM_POLICY", "assetTypes": _PROJECT_ASSET},
-            )
-        except ApiError as error:
-            reason = _failed("assets.list", error)
-            return {identity: Grants(incomplete=frozenset({reason})) for identity in identities}
-        project = next((item for item in assets if item.get("assetType") == _PROJECT_ASSET), None)
+    def grants(self, policy: _ProjectPolicy, identities: set[str]) -> dict[str, Grants]:
+        project = policy.asset
         if project is None:
-            return {identity: Grants(incomplete=frozenset({NO_POLICY})) for identity in identities}
-        shared: set[str] = set()
-        ancestors = project.get("ancestors")
-        if not isinstance(ancestors, list) or any(
-            not isinstance(item, str) or not item.startswith("projects/")
-            for item in cast(list[Any], ancestors)
-        ):
-            shared.add(INHERITED)
+            reason = frozenset({policy.reason})
+            return {identity: Grants(incomplete=reason) for identity in identities}
+        shared: set[str] = {INHERITED} if _inherits(project) else set()
         endpoints: dict[str, AccessLevel | None] = dict.fromkeys(identities)
         models: dict[str, AccessLevel | None] = dict.fromkeys(identities)
         reasons: dict[str, set[str]] = {identity: set(shared) for identity in identities}
@@ -824,8 +971,10 @@ def to_snapshot(estate: Estate, source: str, collected_at: datetime) -> Snapshot
         )
     if floor.blocks is None and not estate.engines and not estate.deployed_models:
         gap(application, "prompt_attack_filter", floor.reason)
+    audit = estate.audit or Audit(None, "the allow policy of the project was not read")
     endpoint_models: list[str] = []
     for deployed in estate.deployed_models:
+        logged, unlogged_reason = _request_logging(deployed, audit)
         model_id = add(
             ModelDeployment(
                 id=f"model/{deployed.key}",
@@ -835,9 +984,18 @@ def to_snapshot(estate: Estate, source: str, collected_at: datetime) -> Snapshot
                 # Model Armor screens only Gemini calls, so a floor setting that blocks still
                 # leaves a deployment unknown, while one that does not block leaves no filter.
                 prompt_attack_filter=False if floor.blocks is False else None,
+                network_exposure=NetworkExposure.PRIVATE if deployed.private else None,
+                request_logging=logged,
             )
         )
         endpoint_models.append(model_id)
+        if deployed.private is None:
+            gap(model_id, "network_exposure", ENDPOINT_ODD)
+        elif not deployed.private:
+            gap(model_id, "network_exposure", PUBLIC_ENDPOINT)
+        if logged is None:
+            gap(model_id, "request_logging", unlogged_reason)
+        gap(model_id, "threat_protection", NO_THREAT_DETECTION)
         if floor.blocks is True:
             gap(model_id, "prompt_attack_filter", FLOOR_BLOCKS_GEMINI_ONLY)
         elif floor.blocks is None:

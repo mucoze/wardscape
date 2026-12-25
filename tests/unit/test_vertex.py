@@ -24,8 +24,13 @@ from wardscape.collectors.base import CollectionError
 from wardscape.collectors.manifest import ManifestCollector
 from wardscape.collectors.supplement import supplement
 from wardscape.collectors.vertex import (
+    ANCESTOR_EXEMPTS,
+    ANCESTOR_TURNS_ON,
+    AUDIT_EXEMPTS,
+    AUDIT_ODD,
     BANKS_UNLISTED,
     CONDITIONAL,
+    ENDPOINT_ODD,
     ENDPOINT_POLICIES,
     FLOOR_BLOCKS_ENGINE,
     FLOOR_BLOCKS_GEMINI_ONLY,
@@ -36,9 +41,13 @@ from wardscape.collectors.vertex import (
     INSTALL_HINT,
     MAY_INCLUDE,
     NO_POLICY,
+    NO_THREAT_DETECTION,
     NO_TOOLS,
     ODD_ROLE,
+    OTHER_LOGS,
     OVER_LIMIT,
+    PRIVATE_AUDIT,
+    PUBLIC_ENDPOINT,
     ROLE_LIMIT,
     TOOL_NOT_READ,
     UNCLASSIFIED,
@@ -54,6 +63,7 @@ from wardscape.model.nodes import (
     McpServer,
     McpTransport,
     ModelDeployment,
+    NetworkExposure,
     Provenance,
     Tool,
     ToolEffect,
@@ -823,3 +833,225 @@ def test_a_standalone_memory_bank_is_memory_without_an_agent_and_the_list_gap_is
     assert isinstance(memory, AgentMemory) and memory.retention_limited is True
     assert f"agent/{bank}" not in nodes
     assert gap_reason(snapshot, f"vertex/{PROJECT}/{LOCATION}/memoryBanks") == BANKS_UNLISTED
+
+
+# Network exposure, request logging and threat protection of deployed models
+#
+# docs/specs/deployment-settings-collectors.md, sections 5 to 7. The fixture's first endpoint is
+# peered with a network and logs requests; the second is public and logs nothing of its own.
+
+PROJECT_ONLY = ["projects/123456789012"]
+UNDER_ORGANIZATION = ["projects/123456789012", "organizations/1234"]
+
+
+def settings(snapshot: Snapshot, model_id: str) -> tuple[Any, Any, Any]:
+    model = next(node for node in snapshot.nodes if node.id == model_id)
+    assert isinstance(model, ModelDeployment)
+    return model.network_exposure, model.request_logging, model.threat_protection
+
+
+def with_public_endpoint(answers: dict[str, Any], **changes: Any) -> dict[str, Any]:
+    endpoints = fixture("endpoints")
+    endpoints["endpoints"][1].update(changes)
+    return {**answers, "endpoints": endpoints}
+
+
+def audited(
+    *log_configs: dict[str, Any],
+    service: str = "allServices",
+    ancestors: list[str] = PROJECT_ONLY,
+) -> Any:
+    """The project asset with these ancestors and one audit configuration, or none without logs."""
+    assets = fixture("assets")
+    project = assets["assets"][0]
+    project["ancestors"] = ancestors
+    if log_configs:
+        project["iamPolicy"]["auditConfigs"] = [
+            {"service": service, "auditLogConfigs": list(log_configs)}
+        ]
+    else:
+        del project["iamPolicy"]["auditConfigs"]
+    return assets
+
+
+DATA_READ = {"logType": "DATA_READ"}
+
+
+def test_an_endpoint_peered_with_a_network_is_private_and_its_name_is_dropped() -> None:
+    snapshot, _ = collect()
+    assert settings(snapshot, CLASSIFIER)[0] is NetworkExposure.PRIVATE
+    assert gap_reason(snapshot, f"{CLASSIFIER}.network_exposure") is None
+    assert "networks/" not in snapshot.model_dump_json()
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        pytest.param(
+            {
+                "privateServiceConnectConfig": {
+                    "enablePrivateServiceConnect": True,
+                    "projectAllowlist": [f"{CANARY}-consumer"],
+                }
+            },
+            id="Private Service Connect",
+        ),
+        pytest.param({"enablePrivateServiceConnect": True}, id="older Private Service Connect"),
+    ],
+)
+def test_a_private_service_connect_endpoint_is_private(changes: dict[str, Any]) -> None:
+    snapshot, _ = collect(with_public_endpoint(healthy(), **changes))
+    assert settings(snapshot, FALLBACK)[0] is NetworkExposure.PRIVATE
+    assert gap_reason(snapshot, f"{FALLBACK}.network_exposure") is None
+    assert CANARY not in snapshot.model_dump_json()
+
+
+@pytest.mark.parametrize(
+    ("changes", "reason"),
+    [
+        pytest.param({}, PUBLIC_ENDPOINT, id="public"),
+        pytest.param(
+            {"privateServiceConnectConfig": {"enablePrivateServiceConnect": False}},
+            PUBLIC_ENDPOINT,
+            id="Private Service Connect off",
+        ),
+        pytest.param({"network": 123456789012}, ENDPOINT_ODD, id="network not a name"),
+        pytest.param(
+            {"privateServiceConnectConfig": {"enablePrivateServiceConnect": "true"}},
+            ENDPOINT_ODD,
+            id="flag not a boolean",
+        ),
+    ],
+)
+def test_an_endpoint_that_is_not_private_has_an_unknown_network_exposure(
+    changes: dict[str, Any], reason: str
+) -> None:
+    snapshot, _ = collect(with_public_endpoint(healthy(), **changes))
+    assert settings(snapshot, FALLBACK)[0] is None
+    assert gap_reason(snapshot, f"{FALLBACK}.network_exposure") == reason
+
+
+@pytest.mark.parametrize(
+    "assets",
+    [
+        pytest.param(audited(DATA_READ), id="all services"),
+        pytest.param(
+            audited(DATA_READ, {"logType": "ADMIN_READ"}, service="aiplatform.googleapis.com"),
+            id="Vertex AI",
+        ),
+        pytest.param(
+            audited({"logType": "DATA_READ", "exemptedMembers": []}), id="no member exempt"
+        ),
+    ],
+)
+def test_data_access_audit_logs_for_every_caller_log_requests_to_a_public_endpoint(
+    assets: Any,
+) -> None:
+    snapshot, _ = collect({**healthy(), "assets": assets})
+    assert settings(snapshot, FALLBACK)[1] is True
+    assert gap_reason(snapshot, f"{FALLBACK}.request_logging") is None
+
+
+@pytest.mark.parametrize(
+    "assets",
+    [
+        pytest.param(audited(), id="no audit configuration"),
+        pytest.param(audited({"logType": "DATA_WRITE"}), id="only writes"),
+        pytest.param(audited(DATA_READ, service="storage.googleapis.com"), id="another service"),
+    ],
+)
+def test_a_project_without_data_access_audit_logs_does_not_log_requests(assets: Any) -> None:
+    snapshot, _ = collect({**healthy(), "assets": assets})
+    assert settings(snapshot, FALLBACK)[1] is False
+    assert gap_reason(snapshot, f"{FALLBACK}.request_logging") is None
+
+
+@pytest.mark.parametrize(
+    ("answers", "reason"),
+    [
+        pytest.param(healthy(), AUDIT_EXEMPTS, id="exempted members"),
+        pytest.param(
+            {**healthy(), "assets": audited(DATA_READ, ancestors=UNDER_ORGANIZATION)},
+            ANCESTOR_EXEMPTS,
+            id="on under an organization",
+        ),
+        pytest.param(
+            {**healthy(), "assets": audited(ancestors=UNDER_ORGANIZATION)},
+            ANCESTOR_TURNS_ON,
+            id="off under an organization",
+        ),
+        pytest.param(
+            with_public_endpoint(
+                {**healthy(), "assets": audited()},
+                predictRequestResponseLoggingConfig={"enabled": True, "samplingRate": 0.1},
+            ),
+            OTHER_LOGS,
+            id="off with request-response logging",
+        ),
+        pytest.param(
+            with_public_endpoint(
+                {**healthy(), "assets": audited()},
+                deployedModels=[{"id": "9999999999", "enableAccessLogging": True}],
+            ),
+            OTHER_LOGS,
+            id="off with access logging",
+        ),
+        pytest.param(
+            {**healthy(), "assets": audited({"logType": "DATA_READ", "exemptedMembers": "x"})},
+            AUDIT_ODD,
+            id="members not a list",
+        ),
+        pytest.param(
+            {**healthy(), "assets": ApiError(403, "PERMISSION_DENIED")},
+            "assets.list failed: 403 PERMISSION_DENIED",
+            id="policy denied",
+        ),
+        pytest.param(
+            {**healthy(), "assets": {"readTime": "2026-12-24T10:00:00.000000Z"}},
+            NO_POLICY,
+            id="policy not returned",
+        ),
+    ],
+)
+def test_request_logging_of_a_public_endpoint_that_the_policy_does_not_settle_is_unknown(
+    answers: dict[str, Any], reason: str
+) -> None:
+    snapshot, _ = collect(answers)
+    assert settings(snapshot, FALLBACK)[1] is None
+    assert gap_reason(snapshot, f"{FALLBACK}.request_logging") == reason
+    assert CANARY not in snapshot.model_dump_json()
+
+
+def test_request_logging_of_a_private_endpoint_is_unknown_even_with_audit_logs_on() -> None:
+    snapshot, _ = collect({**healthy(), "assets": audited(DATA_READ)})
+    assert settings(snapshot, CLASSIFIER)[1] is None
+    assert gap_reason(snapshot, f"{CLASSIFIER}.request_logging") == PRIVATE_AUDIT
+
+
+def test_the_policy_is_read_for_audit_logs_when_no_identity_is_collected() -> None:
+    endpoints = fixture("endpoints")
+    del endpoints["endpoints"][0]["deployedModels"][0]["serviceAccount"]
+    answers: dict[str, Any] = {
+        **healthy(),
+        "reasoningEngines": {"reasoningEngines": []},
+        "endpoints": endpoints,
+        "assets": audited(DATA_READ),
+    }
+    snapshot, transport = collect(answers)
+    hosts = [host for host, _, _ in transport.requests]
+    assert "cloudasset.googleapis.com" in hosts and "iam.googleapis.com" not in hosts
+    assert settings(snapshot, FALLBACK)[1] is True
+
+
+def test_every_deployed_model_has_an_unknown_threat_protection_and_placeholders_no_new_gap() -> (
+    None
+):
+    snapshot, _ = collect()
+    for model_id in (CLASSIFIER, FALLBACK):
+        assert settings(snapshot, model_id)[2] is None
+        assert gap_reason(snapshot, f"{model_id}.threat_protection") == NO_THREAT_DETECTION
+    engine_model = f"model/{PROJECT}/{LOCATION}/1111111111111111111"
+    for model_id in (engine_model, FORECASTER):
+        assert settings(snapshot, model_id) == (None, None, None)
+        for field in ("network_exposure", "request_logging", "threat_protection"):
+            assert gap_reason(snapshot, f"{model_id}.{field}") is None

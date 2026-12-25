@@ -13,6 +13,13 @@ for each interface is in [docs/versioning.md](docs/versioning.md).
   deployments: `network_exposure` (`public`, `restricted` or `private`), `request_logging` and
   `threat_protection`. `Reader` on the resource group is still enough.
   Network addresses, subnets and log destinations are never kept.
+- `wardscape collect bedrock`, `collect vertex` and `collect cloudformation` set the three
+  attributes where the platform shows them. Bedrock takes `request_logging` from model invocation
+  logging and `threat_protection` from GuardDuty AI Protection, which needs `guardduty:ListDetectors`
+  and `guardduty:GetDetector`; a template takes `threat_protection` from its GuardDuty detector;
+  Vertex AI marks models on Private Service Connect and peered endpoints `private` and takes
+  `request_logging` from the project's Data Access audit logs. Everything else stays `unknown`
+  with a gap. See [the specification](docs/specs/deployment-settings-collectors.md).
 - `wardscape collect vertex` also reads the Model Armor floor setting, the MCP servers and tools of Agent Registry, the project's allow policy with the permissions of its roles, and models that no endpoint serves. A floor setting that does not block prompt attacks marks deployed models as unfiltered, and project grants give identities a read, write or admin level on model deployments. The identity needs a custom role with seven read permissions, listed in the README.
 - `wardscape collect vertex` reads a standalone Memory Bank, a reasoning engine with a memory bank and no `spec`, as agent memory with no agent. A location's `memoryBanks` gap says that no call lists the banks that the engine list leaves out.
 - `wardscape bom` writes a CycloneDX 1.6 AI bill of materials of a manifest or snapshot: agents, models, tools, knowledge sources, data stores and agent memory as components, MCP servers as services, and their relationships as dependencies. See [the specification](docs/specs/cyclonedx-bom.md).
@@ -26,6 +33,8 @@ for each interface is in [docs/versioning.md](docs/versioning.md).
   deployment that accepts requests from any address, `model_without_request_logging` (low) one
   whose requests are not logged, and `model_without_threat_protection` (low) one that no threat
   detection service watches. They judge every deployment and give `unknown` where the attribute
+  is not stated, so a manifest that leaves them out now gives an incomplete report and
+  `--fail-on-unknown` exits with 1 until it states them. They are mapped to the OWASP lists, MITRE ATLAS and the NIST AI RMF. See
   [the specification](docs/specs/deployment-exposure-rules.md).
 
 ### Changed

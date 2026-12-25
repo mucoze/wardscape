@@ -6,6 +6,7 @@ business content or secrets.
 """
 
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
@@ -18,6 +19,7 @@ from wardscape.collectors.base import CollectionError
 from wardscape.collectors.bedrock import (
     CODE_INTERPRETER,
     MANAGED_CONNECTOR,
+    UNRESOLVED,
     USER_INPUT,
     ActionGroup,
     Arn,
@@ -43,6 +45,19 @@ AGENTCORE_NOT_READ = (
     "AgentCore resources in a template are not read; wardscape collect bedrock reads them "
     "from the account"
 )
+
+NO_INVOCATION_LOGGING = (
+    "model invocation logging has no CloudFormation resource type; wardscape collect bedrock "
+    "reads it from the account"
+)
+NO_DETECTOR = (
+    "the template declares no GuardDuty detector; the detector of the account and region "
+    "decides, and wardscape collect bedrock reads it"
+)
+SEVERAL_DETECTORS = "the template declares more than one GuardDuty detector"
+NO_AI_PROTECTION = "the GuardDuty detector of the template does not state AI Protection"
+DETECTOR_ODD = "the GuardDuty detector of the template has a value that is not understood"
+DETECTOR = "AWS::GuardDuty::Detector"
 
 # The template properties of these types differ from the API that the account collector maps, so
 # they are not read. Each one is a gap under the scope prefix that the account collector uses.
@@ -139,6 +154,7 @@ def _read(document: Any, application: str) -> Estate:
     }
     reader = _Reader(frozenset(resources))
     typed: dict[str, tuple[str, dict[str, Any]]] = {}
+    detectors: list[dict[str, Any]] = []
     for key, resource in resources.items():
         resource_type = resource.get("Type")
         if not isinstance(resource_type, str):
@@ -151,12 +167,20 @@ def _read(document: Any, application: str) -> Estate:
         )
         if resource_type == "AWS::S3::Bucket":
             reader.bucket_arns.append((key, policies.bucket_arn(key, typed[key][1])))
+        if resource_type == DETECTOR:
+            detectors.append(resource)
     gaps = [*reader.gaps]
     if "Transform" in template:
         gaps.append(CollectionGap(scope="template", reason=TRANSFORM))
+    protected, reason = _ai_protection(detectors)
+    for agent in reader.agents:
+        model = f"model/{agent.key}"
+        gaps.append(CollectionGap(scope=f"{model}.request_logging", reason=NO_INVOCATION_LOGGING))
+        if protected is None:
+            gaps.append(CollectionGap(scope=f"{model}.threat_protection", reason=reason))
     return Estate(
         application=application,
-        agents=tuple(reader.agents),
+        agents=tuple(replace(agent, model_threat_protection=protected) for agent in reader.agents),
         knowledge_bases=tuple(reader.knowledge_bases),
         data_sources=tuple(reader.data_sources),
         guardrails=tuple(reader.guardrails),
@@ -419,6 +443,61 @@ def _prompt_attack_filter(properties: dict[str, Any], location: str) -> bool | N
         if strength in {"LOW", "MEDIUM", "HIGH"} and enabled is not False and action != "NONE":
             return True
     return result
+
+
+def _ai_protection(detectors: list[dict[str, Any]]) -> tuple[bool | None, str]:
+    """Whether the template's GuardDuty detector runs AI Protection, or why it is not known.
+
+    An account has one detector per region and a template deploys to one region, so a detector in
+    the template is the one that watches its agents. A detector of unexpected shape gives a reason,
+    never an error: it is not a Bedrock resource, and the rest of the template is still read.
+    """
+    if not detectors:
+        return None, NO_DETECTOR
+    if len(detectors) > 1:
+        return None, SEVERAL_DETECTORS
+    resource = detectors[0]
+    properties = resource.get("Properties")
+    if "Condition" in resource or _is_intrinsic(properties):
+        return None, UNRESOLVED
+    if not isinstance(properties, dict):
+        return None, DETECTOR_ODD
+    fields = cast(dict[str, Any], properties)
+    enable = fields.get("Enable")
+    if _is_intrinsic(enable):
+        return None, UNRESOLVED
+    # CloudFormation also takes the text "true" or "false" for a Boolean.
+    if isinstance(enable, str) and enable.lower() in {"true", "false"}:
+        enable = enable.lower() == "true"
+    if not isinstance(enable, bool):
+        return None, DETECTOR_ODD
+    if not enable:
+        return False, ""
+    features = fields.get("Features")
+    if _is_intrinsic(features):
+        return None, UNRESOLVED
+    if features is not None and not isinstance(features, list):
+        return None, DETECTOR_ODD
+    states: set[Any] = set()
+    for entry in _list(features):
+        if _is_intrinsic(entry):
+            return None, UNRESOLVED
+        if not isinstance(entry, dict):
+            return None, DETECTOR_ODD
+        feature = cast(dict[str, Any], entry)
+        name, status = feature.get("Name"), feature.get("Status")
+        if _is_intrinsic(name) or (name == "AI_PROTECTION" and _is_intrinsic(status)):
+            return None, UNRESOLVED
+        if name == "AI_PROTECTION":
+            states.add(status)
+    if not states:
+        # AWS does not say which features a new detector turns on.
+        return None, NO_AI_PROTECTION
+    if states == {"ENABLED"}:
+        return True, ""
+    if states == {"DISABLED"}:
+        return False, ""
+    return None, DETECTOR_ODD
 
 
 def _seed_hosts(configuration: Any) -> tuple[str, ...]:

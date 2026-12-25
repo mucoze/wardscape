@@ -265,6 +265,14 @@ read and write, are not in the template either. They appear as collection gaps, 
 incomplete. A template with a `Transform` gives one more gap, because the deployed resources can
 differ.
 
+An `AWS::GuardDuty::Detector` in the template sets whether threat detection watches each agent's
+model (`threat_protection`): true when the detector is on and lists `AI_PROTECTION` as `ENABLED`,
+false when it is off or lists it as `DISABLED`. Without a detector, or with one that does not state
+AI Protection, it is a gap, because the account's detector decides. Model invocation logging
+(`request_logging`) has no resource type, and Bedrock has no network setting for a model
+(`network_exposure`), so both are gaps; [`collect bedrock`](#read-amazon-bedrock-agents-from-an-aws-account)
+reads the logging and the detector from the account.
+
 AgentCore runtimes, gateways and gateway targets in a template are not read. Each gives a gap, such
 as `agent/SupportRuntime`, that a manifest does not close.
 [`collect bedrock`](#agentcore-runtimes-and-gateways) reads them from the account.
@@ -329,12 +337,23 @@ permission that is missing becomes a gap, never a pass.
 The collector sends only `GET` requests. In each location it lists Agent Engine reasoning engines,
 endpoints, models and the MCP servers of Agent Registry. Once per run it reads the Model Armor floor
 setting and the allow policy of the project, with the permissions of each role that the policy
+grants to a collected identity, and the audit configuration of the policy when an endpoint serves a
+model.
 
 - An engine becomes an agent that runs as its service account or agent identity, and a memory bank
   becomes agent memory.
 - A deployed model of an endpoint becomes a model deployment. When the floor setting does not block
   prompt attacks, its prompt attack filter is off. Model Armor screens only Gemini calls, so a
   floor setting that blocks leaves it unknown.
+- A model on a Private Service Connect or VPC-peered endpoint has `network_exposure` `private`. On
+  a public endpoint it stays unknown, because a VPC Service Controls perimeter, which is not read,
+  may refuse requests from outside it.
+- A model on a public endpoint logs each request (`request_logging`) when the project turns on Data
+  Access audit logs for Vertex AI or all services with no exempted caller, and does not when it
+  turns them off and no access or request-response logging is on. A project under a folder or an
+  organization, whose audit configuration is not read, exempted callers and private endpoints
+  leave it unknown. Threat detection for Vertex AI is part of Security Command Center, which is not
+  read, so `threat_protection` is a gap.
 - A model that no endpoint serves becomes a model deployment too.
 - A registry MCP server becomes a remote MCP server whose tools are declared, with the effect that
   their MCP annotations claim.
@@ -343,6 +362,8 @@ setting and the allow policy of the project, with the permissions of each role t
   condition are not read, so they leave the identity's roles a gap.
 
 The tools, sub-agents, knowledge and model of an engine are chosen in its code, which is not read,
+so each is a gap that a manifest can fill. VPC Service Controls and the audit configuration of
+folders and the organization are not read.
 
 ## Read Azure AI Foundry agents from a resource group
 
@@ -394,6 +415,9 @@ account settings, so you name each region.
 
 Credentials come from the standard AWS credential chain or `--profile`. wardscape never stores or
 prints them. It reads agents, their action groups, knowledge bases, data sources and guardrails,
+the role of each Lambda function that an action group calls, the model invocation logging and the
+GuardDuty detector of each region that holds an agent, and the CloudTrail trail configuration of
+each region that holds an agent or an AgentCore runtime. Facts from the account are
 `observed`. Instructions, API schemas and descriptions arrive in the responses but are dropped at
 once and never written or logged.
 
@@ -424,6 +448,13 @@ once and never written or logged.
   agent (wardscape does not read the store's selectors, and a store is listed only in the region
   that created it, so include that region in `--region`), the answer stays unknown and a gap says why. wardscape reads configuration
   only, never log contents, buckets or log groups. See [the specification](docs/specs/aws-logging.md).
+- The model of an agent logs each request (`request_logging`) when the model invocation logging of
+  its region delivers text data, and does not when that logging is off. GuardDuty AI Protection
+  sets `threat_protection`: true when the region's detector is on with `AI_PROTECTION` enabled,
+  false when it is off, missing or has the feature disabled, and unknown when the detector does not
+  list the feature or a call fails. Bedrock has no network setting for a model, so
+  `network_exposure` is a gap. Only status values are read; the detector id, its service role and
+  its tags are dropped. See [the specification](docs/specs/deployment-settings-collectors.md).
 - A Lambda function in the agent's account gives a tool with origin `application`. A function in
   another account gives an unknown origin, even in the same organization, because the collector
   cannot see who runs that account.
@@ -465,6 +496,8 @@ This policy grants the calls the collector makes, and nothing else:
         "cloudtrail:GetEventSelectors",
         "cloudtrail:GetTrailStatus",
         "cloudtrail:ListEventDataStores",
+        "guardduty:ListDetectors",
+        "guardduty:GetDetector",
         "lambda:GetFunctionConfiguration",
         "lambda:GetPolicy",
         "lambda:ListAliases",

@@ -66,7 +66,7 @@ def test_example_manifest_closes_every_gap_and_shows_the_path() -> None:
     collected = CloudFormationCollector(EXAMPLE / "template.yaml", WHEN).collect()
     described = ManifestCollector(EXAMPLE / "wardscape.yaml").collect()
     combined = supplement(collected, described)
-    assert len(collected.gaps) == 16
+    assert len(collected.gaps) == 22
     assert combined.gaps == ()
     assert combined.collected_at == WHEN
     assert combined.source == "cloudformation:template.yaml + manifest:credit-assistant"

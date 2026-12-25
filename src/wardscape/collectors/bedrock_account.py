@@ -79,6 +79,10 @@ RUNTIME_TOOL_CALLS = (
 )
 NO_GATEWAY_ARN = "the gateway's ARN is not known, so its data events cannot be matched"
 NO_CALLER = "the gateway does not authenticate callers, so its data events may name no caller"
+NO_AI_PROTECTION = "GuardDuty lists no AI Protection setting for the detector of this region"
+DETECTOR_UNCLEAR = "the GuardDuty detector of this region does not say whether it is on"
+# The GuardDuty feature that analyzes Bedrock and AgentCore data events and model calls.
+AI_PROTECTION = "AI_PROTECTION"
 # Versions and aliases of one function whose policies are read; each costs a call.
 MAX_QUALIFIERS = 100
 TOO_MANY_QUALIFIERS = "more versions and aliases than the limit; their policies were not read"
@@ -133,6 +137,7 @@ class Clients:
     functions: Any
     cloudtrail: Any
     agentcore: Any
+    guardduty: Any
     # The IAM client. Without it the policies of roles are not read.
     iam: Any = None
 
@@ -316,6 +321,7 @@ def _connect(region: str, profile: str | None) -> Clients:
             functions=session.client("lambda", config=config),
             agentcore=session.client("bedrock-agentcore-control", config=config),
             cloudtrail=session.client("cloudtrail", config=config),
+            guardduty=session.client("guardduty", config=config),
             iam=session.client("iam", config=config),
         )
     except BotoCoreError as error:
@@ -366,7 +372,7 @@ class _AccountReader:
                 break
             if agent := self.agent(str(summary["agentId"]), {base.key for base in bases}):
                 agents.append(agent)
-        agents = self.logging(agents)
+        agents = self.threat_detection(self.logging(agents))
         runtimes: list[BedrockAgent] = []
         gateways: list[Gateway] = []
         harnesses: list[Harness] = []
@@ -811,7 +817,11 @@ class _AccountReader:
     # Logging
 
     def logging(self, agents: list[BedrockAgent]) -> list[BedrockAgent]:
-        """Set audit_logging of each agent from model invocation logging and CloudTrail."""
+        """Set audit_logging of each agent from model invocation logging and CloudTrail.
+
+        Model invocation logging also records each request to the agent's model, so it sets the
+        model's request_logging.
+        """
         if not agents:
             return agents
         model, model_reason = self.model_invocation_logging()
@@ -831,8 +841,52 @@ class _AccountReader:
                 self.gaps.append(
                     CollectionGap(scope=f"agent/{agent.key}.audit_logging", reason=why)
                 )
-            result.append(replace(agent, audit_logging=logged))
+            if model is None:
+                self.gaps.append(
+                    CollectionGap(scope=f"model/{agent.key}.request_logging", reason=model_reason)
+                )
+            result.append(replace(agent, audit_logging=logged, model_request_logging=model))
         return result
+
+    def threat_detection(self, agents: list[BedrockAgent]) -> list[BedrockAgent]:
+        """Set whether GuardDuty AI Protection watches the requests to each agent's model."""
+        if not agents:
+            return agents
+        protected, reason = self.ai_protection()
+        if protected is None:
+            for agent in agents:
+                scope = f"model/{agent.key}.threat_protection"
+                self.gaps.append(CollectionGap(scope=scope, reason=reason))
+        return [replace(agent, model_threat_protection=protected) for agent in agents]
+
+    def ai_protection(self) -> tuple[bool | None, str]:
+        """Whether the region's GuardDuty detector runs AI Protection, or why it is not known.
+
+        Only status values are read; the detector id goes back to GetDetector and nowhere else.
+        """
+        scope = f"region/{self.region}.threat_detection"
+        guardduty = self.clients.guardduty
+        try:
+            listed = self.call(guardduty.list_detectors, "ListDetectors", scope)
+            if listed is None:
+                return None, self.gaps[-1].reason
+            found = listed.get("DetectorIds")
+            ids = _items(found)
+            # A region has at most one detector, so a second id or page is not understood.
+            if not isinstance(found, list) or listed.get("NextToken") or len(ids) > 1:
+                return None, DETECTOR_UNCLEAR
+            if not ids:
+                return False, ""
+            if not isinstance(ids[0], str):
+                return None, DETECTOR_UNCLEAR
+            detector = self.call(guardduty.get_detector, "GetDetector", scope, DetectorId=ids[0])
+        except _Unreachable as error:
+            # A region whose GuardDuty endpoint cannot be reached keeps its agents.
+            self.gaps.append(CollectionGap(scope=scope, reason=str(error)))
+            return None, str(error)
+        if detector is None:
+            return None, self.gaps[-1].reason
+        return _ai_protection(detector)
 
     def runtime_logging(self, runtimes: list[BedrockAgent]) -> list[BedrockAgent]:
         """Set audit_logging of each runtime from the trails that record its invocations.
@@ -1327,6 +1381,29 @@ def _data_source(
         hosts=hosts_of(urls),
         bucket=Ref.external(bucket) if isinstance(bucket, str) and bucket else None,
     )
+
+
+def _ai_protection(detector: Any) -> tuple[bool | None, str]:
+    """AI Protection from a GetDetector response: on, off, or None with the reason."""
+    status = _field(detector, "Status")
+    if status == "DISABLED":
+        return False, ""
+    features = _field(detector, "Features")
+    if status != "ENABLED" or not isinstance(features, list):
+        return None, DETECTOR_UNCLEAR
+    states = {
+        _field(feature, "Status")
+        for feature in cast(list[Any], features)
+        if _field(feature, "Name") == AI_PROTECTION
+    }
+    if not states:
+        # GuardDuty leaves out the features that a region does not offer.
+        return None, NO_AI_PROTECTION
+    if states == {"ENABLED"}:
+        return True, ""
+    if states == {"DISABLED"}:
+        return False, ""
+    return None, DETECTOR_UNCLEAR
 
 
 def _prompt_attack_filter(guardrail: Any) -> bool:

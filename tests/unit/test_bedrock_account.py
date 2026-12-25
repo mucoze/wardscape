@@ -25,12 +25,15 @@ from botocore.stub import Stubber  # pyright: ignore[reportMissingTypeStubs]
 from wardscape.collectors import bedrock
 from wardscape.collectors.base import CollectionError
 from wardscape.collectors.bedrock_account import (
+    DETECTOR_UNCLEAR,
     ELSEWHERE,
     INSTALL_HINT,
     MAX_QUALIFIERS,
+    NO_AI_PROTECTION,
     OVER_LIMIT,
     SEVERAL_VERSIONS,
     TOO_MANY_QUALIFIERS,
+    UNCLEAR,
     BedrockAccountCollector,
     Clients,
 )
@@ -65,6 +68,8 @@ def role(name: str) -> str:
 
 
 TRAIL_ARN = f"arn:aws:cloudtrail:{REGION}:{ACCOUNT}:trail/{CANARY}-trail"
+# GuardDuty detector ids are 32 lowercase hexadecimal characters; this one holds the canary code.
+DETECTOR = "5d1e0000000000000000000000000000"
 COVERING = [
     {
         "Name": "agent calls",
@@ -143,6 +148,7 @@ class Account:
             functions=aws.client("lambda", **options),
             agentcore=aws.client("bedrock-agentcore-control", **options),
             cloudtrail=aws.client("cloudtrail", **options),
+            guardduty=aws.client("guardduty", **options),
             iam=aws.client("iam", **options) if with_iam else None,
         )
         stubber: Any = Stubber
@@ -158,6 +164,7 @@ class Account:
         # A test that stops the AgentCore reads before ListHarnesses sets this.
         self.no_harness_call = False
         self.cloudtrail: Any = stubber(self.clients.cloudtrail)
+        self.guardduty: Any = stubber(self.clients.guardduty)
         # The collector reads model logging once per region that holds a collected agent, and
         # the trails once per region that holds a collected agent, runtime or gateway.
         self.has_agent = False
@@ -166,6 +173,8 @@ class Account:
         self.bases_queued = False
         self.model_queued = False
         self.trails_queued = False
+        # GuardDuty is read once per region that holds a Bedrock agent.
+        self.detector_queued = False
 
     def no_agentcore(self) -> None:
         """An account without runtimes and gateways, as the Bedrock tests assume."""
@@ -176,13 +185,22 @@ class Account:
         self.harnesses_queued = True
 
     def stubs(self) -> list[Any]:
-        stubs = [self.agent, self.bedrock, self.functions, self.cloudtrail, self.agentcore]
+        stubs = [
+            self.agent,
+            self.bedrock,
+            self.functions,
+            self.cloudtrail,
+            self.agentcore,
+            self.guardduty,
+        ]
         return stubs if self.iam is None else [*stubs, self.iam]
 
     def finish(self) -> None:
-        """Queue the logging that a fully logged account would answer, unless a test set it."""
+        """Queue what a fully logged account with AI Protection on answers, unless a test did."""
         if self.has_agent and not self.model_queued:
             self.model_logging(True)
+        if self.has_agent and not self.detector_queued:
+            self.detector()
         if (self.has_agent or self.has_runtime or self.has_gateway) and not self.trails_queued:
             self.trails([trail()])
             self.selectors(TRAIL_ARN, COVERING)
@@ -229,6 +247,28 @@ class Account:
     def model_logging_off(self) -> None:
         self.model_queued = True
         self.bedrock.add_response("get_model_invocation_logging_configuration", {}, {})
+
+    def detector(self, status: str = "ENABLED", ai_protection: str | None = "ENABLED") -> None:
+        """One GuardDuty detector, with AI Protection in the state given, or not listed if None."""
+        self.detector_queued = True
+        self.guardduty.add_response("list_detectors", {"DetectorIds": [DETECTOR]}, {})
+        features: list[dict[str, Any]] = [{"Name": "CLOUD_TRAIL", "Status": "ENABLED"}]
+        if ai_protection is not None:
+            features.append({"Name": "AI_PROTECTION", "Status": ai_protection})
+        self.guardduty.add_response(
+            "get_detector",
+            {
+                "ServiceRole": role(f"{CANARY}-guardduty-role"),
+                "Status": status,
+                "Features": features,
+                "Tags": {"owner": CANARY},
+            },
+            {"DetectorId": DETECTOR},
+        )
+
+    def no_detector(self) -> None:
+        self.detector_queued = True
+        self.guardduty.add_response("list_detectors", {"DetectorIds": []}, {})
 
     def trails(self, trail_list: list[dict[str, Any]]) -> None:
         self.trails_queued = True
@@ -725,7 +765,14 @@ def shape(snapshot: Snapshot, application: str) -> tuple[set[Any], set[Any], set
         (rename(edge.source), rename(edge.target), edge.kind, edge.approval)
         for edge in snapshot.edges
     }
-    return nodes, edges, {gap.scope.replace(f"{REGION}/", "") for gap in snapshot.gaps}
+    # Model invocation logging and GuardDuty belong to the account and region: the account reads
+    # them, and the example template does not declare them (deployment-settings-collectors.md).
+    gaps = {
+        gap.scope.replace(f"{REGION}/", "")
+        for gap in snapshot.gaps
+        if not gap.scope.endswith((".request_logging", ".threat_protection"))
+    }
+    return nodes, edges, gaps
 
 
 def test_account_gives_the_same_application_as_the_template() -> None:
@@ -1253,6 +1300,7 @@ def test_missing_credentials_stop_the_collection() -> None:
         functions=NoCredentials(),
         agentcore=NoCredentials(),
         cloudtrail=NoCredentials(),
+        guardduty=NoCredentials(),
     )
     with pytest.raises(CollectionError, match="ListKnowledgeBases: NoCredentialsError"):
         BedrockAccountCollector([REGION], clients={REGION: clients}).collect()
@@ -2390,3 +2438,193 @@ def test_function_policy_values_never_reach_the_snapshot() -> None:
     }
     account = tool_account(lambda_policy("lambda:InvokeFunction"), policy=document)
     assert CANARY not in account.collect().model_dump_json()
+
+
+# Settings of an agent's model
+#
+# docs/specs/deployment-settings-collectors.md, sections 1 to 3: the model invocation logging and
+# the GuardDuty detector of the region set request_logging and threat_protection of the model of
+# every Bedrock agent there, and network_exposure stays unknown.
+
+HELPER_MODEL = f"model/{REGION}/Helper"
+THREAT_SCOPE = f"region/{REGION}.threat_detection"
+
+
+def settings_of(
+    model: Callable[[Account], None] | None = None,
+    guardduty: Callable[[Account], None] | None = None,
+) -> tuple[ModelDeployment, dict[str, str], Snapshot]:
+    """Collect one agent whose region answers as the two callables queue."""
+    account = helper_account(REGION)
+    if model:
+        model(account)
+    if guardduty:
+        guardduty(account)
+    snapshot = account.collect()
+    found = next(node for node in snapshot.nodes if node.id == HELPER_MODEL)
+    assert isinstance(found, ModelDeployment)
+    return found, scopes(snapshot), snapshot
+
+
+def text_not_stated(account: Account) -> None:
+    account.model_logging(None)
+
+
+def ai_protection_on(account: Account) -> None:
+    account.detector()
+
+
+def ai_protection_off(account: Account) -> None:
+    account.detector(ai_protection="DISABLED")
+
+
+def detector_suspended(account: Account) -> None:
+    account.detector(status="DISABLED")
+
+
+def no_detector(account: Account) -> None:
+    account.no_detector()
+
+
+def ai_protection_not_listed(account: Account) -> None:
+    account.detector(ai_protection=None)
+
+
+def unknown_status(account: Account) -> None:
+    account.detector(status="PENDING")
+
+
+def deny_model_logging(account: Account) -> None:
+    account.model_queued = True
+    account.bedrock.add_client_error("get_model_invocation_logging_configuration", **denied())
+
+
+@pytest.mark.parametrize(
+    ("model", "expected"),
+    [
+        pytest.param(logged, True, id="text delivered to CloudWatch Logs"),
+        pytest.param(no_configuration, False, id="no configuration"),
+        pytest.param(text_delivery_off, False, id="text delivery off"),
+        pytest.param(no_destination, False, id="no destination"),
+    ],
+)
+def test_model_invocation_logging_sets_request_logging_of_the_agent_model(
+    model: Callable[[Account], None], expected: bool
+) -> None:
+    found, gaps, _ = settings_of(model)
+    assert found.request_logging is expected
+    assert f"{HELPER_MODEL}.request_logging" not in gaps
+
+
+@pytest.mark.parametrize(
+    ("model", "reason"),
+    [
+        pytest.param(text_not_stated, UNCLEAR, id="text not stated"),
+        pytest.param(
+            deny_model_logging,
+            "GetModelInvocationLoggingConfiguration failed: AccessDeniedException",
+            id="denied",
+        ),
+    ],
+)
+def test_model_logging_that_is_not_known_leaves_request_logging_unknown_with_its_reason(
+    model: Callable[[Account], None], reason: str
+) -> None:
+    found, gaps, _ = settings_of(model)
+    assert found.request_logging is None
+    assert gaps[f"{HELPER_MODEL}.request_logging"] == reason
+
+
+@pytest.mark.parametrize(
+    ("guardduty", "expected"),
+    [
+        pytest.param(ai_protection_on, True, id="AI Protection on"),
+        pytest.param(ai_protection_off, False, id="AI Protection off"),
+        pytest.param(detector_suspended, False, id="detector suspended"),
+        pytest.param(no_detector, False, id="no detector"),
+    ],
+)
+def test_guardduty_ai_protection_sets_threat_protection_of_the_agent_model(
+    guardduty: Callable[[Account], None], expected: bool
+) -> None:
+    found, gaps, snapshot = settings_of(guardduty=guardduty)
+    assert found.threat_protection is expected
+    assert f"{HELPER_MODEL}.threat_protection" not in gaps
+    # The detector id, its service role and its tags are dropped.
+    content = snapshot.model_dump_json()
+    assert DETECTOR not in content and CANARY not in content
+
+
+def several_detectors(account: Account) -> None:
+    account.detector_queued = True
+    second = "5d1e0000000000000000000000000001"
+    account.guardduty.add_response("list_detectors", {"DetectorIds": [DETECTOR, second]}, {})
+
+
+def next_page(account: Account) -> None:
+    account.detector_queued = True
+    account.guardduty.add_response(
+        "list_detectors", {"DetectorIds": [DETECTOR], "NextToken": CANARY}, {}
+    )
+
+
+def deny_detector(account: Account) -> None:
+    account.detector_queued = True
+    account.guardduty.add_response("list_detectors", {"DetectorIds": [DETECTOR]}, {})
+    account.guardduty.add_client_error("get_detector", **denied())
+
+
+@pytest.mark.parametrize(
+    ("guardduty", "reason"),
+    [
+        pytest.param(ai_protection_not_listed, NO_AI_PROTECTION, id="AI Protection not listed"),
+        pytest.param(unknown_status, DETECTOR_UNCLEAR, id="status of another value"),
+        pytest.param(several_detectors, DETECTOR_UNCLEAR, id="two detectors"),
+        pytest.param(next_page, DETECTOR_UNCLEAR, id="next page"),
+        pytest.param(deny_detector, "GetDetector failed: AccessDeniedException", id="denied"),
+    ],
+)
+def test_a_detector_that_does_not_say_leaves_threat_protection_unknown_with_its_reason(
+    guardduty: Callable[[Account], None], reason: str
+) -> None:
+    found, gaps, snapshot = settings_of(guardduty=guardduty)
+    assert found.threat_protection is None
+    assert gaps[f"{HELPER_MODEL}.threat_protection"] == reason
+    assert CANARY not in snapshot.model_dump_json()
+
+
+def test_a_denied_detector_list_names_the_call_for_the_region() -> None:
+    def deny(account: Account) -> None:
+        account.detector_queued = True
+        account.guardduty.add_client_error("list_detectors", **denied())
+
+    found, gaps, _ = settings_of(guardduty=deny)
+    assert found.threat_protection is None
+    assert gaps[THREAT_SCOPE] == "ListDetectors failed: AccessDeniedException"
+    assert gaps[f"{HELPER_MODEL}.threat_protection"] == gaps[THREAT_SCOPE]
+
+
+def test_unreachable_guardduty_endpoint_leaves_threat_protection_unknown_and_keeps_the_agent() -> (
+    None
+):
+    class Unreachable:
+        def list_detectors(self, **_: Any) -> Any:
+            raise EndpointConnectionError(endpoint_url=f"https://{CANARY}.example.invalid")
+
+    account = helper_account(REGION)
+    account.detector_queued = True
+    account.clients = replace(account.clients, guardduty=Unreachable())
+    snapshot = account.collect()
+    gaps = scopes(snapshot)
+    assert gaps[THREAT_SCOPE] == "ListDetectors: EndpointConnectionError"
+    assert gaps[f"{HELPER_MODEL}.threat_protection"] == gaps[THREAT_SCOPE]
+    assert any(node.id == f"agent/{REGION}/Helper" for node in snapshot.nodes)
+    assert CANARY not in snapshot.model_dump_json()
+
+
+def test_the_model_of_a_bedrock_agent_has_an_unknown_network_exposure() -> None:
+    found, gaps, _ = settings_of()
+    template = CloudFormationCollector(EXAMPLE / "template.yaml", WHEN).collect()
+    assert found.network_exposure is None
+    assert gaps[f"{HELPER_MODEL}.network_exposure"] == bedrock.NO_NETWORK_SETTING
+    assert scopes(template)["model/CreditAssistant.network_exposure"] == bedrock.NO_NETWORK_SETTING

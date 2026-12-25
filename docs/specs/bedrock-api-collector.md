@@ -28,6 +28,9 @@ credentials.
 - IAM policy analysis (`has_role_on`). It is added by [iam-policies.md](iam-policies.md).
 - Merging a template snapshot with an account snapshot, and reporting drift between them.
 - Bedrock Flows and prompt management. AgentCore is read by
+  [agentcore-collector.md](agentcore-collector.md), logging by [aws-logging.md](aws-logging.md) and
+  the settings of model deployments by
+  [deployment-settings-collectors.md](deployment-settings-collectors.md).
 - Validation against a real account. That is the exit criterion of stage 3 and needs an account.
 
 ## Design

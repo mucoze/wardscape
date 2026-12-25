@@ -10,7 +10,12 @@ from wardscape.collectors import bedrock
 from wardscape.collectors.base import CollectionError
 from wardscape.collectors.cloudformation import (
     AGENTCORE_NOT_READ,
+    DETECTOR_ODD,
     MAX_BYTES,
+    NO_AI_PROTECTION,
+    NO_DETECTOR,
+    NO_INVOCATION_LOGGING,
+    SEVERAL_DETECTORS,
     TRANSFORM,
     CloudFormationCollector,
 )
@@ -1657,3 +1662,82 @@ def test_permission_values_never_reach_the_snapshot() -> None:
     )
     snapshot = tool_template(invokes(), Allowed=allowed, Other=permission("*", CANARY))
     assert CANARY not in snapshot.model_dump_json()
+
+
+# GuardDuty and model invocation logging
+#
+# docs/specs/deployment-settings-collectors.md, section 4: a GuardDuty detector in the template sets
+# threat_protection of every agent's model, and request_logging stays unknown.
+
+
+def detector(ai_protection: Any = "ENABLED", **properties: Any) -> dict[str, Any]:
+    """A detector as AWS documents it, with the AI_PROTECTION entry left out when None."""
+    features: list[Any] = [{"Name": "RUNTIME_MONITORING", "Status": "ENABLED"}]
+    if ai_protection is not None:
+        features.append({"Name": "AI_PROTECTION", "Status": ai_protection})
+    return {
+        "Type": "AWS::GuardDuty::Detector",
+        "Properties": {"Enable": True, "Features": features, **properties},
+    }
+
+
+def threat_protection(tmp_path: Path, **resources: Any) -> tuple[bool | None, str | None]:
+    snapshot = collect(tmp_path, {"Helper": agent(), **resources})
+    model = node(snapshot, "model/Helper")
+    assert isinstance(model, ModelDeployment)
+    reasons = {item.scope: item.reason for item in snapshot.gaps}
+    assert reasons["model/Helper.request_logging"] == NO_INVOCATION_LOGGING
+    return model.threat_protection, reasons.get("model/Helper.threat_protection")
+
+
+@pytest.mark.parametrize(
+    ("resources", "expected"),
+    [
+        pytest.param({"Watch": detector()}, True, id="AI Protection on"),
+        pytest.param({"Watch": detector("DISABLED")}, False, id="AI Protection off"),
+        pytest.param({"Watch": detector(Enable=False)}, False, id="detector off"),
+    ],
+)
+def test_a_detector_in_the_template_sets_threat_protection_of_the_agent_model(
+    tmp_path: Path, resources: dict[str, Any], expected: bool
+) -> None:
+    assert threat_protection(tmp_path, **resources) == (expected, None)
+
+
+@pytest.mark.parametrize(
+    ("resources", "reason"),
+    [
+        pytest.param({}, NO_DETECTOR, id="no detector"),
+        pytest.param({"Watch": detector(None)}, NO_AI_PROTECTION, id="AI Protection not stated"),
+        pytest.param(
+            {"Watch": detector(), "Second": detector()}, SEVERAL_DETECTORS, id="two detectors"
+        ),
+        pytest.param(
+            {"Watch": {**detector(), "Condition": "InProduction"}},
+            bedrock.UNRESOLVED,
+            id="condition",
+        ),
+        pytest.param(
+            {"Watch": detector(Enable={"Ref": "GuardDutyOn"})},
+            bedrock.UNRESOLVED,
+            id="Enable set at deployment",
+        ),
+        pytest.param(
+            {"Watch": detector({"Fn::If": ["InProduction", "ENABLED", "DISABLED"]})},
+            bedrock.UNRESOLVED,
+            id="status set at deployment",
+        ),
+        pytest.param(
+            {"Watch": detector(Features="AI_PROTECTION")}, DETECTOR_ODD, id="features not a list"
+        ),
+        pytest.param(
+            {"Watch": {"Type": "AWS::GuardDuty::Detector", "Properties": [CANARY]}},
+            DETECTOR_ODD,
+            id="properties not a map",
+        ),
+    ],
+)
+def test_a_detector_that_does_not_say_leaves_threat_protection_unknown_with_its_reason(
+    tmp_path: Path, resources: dict[str, Any], reason: str
+) -> None:
+    assert threat_protection(tmp_path, **resources) == (None, reason)

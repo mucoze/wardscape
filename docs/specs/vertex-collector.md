@@ -40,6 +40,13 @@ of the design close the first four; the last stays out of scope.
 - Several projects in one snapshot. Collect each and scan them separately.
 - Validation against more real projects. One read-only run is recorded in
   [CHANGELOG.md](../../CHANGELOG.md).
+- VPC Service Controls. Perimeters belong to an access policy of the organization, so a model on a
+  public endpoint keeps an unknown `network_exposure`
+  ([deployment-settings-collectors.md](deployment-settings-collectors.md)).
+- The Cloud Audit Logs configuration of folders and the organization. Data Access logs record who
+  called an engine, not the tool calls it made, so they can never make `audit_logging` true. The
+  project's own configuration sets `request_logging` of deployed models
+  ([deployment-settings-collectors.md](deployment-settings-collectors.md)).
 - Model Armor templates. A template protects a call only when the caller names it in that call,
   which is code; only the floor setting, which the project applies to every call, counts (see 10).
 - Which agent uses which MCP server. Agent Registry has `bindings` from an agent to a server, but
@@ -167,6 +174,8 @@ of the design close the first four; the last stays out of scope.
     kept. No engine is linked to a server (see Out of scope).
 
 12. **Allow policy and roles.** The allow policy of the project is read once per run, with its
+    `ancestors`, when the run collects an identity or a deployed model; its `auditConfigs` set
+    `request_logging` ([deployment-settings-collectors.md](deployment-settings-collectors.md)). Every role that a binding names for a collected identity is read once per run, at
     most 100 roles; only its `includedPermissions` are kept, and title and description are dropped.
     A binding applies to an identity when a member is `serviceAccount:<email>` of a service account,
     `principal://<identity>` of an agent identity, `allUsers` or `allAuthenticatedUsers`. The

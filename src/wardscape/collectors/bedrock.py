@@ -82,6 +82,10 @@ RUNTIME_MEMORY = (
     "the code of the runtime chooses the AgentCore memory it reads and writes, which is not read; "
     "a manifest states it"
 )
+NO_NETWORK_SETTING = (
+    "Bedrock has no network setting for a model: conditions such as aws:SourceVpce in IAM and "
+    "organization policies decide which networks may call it, and they are not read"
+)
 
 # The only memory type of Bedrock agents: a summary of each session, loaded into later sessions
 # that the caller gives the same memoryId.
@@ -252,6 +256,10 @@ class BedrockAgent:
     inbound: str | None = None
     # None means that it is not known whether the calls of the agent are logged.
     audit_logging: bool | None = None
+    # Settings of the region that serves the model of a Bedrock agent; None when not known. A
+    # runtime's code chooses its model and the service behind it, so a runtime leaves them None.
+    model_request_logging: bool | None = None
+    model_threat_protection: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -577,7 +585,7 @@ class _Builder:
         else:
             # One deployment per agent, so the name says which agent uses the model.
             name = f"{external_name(reference.value)} for {agent.name}"
-        return self.add(
+        model = self.add(
             ModelDeployment(
                 id=f"model/{agent.key}",
                 name=name,
@@ -585,8 +593,13 @@ class _Builder:
                 prompt_attack_filter=(
                     None if agent.runtime else self.prompt_attack_filter(agent.guardrail, agent_id)
                 ),
+                request_logging=agent.model_request_logging,
+                threat_protection=agent.model_threat_protection,
             )
         )
+        if not agent.runtime:
+            self.gap(model, "network_exposure", NO_NETWORK_SETTING)
+        return model
 
     def prompt_attack_filter(self, reference: Ref | None, agent_id: str) -> bool | None:
         if reference is None:

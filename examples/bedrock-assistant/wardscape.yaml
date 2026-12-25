@@ -14,6 +14,18 @@ agents:
     users: [analysts]
     inputs: []
 
+# Bedrock has no network setting for a model, and model invocation logging and GuardDuty are set for
+# the account and region, not in this template.
+models:
+  CreditAssistant:
+    network_exposure: public
+    request_logging: true
+    threat_protection: false
+  ReportAssistant:
+    network_exposure: public
+    request_logging: true
+    threat_protection: false
+
 tools:
   CreditAssistant/contracts:
     effect: write

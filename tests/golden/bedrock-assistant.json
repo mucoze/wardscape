@@ -275,6 +275,30 @@
       "reason": "a bucket policy can grant more and is not read"
     },
     {
+      "scope": "model/CreditAssistant.network_exposure",
+      "reason": "Bedrock has no network setting for a model: conditions such as aws:SourceVpce in IAM and organization policies decide which networks may call it, and they are not read"
+    },
+    {
+      "scope": "model/CreditAssistant.request_logging",
+      "reason": "model invocation logging has no CloudFormation resource type; wardscape collect bedrock reads it from the account"
+    },
+    {
+      "scope": "model/CreditAssistant.threat_protection",
+      "reason": "the template declares no GuardDuty detector; the detector of the account and region decides, and wardscape collect bedrock reads it"
+    },
+    {
+      "scope": "model/ReportAssistant.network_exposure",
+      "reason": "Bedrock has no network setting for a model: conditions such as aws:SourceVpce in IAM and organization policies decide which networks may call it, and they are not read"
+    },
+    {
+      "scope": "model/ReportAssistant.request_logging",
+      "reason": "model invocation logging has no CloudFormation resource type; wardscape collect bedrock reads it from the account"
+    },
+    {
+      "scope": "model/ReportAssistant.threat_protection",
+      "reason": "the template declares no GuardDuty detector; the detector of the account and region decides, and wardscape collect bedrock reads it"
+    },
+    {
       "scope": "tool/CreditAssistant/contracts.reads",
       "reason": "not stated in the Bedrock configuration"
     },

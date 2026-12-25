@@ -19,6 +19,9 @@ They appear in the snapshot and in `wardscape bom` and change no finding.
 
 - Judging how wide a `restricted` network is. The collector does not keep the address ranges, and
   the attribute takes them as stated.
+- Setting the attributes from Bedrock, AgentCore, Vertex AI or CloudFormation.
+  [deployment-settings-collectors.md](deployment-settings-collectors.md) sets them where their APIs
+  and templates show them.
 - Re-recording the fleet finance attack evidence on the new description is not a rule change. The
   vulnerable example states the three attributes as `public`, `false` and `false`, as the service
   desk vulnerable example does, which changes the digest the recorded attack evidence names. The
