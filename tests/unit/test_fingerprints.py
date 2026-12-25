@@ -70,6 +70,9 @@ TYPED = {
         "67861ee6c7d4bb6df6947a62bd70a980"
     ),
     ("model_without_prompt_attack_filter", "model/chat", ""): "e79fe3e4438cbe0c0c387f86d6dae9eb",
+    ("model_without_network_restriction", "model/chat", ""): "c9b195552a2bb3abdcd7ac581223125f",
+    ("model_without_request_logging", "model/chat", ""): "bebb0309773893a64d409f3aafd76b00",
+    ("model_without_threat_protection", "model/chat", ""): "542502ea3f7bab5b21795c140f193eb1",
     ("shared_key_access_enabled", "model/chat", ""): "d59ff1479cc9b8ecb21232f003d54540",
     ("shared_key_access_enabled", "index/contracts", ""): "efeb81809b6159826dd613cccaa0b965",
     ("untrusted_content_not_separated", "index/contracts", ""): "8da981bfc244a80f9f57aa303a933eb5",

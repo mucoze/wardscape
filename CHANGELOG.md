@@ -11,6 +11,7 @@ for each interface is in [docs/versioning.md](docs/versioning.md).
 - `wardscape collect azure` also reads the network settings, Azure Monitor diagnostic settings and
   Defender for AI settings of each Foundry account. They set three new attributes of its model
   deployments: `network_exposure` (`public`, `restricted` or `private`), `request_logging` and
+  `threat_protection`. `Reader` on the resource group is still enough.
   Network addresses, subnets and log destinations are never kept.
 - `wardscape collect vertex` also reads the Model Armor floor setting, the MCP servers and tools of Agent Registry, the project's allow policy with the permissions of its roles, and models that no endpoint serves. A floor setting that does not block prompt attacks marks deployed models as unfiltered, and project grants give identities a read, write or admin level on model deployments. The identity needs a custom role with seven read permissions, listed in the README.
 - `wardscape collect vertex` reads a standalone Memory Bank, a reasoning engine with a memory bank and no `spec`, as agent memory with no agent. A location's `memoryBanks` gap says that no call lists the banks that the engine list leaves out.
@@ -21,6 +22,11 @@ for each interface is in [docs/versioning.md](docs/versioning.md).
   `memory_poisoned_by_untrusted_input` and `memory_without_tenant_isolation`. They are mapped to
   the OWASP agentic risks ASI01, ASI03, ASI04, ASI06 and ASI07, the OWASP LLM list and the NIST AI
   RMF. See [the specification](docs/specs/delegation-memory-rules.md).
+- Three rules for model deployments: `model_without_network_restriction` (medium) fails a
+  deployment that accepts requests from any address, `model_without_request_logging` (low) one
+  whose requests are not logged, and `model_without_threat_protection` (low) one that no threat
+  detection service watches. They judge every deployment and give `unknown` where the attribute
+  [the specification](docs/specs/deployment-exposure-rules.md).
 
 ### Changed
 

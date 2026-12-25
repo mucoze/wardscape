@@ -20,12 +20,18 @@ def sarif_run(data: dict[str, Any], path: Path = Path("app.yaml")) -> dict[str, 
     return json.loads(render_sarif(run(data), load_rules(), path))["runs"][0]
 
 
-def test_sarif_lists_failures_with_stable_fingerprints(vulnerable: dict[str, Any]) -> None:
+def test_sarif_lists_failures_with_stable_fingerprints(
+    vulnerable: dict[str, Any], reviewed_vulnerable_findings: list[dict[str, Any]]
+) -> None:
     results = sarif_run(vulnerable)["results"]
-    assert len(results) == 16
-    assert {item["kind"] for item in results} == {"fail"}
-    assert {item["level"] for item in results} == {"error", "warning"}
-    assert len({item["partialFingerprints"]["wardscape/v1"] for item in results}) == 16
+    listed = [(item["kind"], item["partialFingerprints"]["wardscape/v1"]) for item in results]
+    kinds = {"fail": "fail", "unknown": "open"}
+    assert sorted(listed) == sorted(
+        (kinds[item["status"]], item["fingerprint"])
+        for item in reviewed_vulnerable_findings
+        if item["status"] in kinds
+    )
+    assert {item["level"] for item in results if item["kind"] == "fail"} == {"error", "warning"}
 
 
 def test_sarif_marks_undecided_rules_as_open(hardened: dict[str, Any]) -> None:
@@ -67,9 +73,11 @@ def test_html_escapes_collected_text(vulnerable: dict[str, Any]) -> None:
     assert "&lt;script&gt;" in html
 
 
-def test_html_renders_each_finding_as_an_article(vulnerable: dict[str, Any]) -> None:
+def test_html_renders_each_finding_as_an_article(
+    vulnerable: dict[str, Any], reviewed_vulnerable_findings: list[dict[str, Any]]
+) -> None:
     html = render_html(run(vulnerable))
-    assert html.count("<article>") == 16
+    assert html.count("<article>") == len(reviewed_vulnerable_findings)
     assert "&lt;" not in html
 
 

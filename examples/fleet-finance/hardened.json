@@ -22,7 +22,10 @@
       "name": "Chat model",
       "provenance": "declared",
       "prompt_attack_filter": true,
-      "key_access_enabled": false
+      "key_access_enabled": false,
+      "network_exposure": "private",
+      "request_logging": true,
+      "threat_protection": true
     },
     {
       "kind": "identity",

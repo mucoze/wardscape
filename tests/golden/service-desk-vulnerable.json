@@ -1120,6 +1120,35 @@
       "fingerprint": "f5f5fdef9cfbc2d1f27363fcd3c86bb1"
     },
     {
+      "rule_id": "model_without_network_restriction",
+      "title": "Model endpoints must not accept requests from any address",
+      "status": "fail",
+      "severity": "medium",
+      "resource_id": "model/chat",
+      "message": "'Chat model' accepts requests from any address.",
+      "remediation": "Turn off public network access and reach the deployment through private endpoints, or allow only the address ranges and virtual networks that need it. Keep identity authentication; a network rule does not replace it.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM10:2025: Unbounded Consumption",
+        "OWASP Top 10 for Agentic Applications ASI03: Identity and Privilege Abuse",
+        "MITRE ATLAS AML.T0034: Cost Harvesting",
+        "MITRE ATLAS AML.T0040: AI Model Inference API Access",
+        "NIST AI RMF MEASURE 2.7: Security and resilience evaluated",
+        "NIST AI RMF AI 600-1 2.9: Information Security"
+      ],
+      "path": [],
+      "fixes": [
+        {
+          "node_id": "model/chat",
+          "source": null,
+          "attribute": "network_exposure",
+          "value": "private"
+        }
+      ],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "c9b195552a2bb3abdcd7ac581223125f"
+    },
+    {
       "rule_id": "model_without_prompt_attack_filter",
       "title": "Models used by agents must filter prompt attacks",
       "status": "fail",
@@ -1232,6 +1261,64 @@
       "evidence": [],
       "acceptance": null,
       "fingerprint": "c567daa9fd31369bee4a53b927732d60"
+    },
+    {
+      "rule_id": "model_without_request_logging",
+      "title": "Requests to models must be logged",
+      "status": "fail",
+      "severity": "low",
+      "resource_id": "model/chat",
+      "message": "Requests to 'Chat model' are not logged.",
+      "remediation": "Send the platform's request log to a destination that the team keeps, such as a log workspace, and keep it long enough to investigate. Protect the log like the data that requests may carry.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM10:2025: Unbounded Consumption",
+        "OWASP Top 10 for Agentic Applications ASI10: Rogue Agents",
+        "MITRE ATLAS AML.T0024: Exfiltration via AI Inference API",
+        "MITRE ATLAS AML.T0040: AI Model Inference API Access",
+        "NIST AI RMF MEASURE 2.8: Transparency and accountability risks examined",
+        "NIST AI RMF MANAGE 4.1: Post-deployment monitoring"
+      ],
+      "path": [],
+      "fixes": [
+        {
+          "node_id": "model/chat",
+          "source": null,
+          "attribute": "request_logging",
+          "value": true
+        }
+      ],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "bebb0309773893a64d409f3aafd76b00"
+    },
+    {
+      "rule_id": "model_without_threat_protection",
+      "title": "Requests to models must be watched for attacks",
+      "status": "fail",
+      "severity": "low",
+      "resource_id": "model/chat",
+      "message": "No threat detection service watches requests to 'Chat model'.",
+      "remediation": "Turn on a threat detection service for AI workloads, such as Microsoft Defender for AI Services on Azure, Amazon GuardDuty AI Protection on AWS or AI Protection in Security Command Center on Google Cloud, and route its alerts to the people who respond. Detection does not block attacks, so keep the controls on tools and data.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM01:2025: Prompt Injection",
+        "OWASP Top 10 for Agentic Applications ASI01: Agent Goal Hijack",
+        "MITRE ATLAS AML.T0051: LLM Prompt Injection",
+        "MITRE ATLAS AML.T0054: LLM Jailbreak",
+        "NIST AI RMF MANAGE 4.1: Post-deployment monitoring",
+        "NIST AI RMF AI 600-1 2.9: Information Security"
+      ],
+      "path": [],
+      "fixes": [
+        {
+          "node_id": "model/chat",
+          "source": null,
+          "attribute": "threat_protection",
+          "value": true
+        }
+      ],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "542502ea3f7bab5b21795c140f193eb1"
     }
   ],
   "break_points": [
@@ -1451,12 +1538,48 @@
       "fix": {
         "node_id": "model/chat",
         "source": null,
+        "attribute": "network_exposure",
+        "value": "private"
+      },
+      "target": "Chat model",
+      "resolves": [
+        "c9b195552a2bb3abdcd7ac581223125f"
+      ]
+    },
+    {
+      "fix": {
+        "node_id": "model/chat",
+        "source": null,
         "attribute": "prompt_attack_filter",
         "value": true
       },
       "target": "Chat model",
       "resolves": [
         "e79fe3e4438cbe0c0c387f86d6dae9eb"
+      ]
+    },
+    {
+      "fix": {
+        "node_id": "model/chat",
+        "source": null,
+        "attribute": "request_logging",
+        "value": true
+      },
+      "target": "Chat model",
+      "resolves": [
+        "bebb0309773893a64d409f3aafd76b00"
+      ]
+    },
+    {
+      "fix": {
+        "node_id": "model/chat",
+        "source": null,
+        "attribute": "threat_protection",
+        "value": true
+      },
+      "target": "Chat model",
+      "resolves": [
+        "542502ea3f7bab5b21795c140f193eb1"
       ]
     }
   ],

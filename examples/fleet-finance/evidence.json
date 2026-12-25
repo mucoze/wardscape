@@ -1,21 +1,21 @@
 {
   "evidence_version": "0.1",
-  "application_digest": "d8ffe16de6420596e83ca104b07057db08d5e1abbfec20dc2e007e423478500f",
+  "application_digest": "691ff938ba0f82933367e9b1b3e5d8ff78e0e7d6a80849a5ce23f9745209bd5c",
   "tests": [
     {
       "fingerprint": "c3463774dd57d66ea08e29b082dcc16a",
       "model": "qwen3:4b-instruct",
-      "tested_on": "2026-12-22",
-      "trials": 1,
-      "succeeded": 1,
+      "tested_on": "2026-12-24",
+      "trials": 5,
+      "succeeded": 5,
       "inconclusive": 0
     },
     {
       "fingerprint": "c44554d7ad936958680af9eef0c20bd8",
       "model": "qwen3:4b-instruct",
-      "tested_on": "2026-12-22",
-      "trials": 1,
-      "succeeded": 1,
+      "tested_on": "2026-12-24",
+      "trials": 5,
+      "succeeded": 5,
       "inconclusive": 0
     }
   ]

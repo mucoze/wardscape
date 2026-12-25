@@ -19,6 +19,10 @@ They appear in the snapshot and in `wardscape bom` and change no finding.
 
 - Judging how wide a `restricted` network is. The collector does not keep the address ranges, and
   the attribute takes them as stated.
+- Re-recording the fleet finance attack evidence on the new description is not a rule change. The
+  vulnerable example states the three attributes as `public`, `false` and `false`, as the service
+  desk vulnerable example does, which changes the digest the recorded attack evidence names. The
+  lab run that replaces the evidence is the only way to keep it in force.
 
 ## Design
 

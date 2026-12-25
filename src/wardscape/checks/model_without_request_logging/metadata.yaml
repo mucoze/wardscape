@@ -1,0 +1,10 @@
+id: model_without_request_logging
+title: Requests to models must be logged
+severity: low
+description: >-
+  The platform that serves a model deployment does not record the requests it serves in a log that
+  the team keeps. Misuse of the endpoint, such as calls with a stolen key, cannot be noticed or
+  traced afterwards.
+remediation: >-
+  Send the platform's request log to a destination that the team keeps, such as a log workspace,
+  and keep it long enough to investigate. Protect the log like the data that requests may carry.

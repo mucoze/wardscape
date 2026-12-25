@@ -1,0 +1,10 @@
+id: model_without_network_restriction
+title: Model endpoints must not accept requests from any address
+severity: medium
+description: >-
+  A model deployment accepts requests from any address on the internet. A stolen key or token then
+  works from anywhere, and nothing on the network limits who can try one.
+remediation: >-
+  Turn off public network access and reach the deployment through private endpoints, or allow only
+  the address ranges and virtual networks that need it. Keep identity authentication; a network
+  rule does not replace it.

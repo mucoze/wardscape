@@ -7,6 +7,7 @@ controls:
     rules:
       - memory_poisoned_by_untrusted_input
       - model_without_prompt_attack_filter
+      - model_without_threat_protection
       - untrusted_content_not_separated
       - untrusted_input_to_business_write
       - untrusted_input_to_external_channel
@@ -32,3 +33,8 @@ controls:
     rules:
       - retrieval_without_tenant_isolation
       - untrusted_content_not_separated
+  - id: LLM10:2025
+    title: Unbounded Consumption
+    rules:
+      - model_without_network_restriction
+      - model_without_request_logging

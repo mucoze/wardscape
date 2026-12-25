@@ -369,6 +369,7 @@ whether its content filter policy blocks direct and indirect prompt attacks. It 
 its account, its `network_exposure` (`public`, `restricted` to listed addresses and networks, or
 `private` behind private endpoints), whether a diagnostic setting sends the `RequestResponse` log to
 a destination (`request_logging`), and whether Defender for AI protection is on
+(`threat_protection`), which three rules read; network addresses, subnets and log
 destinations are never kept. Built-in roles give
 read, write or admin access on deployments. What a hosted agent's code chooses, custom roles and
 anything else that is not mapped stays a gap that a manifest can fill. It is tested with responses
@@ -702,9 +703,12 @@ See [the specification](docs/specs/accepted-risks.md) and
 | `unconfined_code_execution` | high | Tools that run code written by the model and can change any file or reach any host |
 | `agent_without_audit_logging` | medium | Agents whose tool calls are not logged |
 | `identity_shared_between_agents` | medium | Agents that run as the same identity |
+| `model_without_network_restriction` | medium | Model deployments that accept requests from any address |
 | `model_without_prompt_attack_filter` | medium | Models used by agents without a filter for prompt attacks |
 | `shared_key_access_enabled` | medium | Models and indexes that accept a shared key |
 | `untrusted_content_not_separated` | medium | Indexes that mix untrusted content with other content |
+| `model_without_request_logging` | low | Model deployments whose requests the platform does not log |
+| `model_without_threat_protection` | low | Model deployments whose requests no threat detection service inspects |
 
 Every rule maps to at least one of the OWASP Top 10 for LLM Applications (2025), the OWASP Top 10
 for Agentic Applications (2026), MITRE ATLAS and the NIST AI RMF; [coverage](docs/coverage.md) lists the

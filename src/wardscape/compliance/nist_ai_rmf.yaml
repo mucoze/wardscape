@@ -19,6 +19,7 @@ controls:
       - mcp_server_not_pinned
       - memory_poisoned_by_untrusted_input
       - memory_without_tenant_isolation
+      - model_without_network_restriction
       - model_without_prompt_attack_filter
       - retrieval_without_tenant_isolation
       - shared_key_access_enabled
@@ -32,6 +33,7 @@ controls:
     rules:
       - agent_without_audit_logging
       - identity_shared_between_agents
+      - model_without_request_logging
   - id: MEASURE 2.10
     title: Privacy risk examined
     rules:
@@ -43,6 +45,8 @@ controls:
     title: Post-deployment monitoring
     rules:
       - agent_without_audit_logging
+      - model_without_request_logging
+      - model_without_threat_protection
   - id: AI 600-1 2.4
     title: Data Privacy
     rules:
@@ -59,7 +63,9 @@ controls:
     rules:
       - mcp_server_not_pinned
       - memory_poisoned_by_untrusted_input
+      - model_without_network_restriction
       - model_without_prompt_attack_filter
+      - model_without_threat_protection
       - shared_key_access_enabled
       - tool_without_caller_authentication
       - unconfined_code_execution

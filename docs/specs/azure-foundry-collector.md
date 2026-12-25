@@ -49,6 +49,8 @@ them changed no result.
 - Several subscriptions or resource groups in one snapshot. Collect each and scan them separately.
 - Validation against more real subscriptions. One read-only run is recorded in
   [CHANGELOG.md](../../CHANGELOG.md).
+- Rules that read the three new attributes. They are specified in
+  [deployment-exposure-rules.md](deployment-exposure-rules.md).
 - Private endpoint connections. A private endpoint adds a path from one virtual network and never
   lets an address on the public internet in, so it cannot change `network_exposure`; which
   organization owns the network that holds it cannot be told from its id. They are received with

@@ -8,6 +8,7 @@ controls:
     rules:
       - memory_poisoned_by_untrusted_input
       - model_without_prompt_attack_filter
+      - model_without_threat_protection
       - untrusted_content_not_separated
       - untrusted_input_to_business_write
       - untrusted_input_to_external_channel
@@ -25,6 +26,7 @@ controls:
       - delegation_without_caller_identity
       - identity_shared_between_agents
       - identity_with_excess_access
+      - model_without_network_restriction
       - shared_key_access_enabled
       - tool_without_caller_authentication
   - id: ASI04
@@ -57,3 +59,4 @@ controls:
     title: Rogue Agents
     rules:
       - agent_without_audit_logging
+      - model_without_request_logging

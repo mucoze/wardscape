@@ -20,3 +20,9 @@ def vulnerable() -> dict[str, Any]:
 @pytest.fixture
 def hardened() -> dict[str, Any]:
     return load_example("hardened")
+
+
+@pytest.fixture
+def reviewed_vulnerable_findings() -> list[dict[str, Any]]:
+    """The findings of the vulnerable example as tests/golden/test_fleet_finance.py pins them."""
+    return json.loads((ROOT / "tests" / "golden" / "vulnerable.json").read_text())["findings"]

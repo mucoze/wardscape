@@ -517,6 +517,28 @@
       "fingerprint": "75f64c16dc98914bc4a0d733fe070293"
     },
     {
+      "rule_id": "model_without_network_restriction",
+      "title": "Model endpoints must not accept requests from any address",
+      "status": "pass",
+      "severity": "medium",
+      "resource_id": "model/chat",
+      "message": "'Chat model' accepts no requests from public addresses.",
+      "remediation": "Turn off public network access and reach the deployment through private endpoints, or allow only the address ranges and virtual networks that need it. Keep identity authentication; a network rule does not replace it.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM10:2025: Unbounded Consumption",
+        "OWASP Top 10 for Agentic Applications ASI03: Identity and Privilege Abuse",
+        "MITRE ATLAS AML.T0034: Cost Harvesting",
+        "MITRE ATLAS AML.T0040: AI Model Inference API Access",
+        "NIST AI RMF MEASURE 2.7: Security and resilience evaluated",
+        "NIST AI RMF AI 600-1 2.9: Information Security"
+      ],
+      "path": [],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "c9b195552a2bb3abdcd7ac581223125f"
+    },
+    {
       "rule_id": "model_without_prompt_attack_filter",
       "title": "Models used by agents must filter prompt attacks",
       "status": "pass",
@@ -601,6 +623,50 @@
       "evidence": [],
       "acceptance": null,
       "fingerprint": "8da981bfc244a80f9f57aa303a933eb5"
+    },
+    {
+      "rule_id": "model_without_request_logging",
+      "title": "Requests to models must be logged",
+      "status": "pass",
+      "severity": "low",
+      "resource_id": "model/chat",
+      "message": "Requests to 'Chat model' are logged.",
+      "remediation": "Send the platform's request log to a destination that the team keeps, such as a log workspace, and keep it long enough to investigate. Protect the log like the data that requests may carry.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM10:2025: Unbounded Consumption",
+        "OWASP Top 10 for Agentic Applications ASI10: Rogue Agents",
+        "MITRE ATLAS AML.T0024: Exfiltration via AI Inference API",
+        "MITRE ATLAS AML.T0040: AI Model Inference API Access",
+        "NIST AI RMF MEASURE 2.8: Transparency and accountability risks examined",
+        "NIST AI RMF MANAGE 4.1: Post-deployment monitoring"
+      ],
+      "path": [],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "bebb0309773893a64d409f3aafd76b00"
+    },
+    {
+      "rule_id": "model_without_threat_protection",
+      "title": "Requests to models must be watched for attacks",
+      "status": "pass",
+      "severity": "low",
+      "resource_id": "model/chat",
+      "message": "A threat detection service watches requests to 'Chat model'.",
+      "remediation": "Turn on a threat detection service for AI workloads, such as Microsoft Defender for AI Services on Azure, Amazon GuardDuty AI Protection on AWS or AI Protection in Security Command Center on Google Cloud, and route its alerts to the people who respond. Detection does not block attacks, so keep the controls on tools and data.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM01:2025: Prompt Injection",
+        "OWASP Top 10 for Agentic Applications ASI01: Agent Goal Hijack",
+        "MITRE ATLAS AML.T0051: LLM Prompt Injection",
+        "MITRE ATLAS AML.T0054: LLM Jailbreak",
+        "NIST AI RMF MANAGE 4.1: Post-deployment monitoring",
+        "NIST AI RMF AI 600-1 2.9: Information Security"
+      ],
+      "path": [],
+      "fixes": [],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "542502ea3f7bab5b21795c140f193eb1"
     }
   ],
   "break_points": [],

@@ -1,0 +1,11 @@
+id: model_without_threat_protection
+title: Requests to models must be watched for attacks
+severity: low
+description: >-
+  No threat detection service inspects the requests to a model deployment. Jailbreak attempts,
+  prompt injection and calls with stolen credentials raise no alert.
+remediation: >-
+  Turn on a threat detection service for AI workloads, such as Microsoft Defender for AI Services
+  on Azure, Amazon GuardDuty AI Protection on AWS or AI Protection in Security Command Center on
+  Google Cloud, and route its alerts to the people who respond. Detection does not block attacks,
+  so keep the controls on tools and data.

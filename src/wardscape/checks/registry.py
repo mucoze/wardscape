@@ -16,7 +16,10 @@ from wardscape.checks.irreversible_tool_without_approval import check as irrever
 from wardscape.checks.mcp_server_not_pinned import check as pinned_server
 from wardscape.checks.memory_poisoned_by_untrusted_input import check as memory_poisoning
 from wardscape.checks.memory_without_tenant_isolation import check as memory_tenants
+from wardscape.checks.model_without_network_restriction import check as network_restriction
 from wardscape.checks.model_without_prompt_attack_filter import check as attack_filter
+from wardscape.checks.model_without_request_logging import check as request_logging
+from wardscape.checks.model_without_threat_protection import check as threat_protection
 from wardscape.checks.retrieval_without_tenant_isolation import check as tenant_isolation
 from wardscape.checks.shared_key_access_enabled import check as key_access
 from wardscape.checks.tool_without_caller_authentication import check as caller_authentication
@@ -38,7 +41,10 @@ _EVALUATORS: dict[str, Evaluate] = {
     "mcp_server_not_pinned": pinned_server.evaluate,
     "memory_poisoned_by_untrusted_input": memory_poisoning.evaluate,
     "memory_without_tenant_isolation": memory_tenants.evaluate,
+    "model_without_network_restriction": network_restriction.evaluate,
     "model_without_prompt_attack_filter": attack_filter.evaluate,
+    "model_without_request_logging": request_logging.evaluate,
+    "model_without_threat_protection": threat_protection.evaluate,
     "retrieval_without_tenant_isolation": tenant_isolation.evaluate,
     "shared_key_access_enabled": key_access.evaluate,
     "tool_without_caller_authentication": caller_authentication.evaluate,

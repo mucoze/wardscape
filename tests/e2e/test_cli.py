@@ -72,7 +72,7 @@ def test_diff_exit_codes() -> None:
     vulnerable, hardened = (str(EXAMPLES / f"{name}.json") for name in ("vulnerable", "hardened"))
     fixed = runner.invoke(app, ["diff", vulnerable, hardened, "--fail-on", "low"])
     assert fixed.exit_code == 0
-    assert "Resolved: 16" in fixed.stdout
+    assert "Resolved: 19" in fixed.stdout
     assert runner.invoke(app, ["diff", hardened, vulnerable, "--fail-on", "low"]).exit_code == 1
     assert runner.invoke(app, ["diff", vulnerable, "missing.json"]).exit_code == 2
 

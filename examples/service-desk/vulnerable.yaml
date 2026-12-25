@@ -50,6 +50,9 @@ models:
     name: Chat model
     prompt_attack_filter: false
     key_access_enabled: true
+    network_exposure: public
+    request_logging: false
+    threat_protection: false
 
 mcp_servers:
   remediation-mcp:

@@ -5,6 +5,7 @@ Phases are completed in order and have no dates. Release numbers are targets, no
 ## Where it stands
 
 Version 0.2.0 can describe an application in a manifest or read Bedrock agents from templates
+and from AWS, checked on one account. It finds attack paths and weak settings with thirteen rules,
 ranks fixes, compares versions in CI, and reports as text, JSON, SARIF or HTML.
 
 What is missing is breadth and continuity: no history, no continuous scan, and collection covers
@@ -41,6 +42,7 @@ Work:
 
 Done when: each OWASP agentic risk has a rule, or a written reason that posture cannot see it.
 
+delegation, memory and outside MCP servers, and three for the network exposure, request logging
 ## 3. Continuous posture
 
 Releases 0.6 to 0.9.

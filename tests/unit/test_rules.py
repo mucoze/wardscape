@@ -235,14 +235,16 @@ def test_result_does_not_depend_on_input_order(vulnerable: dict[str, Any]) -> No
 
 
 def test_fingerprint_survives_renaming_and_fixing(
-    vulnerable: dict[str, Any], hardened: dict[str, Any]
+    vulnerable: dict[str, Any],
+    hardened: dict[str, Any],
+    reviewed_vulnerable_findings: list[dict[str, Any]],
 ) -> None:
     update_tool(hardened)["name"] = "Renamed"
     before = {item.fingerprint for item in run(vulnerable).findings}
     after = {item.fingerprint for item in run(hardened).findings}
     # The hardened variant adds one identity, which two rules evaluate.
     assert before < after
-    assert len(before) == 16
+    assert len(before) == len(reviewed_vulnerable_findings)
 
 
 def test_retrieval_path_shows_every_hop_and_provenance(vulnerable: dict[str, Any]) -> None:
@@ -826,6 +828,63 @@ def test_configuration_rules(
 def test_unused_model_needs_no_filter(vulnerable: dict[str, Any]) -> None:
     vulnerable["edges"] = [edge for edge in vulnerable["edges"] if edge["kind"] != "uses_model"]
     assert results(run(vulnerable), "model_without_prompt_attack_filter") == []
+
+
+# Network exposure, request logging and threat protection of model deployments
+# (docs/specs/deployment-exposure-rules.md)
+
+DEPLOYMENT_RULES = {
+    "model_without_network_restriction": ("network_exposure", "public"),
+    "model_without_request_logging": ("request_logging", False),
+    "model_without_threat_protection": ("threat_protection", False),
+}
+
+
+@pytest.mark.parametrize(
+    ("rule_id", "value", "expected"),
+    [
+        ("model_without_network_restriction", "public", Status.FAIL),
+        ("model_without_network_restriction", "restricted", Status.PASS),
+        ("model_without_network_restriction", "private", Status.PASS),
+        ("model_without_network_restriction", None, Status.UNKNOWN),
+        ("model_without_request_logging", False, Status.FAIL),
+        ("model_without_request_logging", True, Status.PASS),
+        ("model_without_request_logging", None, Status.UNKNOWN),
+        ("model_without_threat_protection", False, Status.FAIL),
+        ("model_without_threat_protection", True, Status.PASS),
+        ("model_without_threat_protection", None, Status.UNKNOWN),
+    ],
+)
+def test_deployment_settings_give_the_status_of_the_design_table(
+    hardened: dict[str, Any], rule_id: str, value: str | bool | None, expected: Status
+) -> None:
+    field, _ = DEPLOYMENT_RULES[rule_id]
+    model = node(hardened, "model/chat")
+    if value is None:
+        del model[field]
+    else:
+        model[field] = value
+    (finding,) = results(run(hardened), rule_id)
+    assert finding.status is expected
+
+
+def test_deployment_rules_judge_a_model_that_no_agent_uses(hardened: dict[str, Any]) -> None:
+    hardened["edges"] = [edge for edge in hardened["edges"] if edge["kind"] != "uses_model"]
+    found = {(item.rule_id, item.resource_id) for item in run(hardened).findings}
+    assert {(rule_id, "model/chat") for rule_id in DEPLOYMENT_RULES} <= found
+
+
+def test_each_deployment_fix_resolves_its_failure(hardened: dict[str, Any]) -> None:
+    for field, failing in DEPLOYMENT_RULES.values():
+        node(hardened, "model/chat")[field] = failing
+    failures = run(hardened).with_status(Status.FAIL)
+    assert {item.rule_id for item in failures} == set(DEPLOYMENT_RULES)
+    for failure in failures:
+        (fix,) = failure.fixes
+        changed = copy.deepcopy(hardened)
+        apply(changed, fix)
+        still_failing = {item.fingerprint for item in run(changed).with_status(Status.FAIL)}
+        assert still_failing == {item.fingerprint for item in failures} - {failure.fingerprint}
 
 
 def test_each_break_point_resolves_exactly_what_it_claims(vulnerable: dict[str, Any]) -> None:

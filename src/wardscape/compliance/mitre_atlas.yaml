@@ -9,6 +9,19 @@ controls:
     rules:
       - identity_shared_between_agents
       - identity_with_excess_access
+  - id: AML.T0024
+    title: Exfiltration via AI Inference API
+    rules:
+      - model_without_request_logging
+  - id: AML.T0034
+    title: Cost Harvesting
+    rules:
+      - model_without_network_restriction
+  - id: AML.T0040
+    title: AI Model Inference API Access
+    rules:
+      - model_without_network_restriction
+      - model_without_request_logging
   - id: AML.T0050
     title: Command and Scripting Interpreter
     rules:
@@ -17,6 +30,7 @@ controls:
     title: LLM Prompt Injection
     rules:
       - model_without_prompt_attack_filter
+      - model_without_threat_protection
       - untrusted_content_not_separated
       - untrusted_input_to_business_write
       - untrusted_input_to_external_channel
@@ -34,6 +48,10 @@ controls:
       - tool_without_caller_authentication
       - unconfined_code_execution
       - untrusted_input_to_business_write
+  - id: AML.T0054
+    title: LLM Jailbreak
+    rules:
+      - model_without_threat_protection
   - id: AML.T0055
     title: Unsecured Credentials
     rules:
