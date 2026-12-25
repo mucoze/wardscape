@@ -467,6 +467,14 @@
       "title": "Path Unjudged Agents",
       "type": "array"
     },
+    "memory_unjudged_agents": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Memory Unjudged Agents",
+      "type": "array"
+    },
     "evidence_issues": {
       "default": [],
       "items": {
@@ -525,6 +533,7 @@
     "findings",
     "break_points",
     "path_unjudged_agents",
+    "memory_unjudged_agents",
     "evidence_issues",
     "external_findings",
     "external_read",

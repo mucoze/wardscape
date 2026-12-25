@@ -54,6 +54,7 @@ from wardscape.collectors.vertex import (
     ApiError,
     VertexCollector,
 )
+from wardscape.engine import analyze
 from wardscape.model.edges import EdgeKind
 from wardscape.model.nodes import (
     AccessLevel,
@@ -256,6 +257,8 @@ def test_a_manifest_closes_the_delegation_and_memory_gaps_of_an_engine(tmp_path:
         assert f"agent/{support}.{field}" in gap_scopes(collected)
         assert f"agent/{support}.{field}" not in scopes
     assert (f"agent/{support}", f"agent/{research}") in edges(combined, EdgeKind.DELEGATES_TO)
+    assert f"agent/{support}" in analyze(collected).memory_unjudged_agents
+    assert f"agent/{support}" not in analyze(combined).memory_unjudged_agents
 
 
 def test_deployed_models_are_named_by_their_model_and_use_iam() -> None:

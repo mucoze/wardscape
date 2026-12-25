@@ -29,6 +29,10 @@ for each interface is in [docs/versioning.md](docs/versioning.md).
   `memory_poisoned_by_untrusted_input` and `memory_without_tenant_isolation`. They are mapped to
   the OWASP agentic risks ASI01, ASI03, ASI04, ASI06 and ASI07, the OWASP LLM list and the NIST AI
   RMF. See [the specification](docs/specs/delegation-memory-rules.md).
+- Every report format says how many agents the two memory rules could not judge because a
+  `reads_memory` or `writes_memory` gap hides their memory, and JSON lists them in
+  `memory_unjudged_agents`, as it does for the path rules. The note changes no status, severity,
+  fingerprint or exit code.
 - Three rules for model deployments: `model_without_network_restriction` (medium) fails a
   deployment that accepts requests from any address, `model_without_request_logging` (low) one
   whose requests are not logged, and `model_without_threat_protection` (low) one that no threat

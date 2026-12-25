@@ -7,7 +7,7 @@ from wardscape.break_points import BreakPoint, rank_break_points
 from wardscape.checks.registry import load_rules, run_rules
 from wardscape.external import attach
 from wardscape.graph.builder import build_graph
-from wardscape.graph.paths import agents_without_path_verdict
+from wardscape.graph.paths import agents_without_memory_verdict, agents_without_path_verdict
 from wardscape.model.acceptance import Acceptance
 from wardscape.model.evidence import AttackTest, Evidence, EvidenceState, application_digest
 from wardscape.model.external import ExternalFinding, ExternalResult
@@ -32,6 +32,9 @@ class Report(BaseModel):
     # Agents that untrusted_input_to_business_write and untrusted_input_to_external_channel could
     # not judge because a gap hides their inputs, tools or what their tools write or send.
     path_unjudged_agents: tuple[str, ...] = ()
+    # Agents whose memory memory_poisoned_by_untrusted_input and memory_without_tenant_isolation
+    # could not judge because a gap hides the memory they read or write.
+    memory_unjudged_agents: tuple[str, ...] = ()
     evidence_issues: tuple[str, ...] = ()
     # Results of other tools on resources of the snapshot. They never change a finding (ADR 0007).
     external_findings: tuple[ExternalFinding, ...] = ()
@@ -43,19 +46,38 @@ class Report(BaseModel):
     expired_acceptances: tuple[Acceptance, ...] = ()
 
     @property
-    def path_gap_notice(self) -> str:
-        """One sentence for every report format, or an empty string when nothing is hidden."""
-        count = len(self.path_unjudged_agents)
-        if not count:
-            return ""
-        agents = "1 agent" if count == 1 else f"{count} agents"
-        return (
-            f"The attack-path rules (untrusted_input_to_business_write, "
-            f"untrusted_input_to_external_channel) could not judge {agents} because collection "
-            "gaps leave inputs, tools, or what tools write or send unknown. No route was judged "
-            "for them, so a missing result from these rules is not a clean result. The collection "
-            "gaps and --fail-on-unknown show the rest."
-        )
+    def gap_notices(self) -> tuple[tuple[str, str], ...]:
+        """A heading and a note for each group of rules that gaps kept from judging some agents.
+
+        Every report format shows them near the top, since these rules give no result, not even
+        unknown, for what a gap hides.
+        """
+        notices: list[tuple[str, str]] = []
+        if self.path_unjudged_agents:
+            notices.append(
+                (
+                    "Attack paths not fully judged.",
+                    "The attack-path rules (untrusted_input_to_business_write, "
+                    "untrusted_input_to_external_channel) could not judge "
+                    f"{_agents(self.path_unjudged_agents)} because collection gaps leave inputs, "
+                    "tools, or what tools write or send unknown. No route was judged for them, so "
+                    "a missing result from these rules is not a clean result. The collection gaps "
+                    "and --fail-on-unknown show the rest.",
+                )
+            )
+        if self.memory_unjudged_agents:
+            notices.append(
+                (
+                    "Memory not fully judged.",
+                    "The memory rules (memory_poisoned_by_untrusted_input, "
+                    "memory_without_tenant_isolation) could not judge the memory of "
+                    f"{_agents(self.memory_unjudged_agents)} because collection gaps leave the "
+                    "memory they read or write unknown. Memory that these gaps hide was not "
+                    "judged, so a missing result from these rules is not a clean result. The "
+                    "collection gaps and --fail-on-unknown show the rest.",
+                )
+            )
+        return tuple(notices)
 
     def with_status(self, status: Status) -> tuple[Finding, ...]:
         return tuple(item for item in self.findings if item.status is status)
@@ -103,11 +125,16 @@ def analyze(
         findings=findings,
         break_points=rank_break_points(findings, graph.nodes),
         path_unjudged_agents=agents_without_path_verdict(graph),
+        memory_unjudged_agents=agents_without_memory_verdict(graph),
         evidence_issues=issues,
         external_findings=attached,
         external_read=len(external),
         external_unmatched=unmatched,
     )
+
+
+def _agents(ids: tuple[str, ...]) -> str:
+    return "1 agent" if len(ids) == 1 else f"{len(ids)} agents"
 
 
 def _attach(

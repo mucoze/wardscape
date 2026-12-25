@@ -20,8 +20,9 @@ def render_text(report: Report) -> str:
     passed = report.with_status(Status.PASS)
 
     lines = [f"Analyzed {report.resource_count} resources from {report.snapshot_source}", ""]
-    if report.path_gap_notice:
-        lines.extend([f"NOTE     {report.path_gap_notice}", ""])
+    if report.gap_notices:
+        lines.extend(f"NOTE     {notice}" for _, notice in report.gap_notices)
+        lines.append("")
     for finding in (*failed, *unknown):
         lines.extend(_render_finding(finding, report.related_external(finding)))
     shared = [item for item in report.break_points if len(item.resolves) > 1]

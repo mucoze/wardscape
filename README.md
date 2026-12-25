@@ -213,6 +213,9 @@ unless the delegation has `approval: human`.
 Everything left out is `unknown`. Unlike the other relationship fields of an agent, `delegates_to`,
 `reads_memory` and `writes_memory` produce no gap when a manifest alone leaves them out; a collector
 that cannot tell, such as the [project collector](#read-mcp-servers-and-agent-code-from-files) or
+`collect bedrock` for an AgentCore runtime, reports one. Each report format then says how many agents
+the two memory rules could not judge (`memory_unjudged_agents` in JSON), as it does for the path
+rules. The specification is
 [mcp-delegation-memory.md](docs/specs/mcp-delegation-memory.md).
 
 ## Read MCP servers and agent code from files

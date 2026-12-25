@@ -672,6 +672,7 @@ def test_a_manifest_states_the_memory_of_a_runtime_and_the_memory_rules_judge_it
     agent_id = f"agent/{REGION}/support_agent-AbC123"
     assert {f"{agent_id}.reads_memory", f"{agent_id}.writes_memory"} <= gaps(collected).keys()
     assert memory_tenant_statuses(collected) == []
+    assert analyze(collected).memory_unjudged_agents == (agent_id,)
     path = tmp_path / "wardscape.yaml"
     path.write_text(
         yaml.safe_dump(
@@ -693,6 +694,7 @@ def test_a_manifest_states_the_memory_of_a_runtime_and_the_memory_rules_judge_it
     assert f"{agent_id}.reads_memory" not in gaps(snapshot)
     assert f"{agent_id}.writes_memory" not in gaps(snapshot)
     assert memory_tenant_statuses(snapshot) == [Status.UNKNOWN]
+    assert analyze(snapshot).memory_unjudged_agents == ()
 
 
 # Audit logging of runtimes

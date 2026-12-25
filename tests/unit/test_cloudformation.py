@@ -20,6 +20,7 @@ from wardscape.collectors.cloudformation import (
     CloudFormationCollector,
 )
 from wardscape.collectors.iam import Reason
+from wardscape.engine import analyze
 from wardscape.model.edges import Edge, EdgeKind
 from wardscape.model.nodes import (
     AccessLevel,
@@ -222,6 +223,7 @@ def test_memory_set_at_deployment_is_a_gap(tmp_path: Path, configuration: Any) -
         "agent/Helper.writes_memory": bedrock.UNRESOLVED,
     }
     assert not any(isinstance(item, AgentMemory) for item in snapshot.nodes)
+    assert analyze(snapshot).memory_unjudged_agents == ("agent/Helper",)
 
 
 def test_memory_type_that_is_not_mapped_is_a_gap(tmp_path: Path) -> None:

@@ -35,6 +35,9 @@ that nothing reads are not reported. A fact left out is `unknown`, never `pass`.
 Delegation joins the influence graph from the delegating agent to the delegate, unless the relationship
 has `approval: human`. The two path rules then find a route through a second agent, and a cycle ends
 because shortest paths repeat no node. A collection gap on `delegates_to` puts the agent in the list of
+agents that the path rules could not judge. A gap on `reads_memory` or `writes_memory` puts it in a
+separate list of agents whose memory the two memory rules could not judge, because both rules start
+from memory the snapshot shows.
 
 ## Acceptance criteria
 

@@ -936,6 +936,7 @@
     }
   ],
   "path_unjudged_agents": [],
+  "memory_unjudged_agents": [],
   "evidence_issues": [],
   "external_findings": [],
   "external_read": 0,

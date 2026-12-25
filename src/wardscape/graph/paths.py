@@ -263,3 +263,22 @@ def agents_without_path_verdict(graph: SecurityGraph) -> tuple[str, ...]:
         if any(f"{edge.target}.{field}" in graph.gap_scopes for field in _TOOL_PATH_GAPS):
             unjudged.add(edge.source)
     return tuple(sorted(item for item in unjudged if isinstance(graph.nodes[item], Agent)))
+
+
+# Gap fields that leave the memory an agent reads or writes unknown.
+_AGENT_MEMORY_GAPS = ("reads_memory", "writes_memory")
+
+
+def agents_without_memory_verdict(graph: SecurityGraph) -> tuple[str, ...]:
+    """Return the ids of agents whose memory the two memory rules cannot judge because of gaps.
+
+    Both rules start from memory the snapshot shows, so memory hidden by a gap gives no result at
+    all, not even ``unknown``.
+    """
+    return tuple(
+        sorted(
+            agent.id
+            for agent in graph.nodes_of(Agent)
+            if any(f"{agent.id}.{field}" in graph.gap_scopes for field in _AGENT_MEMORY_GAPS)
+        )
+    )

@@ -394,3 +394,49 @@ def test_the_memory_rules_judge_the_session_summaries_of_a_bedrock_agent(tmp_pat
     assert "memory/Concierge.scope" not in scopes(
         supplement(collected, ManifestCollector(scoped).collect())
     )
+
+
+def test_a_bedrock_agent_whose_memory_is_set_at_deployment_is_counted_until_a_manifest_states_it(
+    tmp_path: Path,
+) -> None:
+    # Intent: docs/specs/mcp-delegation-memory.md item 8. Untrusted input reaches an agent whose
+    # memory a condition sets, so the memory rules give no result; the report counts the agent
+    # instead, until a manifest lists the memory and the rules judge it.
+    template = tmp_path / "app.yaml"
+    template.write_text(
+        "Conditions:\n"
+        "  KeepMemory: !Equals [!Ref AWS::Region, eu-north-1]\n"
+        "Resources:\n"
+        "  Planner:\n"
+        "    Type: AWS::Bedrock::Agent\n"
+        "    Properties:\n"
+        "      AgentName: trip-planner\n"
+        "      MemoryConfiguration: !If\n"
+        "        - KeepMemory\n"
+        "        - EnabledMemoryTypes: [SESSION_SUMMARY]\n"
+        "        - !Ref AWS::NoValue\n"
+    )
+    collected = CloudFormationCollector(template, WHEN).collect()
+    header = (
+        "version: 1\nlast_reviewed: 2026-12-24\nname: travel\n"
+        "external_inputs:\n  partner-offers: {trust: untrusted}\n"
+        "agents:\n  Planner:\n    inputs: [partner-offers]\n"
+    )
+    inputs = tmp_path / "inputs.yaml"
+    inputs.write_text(header)
+    memory = tmp_path / "memory.yaml"
+    memory.write_text(
+        header
+        + "    reads_memory: [trip-notes]\n    writes_memory: [trip-notes]\n"
+        + "agent_memory:\n  trip-notes: {scope: user}\n"
+    )
+
+    unstated = analyze(supplement(collected, ManifestCollector(inputs).collect()))
+    assert unstated.memory_unjudged_agents == ("agent/Planner",)
+    assert not [item for item in unstated.findings if item.rule_id.startswith("memory_")]
+    stated = analyze(supplement(collected, ManifestCollector(memory).collect()))
+    assert stated.memory_unjudged_agents == ()
+    assert {item.rule_id for item in stated.findings if item.rule_id.startswith("memory_")} == {
+        "memory_poisoned_by_untrusted_input",
+        "memory_without_tenant_isolation",
+    }

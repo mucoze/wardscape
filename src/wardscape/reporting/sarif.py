@@ -40,7 +40,7 @@ def render_sarif(report: Report, rules: tuple[Rule, ...], path: Path) -> str:
         ],
     }
     notices = [
-        *([report.path_gap_notice] if report.path_gap_notice else []),
+        *(notice for _, notice in report.gap_notices),
         *report.evidence_issues,
         *(
             f"The accepted risk {item.fingerprint} expired on {item.expires.isoformat()}, "

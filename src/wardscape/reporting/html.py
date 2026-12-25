@@ -40,7 +40,7 @@ def render_html(report: Report) -> str:
         unknown=report.with_status(Status.UNKNOWN),
         passed=report.with_status(Status.PASS),
         accepted=report.accepted,
-        path_gap_notice=report.path_gap_notice,
+        gap_notices=report.gap_notices,
         external=[item for item in report.external_findings if item.is_listed],
         external_summary=describe_external_summary(report) if report.external_read else "",
         changes=[

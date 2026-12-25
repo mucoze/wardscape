@@ -5,6 +5,7 @@ from typing import Any
 import pytest
 
 from wardscape.checks.registry import load_rules
+from wardscape.collectors.manifest import ManifestCollector
 from wardscape.engine import Report, analyze
 from wardscape.model.snapshot import Snapshot
 from wardscape.reporting.html import render_html
@@ -142,6 +143,7 @@ def test_a_gap_in_what_a_tool_writes_or_sends_names_its_callers(
 def test_a_complete_snapshot_gets_no_notice(hardened: dict[str, Any]) -> None:
     report = run(hardened)
     assert report.path_unjudged_agents == ()
+    assert report.memory_unjudged_agents == ()
     assert "could not judge" not in render_text(report)
     assert "could not judge" not in render_html(report)
     assert "invocations" not in sarif_run(hardened)
@@ -152,4 +154,81 @@ def test_the_notice_changes_no_status_or_fingerprint(hardened: dict[str, Any]) -
     after = run(_with_gap(hardened, f"{_agent_id(hardened)}.inputs"))
     assert [(f.rule_id, f.status, f.severity, f.fingerprint) for f in after.findings] == [
         (f.rule_id, f.status, f.severity, f.fingerprint) for f in before.findings
+    ]
+
+
+# Intent: docs/specs/mcp-delegation-memory.md item 8. A gap that hides the memory an agent reads or
+# writes leaves both memory rules without a result for that memory, so every format says how many
+# agents they could not judge, apart from the path rules, and the gap changes no result.
+SERVICE_DESK = Path(__file__).parents[2] / "examples" / "service-desk" / "vulnerable.yaml"
+HELPDESK, TRIAGE = "agent/helpdesk-agent", "agent/triage-agent"
+
+
+def _service_desk() -> dict[str, Any]:
+    return ManifestCollector(SERVICE_DESK).collect().model_dump(mode="json")
+
+
+def _memory_rules(report: Report) -> list[str]:
+    return sorted(item.rule_id for item in report.findings if item.rule_id.startswith("memory_"))
+
+
+@pytest.mark.parametrize(
+    ("kind", "agent", "left"),
+    [
+        ("reads_memory", HELPDESK, []),
+        ("writes_memory", TRIAGE, ["memory_without_tenant_isolation"]),
+    ],
+)
+def test_a_memory_gap_is_said_in_every_format(kind: str, agent: str, left: list[str]) -> None:
+    data = _service_desk()
+    assert _memory_rules(run(data)) == [
+        "memory_poisoned_by_untrusted_input",
+        "memory_without_tenant_isolation",
+    ]
+    # The only reader or the only writer of the ticket notes, as a collector that cannot read the
+    # memory leaves it.
+    unread = {**data, "edges": [item for item in data["edges"] if item["kind"] != kind]}
+    report = run(_with_gap(unread, f"{agent}.{kind}"))
+
+    assert _memory_rules(report) == left
+    assert report.memory_unjudged_agents == (agent,)
+    assert report.path_unjudged_agents == ()
+    assert report.findings == run(unread).findings
+    for output in (render_text(report), render_html(report)):
+        assert "could not judge the memory of 1 agent" in output
+        assert "memory_poisoned_by_untrusted_input, memory_without_tenant_isolation" in output
+        assert "--fail-on-unknown" in output
+        assert "attack-path rules" not in output
+    assert "<strong>Memory not fully judged.</strong>" in render_html(report)
+    assert json.loads(report.model_dump_json())["memory_unjudged_agents"] == [agent]
+    (notice,) = [
+        item["message"]["text"]
+        for item in sarif_run(_with_gap(unread, f"{agent}.{kind}"))["invocations"][0][
+            "toolExecutionNotifications"
+        ]
+    ]
+    assert "could not judge the memory of 1 agent" in notice
+
+
+def test_path_and_memory_gaps_get_a_note_each_in_every_format() -> None:
+    data = _service_desk()
+    for scope in (f"{HELPDESK}.inputs", f"{HELPDESK}.reads_memory", f"{TRIAGE}.writes_memory"):
+        data = _with_gap(data, scope)
+    report = run(data)
+
+    assert report.path_unjudged_agents == (HELPDESK,)
+    assert report.memory_unjudged_agents == (HELPDESK, TRIAGE)
+    notes = [line for line in render_text(report).splitlines() if line.startswith("NOTE")]
+    assert len(notes) == 2
+    assert "attack-path rules" in notes[0] and "could not judge 1 agent" in notes[0]
+    assert "memory rules" in notes[1] and "could not judge the memory of 2 agents" in notes[1]
+    html = render_html(report)
+    assert html.index("Attack paths not fully judged.") < html.index("Memory not fully judged.")
+    assert html.count('<p role="note">') == 2
+    texts = [
+        item["message"]["text"]
+        for item in sarif_run(data)["invocations"][0]["toolExecutionNotifications"]
+    ]
+    assert [notes[0].removeprefix("NOTE").strip(), notes[1].removeprefix("NOTE").strip()] == [
+        text for text in texts if "could not judge" in text
     ]

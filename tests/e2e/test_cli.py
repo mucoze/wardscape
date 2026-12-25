@@ -403,6 +403,10 @@ def test_collected_project_can_be_scanned_and_reports_what_it_could_not_read(
     assert result.exit_code == 1
     report = json.loads(result.stdout)
     assert len(report["path_unjudged_agents"]) == 4
+    assert report["memory_unjudged_agents"] == [
+        "agent/support-agents/Billing",
+        "agent/support-agents/Triage",
+    ]
     assert any(gap["scope"].endswith("tickets.provides") for gap in report["gaps"])
 
 

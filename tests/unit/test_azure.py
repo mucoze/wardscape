@@ -76,6 +76,7 @@ from wardscape.collectors.azure_settings import (
     request_logging,
 )
 from wardscape.collectors.base import CollectionError
+from wardscape.engine import analyze
 from wardscape.model.edges import EdgeKind
 from wardscape.model.finding import Status
 from wardscape.model.nodes import (
@@ -282,6 +283,7 @@ def test_what_a_hosted_agent_chooses_in_its_code_is_a_gap_never_an_empty_list() 
     found = reasons(snapshot)
     for field in ("tools", "knowledge", "delegates_to", "reads_memory", "writes_memory"):
         assert found[f"{agent}.{field}"] == HOSTED
+    assert agent in analyze(snapshot).memory_unjudged_agents
     for field in ("users", "inputs", "guardrail"):
         assert found[f"{agent}.{field}"] == NOT_STATED
     # The fixture's hosted definition names an MCP tool, which the service does not run for it.
