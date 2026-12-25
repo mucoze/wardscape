@@ -10,7 +10,7 @@ and from AWS, checked on one account. It finds attack paths and weak settings wi
 ranks fixes, compares versions in CI, and reports as text, JSON, SARIF or HTML.
 
 What is missing is breadth and continuity: no history, no continuous scan, and collection covers
-Bedrock and AgentCore only.
+Bedrock, AgentCore, Vertex AI, Azure AI Foundry and agent framework code only.
 
 ## 1. Alpha 0.2 release
 
