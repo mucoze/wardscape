@@ -52,4 +52,4 @@ jobs:
       - name: Check licenses of runtime dependencies
         run: |
           uv sync --locked --no-dev --all-extras
-          uvx pip-licenses==5.5.5 --python .venv/bin/python --partial-match --allow-only "Apache;BSD;MIT;PSF;ISC"
+          uvx pip-licenses==5.5.5 --python .venv/bin/python --partial-match --allow-only "Apache;BSD;MIT;PSF;ISC;MPL 2.0;MPL-2.0"
