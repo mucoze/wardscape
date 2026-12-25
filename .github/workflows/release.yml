@@ -38,7 +38,7 @@ jobs:
       - run: uv build
       - name: Check the built files
         run: |
-          uv run --with twine==6.2.0 twine check --strict dist/*
+          uv run --with twine==7.0.0 twine check --strict dist/*
           test "$(ls dist | wc -l)" = 2
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
