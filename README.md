@@ -211,6 +211,8 @@ The two path rules follow `delegates_to`: what reaches one agent can steer the a
 unless the delegation has `approval: human`.
 
 Everything left out is `unknown`. Unlike the other relationship fields of an agent, `delegates_to`,
+`reads_memory` and `writes_memory` produce no gap when a manifest alone leaves them out; a collector
+that cannot tell, such as the [project collector](#read-mcp-servers-and-agent-code-from-files) or
 [mcp-delegation-memory.md](docs/specs/mcp-delegation-memory.md).
 
 ## Read MCP servers and agent code from files
@@ -250,6 +252,7 @@ code or environment variables.
 | A built-in action group, such as `AMAZON.CodeInterpreter` | A tool with origin `platform` |
 | `RETURN_CONTROL`, or a Lambda function in the template | A tool with origin `application` |
 | A Lambda function outside the template | A tool of unknown origin, with a gap |
+| `MemoryConfiguration` with `SESSION_SUMMARY` | Agent memory that the agent reads and writes. Its `scope` is a gap, because the application chooses the `memoryId` of each call |
 
 A data source of a managed knowledge base (`MANAGED_KNOWLEDGE_BASE_CONNECTOR`) maps by the `type` in
 its `ConnectorParameters`, as for [`collect bedrock`](#read-amazon-bedrock-agents-from-an-aws-account).
@@ -502,6 +505,10 @@ link the runtime stays unknown, with a gap `tool_call_logging`; a manifest that 
 `audit_logging` closes it, and a manifest can state `call_logging` for a tool it describes. A gateway whose authorizer is `NONE` stays unknown, because its events
 may name no caller. See the
 [logging specification](docs/specs/aws-logging.md#agentcore-runtimes).
+
+The code of a runtime also chooses its knowledge, guardrails, collaborators and AgentCore memory,
+so each is a gap; a manifest that lists the runtime's `reads_memory` and `writes_memory` closes the
+memory gaps.
 
 AWS does not record which runtime calls which gateway, so wardscape does not guess. Every runtime
 has a gap `tools` and every gateway tool a gap `callers`, except where an AgentCore harness states

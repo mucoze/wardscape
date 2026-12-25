@@ -62,6 +62,7 @@ Reading the template removes manual work, and it needs no cloud account.
    | `FunctionSchema.Functions[].RequireConfirmation` | `approval` of `can_invoke`: `human` if every function is `ENABLED`, `some_calls` if some are, `none` if none are. Bedrock enforces the confirmation outside the model; the README states that an application which confirms automatically defeats it. Unknown for `ApiSchema`, whose `x-requireConfirmation` lives in the OpenAPI document, and for `CustomControl: RETURN_CONTROL` |
    | `ActionGroupExecutor.Lambda` that refers to a function in the template | `runs_as` from the tool to the identity of the function's `Role`. A function outside the template, an unresolved role and `RETURN_CONTROL` give the gap `identity`, because the tool does not run as the agent |
    | `Agent.KnowledgeBases[]` whose state is not `DISABLED` | `retrieves_from` to a `knowledge_source` |
+   | `Agent.MemoryConfiguration.EnabledMemoryTypes` with `SESSION_SUMMARY` | One `agent_memory` per agent, `memory/<logical id of the agent>`, named after the agent, that the agent `reads_memory` and `writes_memory`: Bedrock writes a summary of each session and loads it into later sessions with the same `memoryId`. `retention_limited` is `true`, because Bedrock deletes summaries after at most 365 days. `scope` stays unknown with the gap `memory/<logical id>.scope`, because the application chooses the `memoryId` of each call. Only the types are read; `StorageDays` and `SessionSummaryConfiguration` are not needed. An agent without `MemoryConfiguration` keeps nothing between sessions and gets neither memory nor a gap |
    | `DataSource` with `Type: WEB` | An `external_input` with `trust: untrusted`, named by the hosts of its seed URLs, that the knowledge source `ingests` |
    | `DataSource` with `Type: S3` | A `data_store` that the knowledge source `ingests` |
    | `DataSource` with `CONFLUENCE`, `SHAREPOINT` or `SALESFORCE` | An `external_input` whose trust is unknown |
@@ -70,6 +71,10 @@ Reading the template removes manual work, and it needs no cloud account.
 4. **What the template cannot show becomes a gap**, in the form of the manifest
    (`agent/<logical id>.users: not stated in the Bedrock configuration`):
    - for each agent: `users` and `inputs` (who can call it and what it reads directly), and
+     `delegates_to` if it has `AgentCollaborators`, because the collaborators are not read
+   - for each agent whose `MemoryConfiguration`, or its `EnabledMemoryTypes`, is set at deployment or
+     left out: `reads_memory` and `writes_memory`, with the reason of an unresolved reference; for a
+     memory type other than `SESSION_SUMMARY`: the same gaps, because the type is not mapped
    - for each identity: `roles`
    - for each tool: `reads`, `writes` and `sends_to`
    - for each reference that cannot be resolved inside the template: a parameter, `Fn::ImportValue`,
@@ -106,6 +111,10 @@ Bedrock user guide page on action group OpenAPI schemas. `ManagedKnowledgeBaseCo
 was checked on 2026-12-22: the template reference gives `ConnectorParameters` the type `Json` and
 refers to the user guide page "Connect a data source" of managed knowledge bases, whose connector
 parameters use the camelCase keys of the API. No AWS page shows a template example of them.
+`MemoryConfiguration` was checked on 2026-12-24 in the template reference and in the user guide
+pages "Retain conversational context across multiple sessions using memory" and "Enable agent
+memory": `SESSION_SUMMARY` is the only type, the API requires the types, a summary is stored for the
+`memoryId` of the call, and summaries are kept for 1 to 365 days, 30 by default.
 
 ## Acceptance criteria
 

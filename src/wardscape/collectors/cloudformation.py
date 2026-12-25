@@ -279,6 +279,9 @@ class _Reader:
             action_groups=action_groups,
             knowledge_bases=knowledge_bases,
             has_collaborators=bool(properties.get("AgentCollaborators")),
+            memory_types=_memory_types(
+                properties.get("MemoryConfiguration"), f"{location}.MemoryConfiguration"
+            ),
         )
 
     def action_group(self, entry: dict[str, Any], index: int, location: str) -> ActionGroup | None:
@@ -457,6 +460,27 @@ def _entries(value: Any, location: str) -> list[dict[str, Any]] | None:
     if any(_is_intrinsic(item) for item in items):
         return None
     return [_mapping(item, f"{location}[{index}]") for index, item in enumerate(items)]
+
+
+def _memory_types(configuration: Any, location: str) -> tuple[str, ...] | None:
+    """The memory types that an agent enables. None if they are set at deployment.
+
+    The API requires the types in a memory configuration, so a configuration without them leaves
+    to deployment what the agent keeps.
+    """
+    if configuration is None:
+        return ()
+    if _is_intrinsic(configuration):
+        return None
+    types = _mapping(configuration, location).get("EnabledMemoryTypes")
+    if types is None or _is_intrinsic(types):
+        return None
+    if not isinstance(types, list):
+        raise CollectionError(f"{location}.EnabledMemoryTypes: must be a list")
+    items = cast(list[Any], types)
+    if not all(isinstance(item, str) for item in items):
+        return None
+    return tuple(cast(list[str], items))
 
 
 def _name(value: Any, fallback: str) -> str:

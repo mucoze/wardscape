@@ -43,6 +43,7 @@ from wardscape.collectors.bedrock import (
     POLICY_ENGINE_UNKNOWN,
     RUNTIME_GUARDRAIL,
     RUNTIME_KNOWLEDGE,
+    RUNTIME_MEMORY,
     RUNTIME_TOOLS,
     TARGET_EFFECT,
     UNKNOWN_TARGET_TYPE,
@@ -338,7 +339,10 @@ def test_runtime_becomes_an_agent_that_runs_as_its_role() -> None:
     )
     assert isinstance(model, ModelDeployment) and model.prompt_attack_filter is None
     assert reasons[f"{agent_id}.guardrail"] == RUNTIME_GUARDRAIL
-    assert f"{agent_id}.collaborators" in reasons
+    assert f"{agent_id}.delegates_to" in reasons
+    # The code may use AgentCore Memory, so what the runtime keeps is unknown, not nothing.
+    assert reasons[f"{agent_id}.reads_memory"] == RUNTIME_MEMORY
+    assert reasons[f"{agent_id}.writes_memory"] == RUNTIME_MEMORY
     filter_result = next(
         finding
         for finding in analyze(snapshot).findings
@@ -647,6 +651,48 @@ def test_a_manifest_tool_that_matches_nothing_leaves_the_collected_tool_unlinked
     targets = {edge.target for edge in snapshot.edges if edge.kind is EdgeKind.CAN_INVOKE}
     assert targets == {f"tool/{REGION}/crm-gw/typo"}
     assert f"{GW}/crm.callers" in gaps(snapshot)
+
+
+def memory_tenant_statuses(snapshot: Snapshot) -> list[Status]:
+    return [
+        finding.status
+        for finding in analyze(snapshot).findings
+        if finding.rule_id == "memory_without_tenant_isolation"
+    ]
+
+
+def test_a_manifest_states_the_memory_of_a_runtime_and_the_memory_rules_judge_it(
+    tmp_path: Path,
+) -> None:
+    # Intent: docs/specs/mcp-delegation-memory.md item 8. The gaps close only when a manifest
+    # lists the memory, and from then on the memory rules report on it.
+    account = Account()
+    runtime(account, ("support_agent-AbC123", {}))
+    collected = account.collect()
+    agent_id = f"agent/{REGION}/support_agent-AbC123"
+    assert {f"{agent_id}.reads_memory", f"{agent_id}.writes_memory"} <= gaps(collected).keys()
+    assert memory_tenant_statuses(collected) == []
+    path = tmp_path / "wardscape.yaml"
+    path.write_text(
+        yaml.safe_dump(
+            {
+                "version": 1,
+                "name": "support",
+                "last_reviewed": WHEN.date(),
+                "agents": {
+                    f"{REGION}/support_agent-AbC123": {
+                        "reads_memory": ["support-memory"],
+                        "writes_memory": ["support-memory"],
+                    }
+                },
+                "agent_memory": {"support-memory": {"scope": "user"}},
+            }
+        )
+    )
+    snapshot = supplement(collected, ManifestCollector(path).collect())
+    assert f"{agent_id}.reads_memory" not in gaps(snapshot)
+    assert f"{agent_id}.writes_memory" not in gaps(snapshot)
+    assert memory_tenant_statuses(snapshot) == [Status.UNKNOWN]
 
 
 # Audit logging of runtimes

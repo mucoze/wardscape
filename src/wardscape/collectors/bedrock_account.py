@@ -802,6 +802,10 @@ class _AccountReader:
             action_groups=self.action_groups(agent_id, version, account),
             knowledge_bases=self.agent_knowledge_bases(agent_id, version, bases),
             has_collaborators=collaboration not in {None, "DISABLED"},
+            memory_types=tuple(
+                str(kind)
+                for kind in _items(_field(details, "memoryConfiguration", "enabledMemoryTypes"))
+            ),
         )
 
     # Logging

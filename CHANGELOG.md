@@ -24,6 +24,14 @@ for each interface is in [docs/versioning.md](docs/versioning.md).
   `approval: human`, so untrusted input that reaches one agent can now reach the tools of the
   agents it delegates to. An agent whose delegation is a collection gap is counted as not judged by
   the path rules.
+- The Bedrock collectors report a supervisor agent's collaborators, and those of an AgentCore
+  runtime, as the gap `delegates_to` instead of `collaborators`. Such an agent is now counted as not
+  judged by the path rules, and a manifest that lists its `delegates_to` closes the gap.
+- The Bedrock collectors read an agent's memory configuration. Session summaries become agent
+  memory that the agent reads and writes, with a gap on its scope, so the memory rules judge it; a
+  configuration set at deployment or a memory type that is not mapped gives the gaps
+  `reads_memory` and `writes_memory`. Every AgentCore runtime has these two gaps too, because its
+  code chooses its memory. Before, such agents read as agents without memory.
 
 - Snapshot `schema_version` is `0.8`. It adds `mcp_server` and `agent_memory` nodes, the
 - The manifest accepts `mcp_servers` and `agent_memory` sections and the agent fields

@@ -18,6 +18,7 @@ from wardscape.collectors.iam import Reason
 from wardscape.model.edges import Edge, EdgeKind
 from wardscape.model.nodes import (
     AccessLevel,
+    AgentMemory,
     Approval,
     ExternalInput,
     KnowledgeSource,
@@ -156,7 +157,86 @@ def test_role_set_at_deployment_is_a_gap(tmp_path: Path) -> None:
 
 def test_collaborators_are_a_gap(tmp_path: Path) -> None:
     snapshot = collect(tmp_path, {"Helper": agent(AgentCollaborators=[{"CollaboratorName": "x"}])})
-    assert gap("agent/Helper.collaborators", bedrock.NO_RELATIONSHIP) in snapshot.gaps
+    assert gap("agent/Helper.delegates_to", bedrock.COLLABORATORS_NOT_READ) in snapshot.gaps
+
+
+# Memory. Intent: docs/specs/mcp-delegation-memory.md item 8, an agent whose memory is not known
+# has a gap, and one that keeps session summaries has that memory; neither reads as no memory.
+
+SESSION_SUMMARIES = {
+    "EnabledMemoryTypes": ["SESSION_SUMMARY"],
+    "StorageDays": 30,
+    "SessionSummaryConfiguration": {"MaxRecentSessions": 5},
+}
+
+
+def memory_gaps(snapshot: Snapshot) -> dict[str, str]:
+    return {
+        item.scope: item.reason
+        for item in snapshot.gaps
+        if item.scope.endswith((".reads_memory", ".writes_memory"))
+    }
+
+
+def test_session_summaries_are_memory_that_the_agent_writes_and_reads(tmp_path: Path) -> None:
+    snapshot = collect(tmp_path, {"Helper": agent(MemoryConfiguration=SESSION_SUMMARIES)})
+    memory = node(snapshot, "memory/Helper")
+    assert isinstance(memory, AgentMemory)
+    assert memory.name == "helper memory"
+    assert memory.retention_limited is True
+    # The caller's memoryId decides whose sessions share the summaries, so the scope is open.
+    assert memory.scope is None
+    assert gap("memory/Helper.scope", bedrock.MEMORY_ID) in snapshot.gaps
+    assert edges(snapshot, EdgeKind.READS_MEMORY) == {("agent/Helper", "memory/Helper")}
+    assert edges(snapshot, EdgeKind.WRITES_MEMORY) == {("agent/Helper", "memory/Helper")}
+    assert memory_gaps(snapshot) == {}
+
+
+def test_agent_without_a_memory_configuration_keeps_nothing_between_sessions(
+    tmp_path: Path,
+) -> None:
+    snapshot = collect(tmp_path, {"Helper": agent()})
+    assert not any(isinstance(item, AgentMemory) for item in snapshot.nodes)
+    assert memory_gaps(snapshot) == {}
+
+
+@pytest.mark.parametrize(
+    "configuration",
+    [
+        {"Fn::If": ["KeepMemory", SESSION_SUMMARIES, {"Ref": "AWS::NoValue"}]},
+        {"EnabledMemoryTypes": {"Ref": "MemoryTypes"}},
+        {"EnabledMemoryTypes": [{"Ref": "MemoryType"}]},
+        {"StorageDays": 30},
+    ],
+    ids=["condition", "list parameter", "type parameter", "no types"],
+)
+def test_memory_set_at_deployment_is_a_gap(tmp_path: Path, configuration: Any) -> None:
+    snapshot = collect(tmp_path, {"Helper": agent(MemoryConfiguration=configuration)})
+    assert memory_gaps(snapshot) == {
+        "agent/Helper.reads_memory": bedrock.UNRESOLVED,
+        "agent/Helper.writes_memory": bedrock.UNRESOLVED,
+    }
+    assert not any(isinstance(item, AgentMemory) for item in snapshot.nodes)
+
+
+def test_memory_type_that_is_not_mapped_is_a_gap(tmp_path: Path) -> None:
+    configuration = {"EnabledMemoryTypes": ["SESSION_SUMMARY", "EPISODIC"]}
+    snapshot = collect(tmp_path, {"Helper": agent(MemoryConfiguration=configuration)})
+    assert memory_gaps(snapshot) == {
+        "agent/Helper.reads_memory": bedrock.UNKNOWN_MEMORY_TYPE,
+        "agent/Helper.writes_memory": bedrock.UNKNOWN_MEMORY_TYPE,
+    }
+    # The summaries are still known memory of the agent.
+    assert edges(snapshot, EdgeKind.READS_MEMORY) == {("agent/Helper", "memory/Helper")}
+
+
+def test_memory_types_that_are_not_a_list_are_rejected_without_their_value(
+    tmp_path: Path,
+) -> None:
+    template = {"Resources": {"Helper": agent(MemoryConfiguration={"EnabledMemoryTypes": CANARY})}}
+    message = collect_error(tmp_path, json.dumps(template), "app.json")
+    assert "MemoryConfiguration.EnabledMemoryTypes: must be a list" in message
+    assert CANARY not in message
 
 
 def test_transform_is_a_gap(tmp_path: Path) -> None:

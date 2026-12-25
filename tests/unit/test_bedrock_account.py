@@ -40,6 +40,7 @@ from wardscape.model.edges import EdgeKind
 from wardscape.model.nodes import (
     AccessLevel,
     Agent,
+    AgentMemory,
     Approval,
     DataStore,
     ExternalInput,
@@ -1030,6 +1031,55 @@ def test_draft_is_collected_when_only_the_test_alias_exists() -> None:
     assert ("agent/eu-central-1/Helper", "identity/AgentRole") in {
         (edge.source, edge.target) for edge in snapshot.edges if edge.kind is EdgeKind.RUNS_AS
     }
+
+
+# Memory. Intent: docs/specs/mcp-delegation-memory.md item 8, as for templates.
+
+
+@pytest.mark.parametrize("version", ["DRAFT", "4"])
+def test_session_summaries_of_the_served_version_are_memory(version: str) -> None:
+    account = Account()
+    account.empty("Helper")
+    account.aliases("Helper", *([] if version == "DRAFT" else [version]))
+    account.details(
+        "Helper",
+        version,
+        memoryConfiguration={
+            "enabledMemoryTypes": ["SESSION_SUMMARY"],
+            "storageDays": 30,
+            "sessionSummaryConfiguration": {"maxRecentSessions": 5},
+        },
+    )
+    account.action_groups("Helper", version)
+    account.agent_knowledge_bases("Helper", version)
+    snapshot = account.collect()
+    agent_id, memory_id = "agent/eu-central-1/Helper", "memory/eu-central-1/Helper"
+    memory = next(item for item in snapshot.nodes if item.id == memory_id)
+    assert isinstance(memory, AgentMemory)
+    assert (memory.retention_limited, memory.scope) == (True, None)
+    assert {
+        (edge.source, edge.kind, edge.target)
+        for edge in snapshot.edges
+        if edge.kind in (EdgeKind.READS_MEMORY, EdgeKind.WRITES_MEMORY)
+    } == {
+        (agent_id, EdgeKind.READS_MEMORY, memory_id),
+        (agent_id, EdgeKind.WRITES_MEMORY, memory_id),
+    }
+    assert all(item.provenance is Provenance.OBSERVED for item in (memory, *snapshot.edges))
+    assert scopes(snapshot)[f"{memory_id}.scope"] == bedrock.MEMORY_ID
+    assert f"{agent_id}.reads_memory" not in scopes(snapshot)
+
+
+def test_agent_without_memory_configuration_has_no_memory() -> None:
+    account = Account()
+    account.empty("Helper")
+    account.aliases("Helper")
+    account.details("Helper")
+    account.action_groups("Helper", "DRAFT")
+    account.agent_knowledge_bases("Helper", "DRAFT")
+    snapshot = account.collect()
+    assert not any(isinstance(item, AgentMemory) for item in snapshot.nodes)
+    assert not any("memory" in scope for scope in scopes(snapshot))
 
 
 # Signatures

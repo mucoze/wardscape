@@ -168,9 +168,9 @@ def test_collector_closes_a_gap_of_a_field_it_states() -> None:
 
 
 def test_gap_of_a_field_that_a_manifest_cannot_state_is_kept() -> None:
-    collected = snapshot([AGENT], gaps=["agent/Helper.collaborators", "template"])
+    collected = snapshot([AGENT], gaps=["agent/Helper.guardrail", "template"])
     assert scopes(supplement(collected, manifest([AGENT]))) == {
-        "agent/Helper.collaborators",
+        "agent/Helper.guardrail",
         "template",
     }
 
@@ -298,3 +298,99 @@ def test_a_manifest_agent_does_not_close_the_gap_of_a_runtime_in_a_template(
     collected = CloudFormationCollector(template, WHEN).collect()
     combined = supplement(collected, manifest([{"id": "agent/Support", "kind": "agent"}]))
     assert "agent/Support" in scopes(combined)
+
+
+# Delegation between Bedrock agents
+
+REVIEWER_ALIAS = "arn:aws:bedrock:eu-north-1:111122223333:agent-alias/RVWR123456/LIVE123456"
+
+
+def test_the_path_rules_and_a_manifest_read_the_gap_that_bedrock_collaborators_leave(
+    tmp_path: Path,
+) -> None:
+    # Intent: the path rules and a manifest read whom an agent delegates to under the gap name
+    # delegates_to (docs/specs/mcp-delegation-memory.md item 8), so a Bedrock supervisor is judged
+    # like an Azure or Vertex AI agent: not judged until a manifest lists its collaborators.
+    template = tmp_path / "app.yaml"
+    template.write_text(
+        "Resources:\n"
+        "  Supervisor:\n"
+        "    Type: AWS::Bedrock::Agent\n"
+        "    Properties:\n"
+        "      AgentName: credit-supervisor\n"
+        "      AgentCollaboration: SUPERVISOR\n"
+        "      AgentCollaborators:\n"
+        "        - AgentDescriptor:\n"
+        f"            AliasArn: {REVIEWER_ALIAS}\n"
+        "          CollaboratorName: reviewer\n"
+        "          CollaborationInstruction: Ask the reviewer to check every credit decision.\n"
+        "          RelayConversationHistory: TO_COLLABORATOR\n"
+    )
+    collected = CloudFormationCollector(template, WHEN).collect()
+    header = "version: 1\nlast_reviewed: 2026-12-24\nname: credit\nagents:\n"
+    inputs = tmp_path / "inputs.yaml"
+    inputs.write_text(header + "  Supervisor: {inputs: []}\n")
+    delegation = tmp_path / "delegation.yaml"
+    delegation.write_text(
+        header
+        + "  Supervisor: {inputs: [], delegates_to: [Reviewer]}\n"
+        + "  Reviewer: {inputs: [], tools: []}\n"
+    )
+
+    unstated = supplement(collected, ManifestCollector(inputs).collect())
+    assert analyze(unstated).path_unjudged_agents == ("agent/Supervisor",)
+    stated = supplement(collected, ManifestCollector(delegation).collect())
+    # The template states no role, model or users, and the manifest does not either.
+    assert {scope for scope in scopes(stated) if scope.startswith("agent/Supervisor.")} == {
+        "agent/Supervisor.identity",
+        "agent/Supervisor.models",
+        "agent/Supervisor.users",
+    }
+    assert analyze(stated).path_unjudged_agents == ()
+
+
+# Memory of Bedrock agents
+
+
+def test_the_memory_rules_judge_the_session_summaries_of_a_bedrock_agent(tmp_path: Path) -> None:
+    # Intent: docs/specs/mcp-delegation-memory.md item 8. An agent that keeps session summaries
+    # is judged by the memory rules once a manifest states its inputs, and a manifest that states
+    # the scope of the summaries closes the gap that the template leaves on it.
+    template = tmp_path / "app.yaml"
+    template.write_text(
+        "Resources:\n"
+        "  Concierge:\n"
+        "    Type: AWS::Bedrock::Agent\n"
+        "    Properties:\n"
+        "      AgentName: travel-concierge\n"
+        "      MemoryConfiguration:\n"
+        "        EnabledMemoryTypes: [SESSION_SUMMARY]\n"
+        "        StorageDays: 30\n"
+    )
+    collected = CloudFormationCollector(template, WHEN).collect()
+    header = (
+        "version: 1\nlast_reviewed: 2026-12-24\nname: travel\n"
+        "external_inputs:\n  guest-messages: {trust: untrusted}\n"
+        "agents:\n  Concierge: {inputs: [guest-messages]}\n"
+    )
+    inputs = tmp_path / "inputs.yaml"
+    inputs.write_text(header)
+    scoped = tmp_path / "scoped.yaml"
+    scoped.write_text(header + "agent_memory:\n  Concierge: {scope: user}\n")
+
+    def statuses(snapshot: Snapshot) -> dict[str, Status]:
+        return {
+            finding.rule_id: finding.status
+            for finding in analyze(snapshot).findings
+            if finding.rule_id.startswith("memory_")
+        }
+
+    unscoped = supplement(collected, ManifestCollector(inputs).collect())
+    assert statuses(unscoped) == {
+        "memory_poisoned_by_untrusted_input": Status.UNKNOWN,
+        "memory_without_tenant_isolation": Status.UNKNOWN,
+    }
+    assert "memory/Concierge.scope" in scopes(unscoped)
+    assert "memory/Concierge.scope" not in scopes(
+        supplement(collected, ManifestCollector(scoped).collect())
+    )

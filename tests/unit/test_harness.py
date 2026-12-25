@@ -22,7 +22,12 @@ from test_agentcore import (
 )
 from test_bedrock_account import ACCOUNT, CANARY, WHEN, Account
 
-from wardscape.collectors.bedrock import HARNESS_NO_RUNTIME, HARNESS_TOOLS, RUNTIME_TOOLS
+from wardscape.collectors.bedrock import (
+    HARNESS_NO_RUNTIME,
+    HARNESS_TOOLS,
+    RUNTIME_MEMORY,
+    RUNTIME_TOOLS,
+)
 from wardscape.model.edges import EdgeKind
 from wardscape.model.nodes import Provenance, ToolOrigin
 from wardscape.model.snapshot import Snapshot
@@ -183,6 +188,9 @@ def test_a_harness_adds_the_agent_of_a_runtime_that_is_not_listed() -> None:
         edge.kind is EdgeKind.RUNS_AS and edge.source == AGENT for edge in snapshot.edges
     )
     assert f"{AGENT}.identity" in gaps(snapshot)
+    # The memory of the harness is not read, so the runtime it adds keeps the memory gaps.
+    assert gaps(snapshot)[f"{AGENT}.reads_memory"] == RUNTIME_MEMORY
+    assert gaps(snapshot)[f"{AGENT}.writes_memory"] == RUNTIME_MEMORY
 
 
 @pytest.mark.parametrize(

@@ -28,6 +28,7 @@ from wardscape.collectors.iam import (
 from wardscape.model.edges import Edge, EdgeKind
 from wardscape.model.nodes import (
     Agent,
+    AgentMemory,
     AIApplication,
     Approval,
     DataStore,
@@ -48,7 +49,7 @@ from wardscape.model.snapshot import CollectionGap, Snapshot
 NOT_STATED = "not stated in the Bedrock configuration"
 UNRESOLVED = "set when the configuration is deployed"
 OUTSIDE = "refers to a resource outside the collected configuration"
-NO_RELATIONSHIP = "the snapshot schema has no relationship between agents"
+COLLABORATORS_NOT_READ = "the collaborators of an agent are not read; a manifest states them"
 UNKNOWN_SOURCE_TYPE = "this type of data source is not collected"
 APPLICATION_RUNS_CALLS = "the application runs the calls"
 
@@ -72,6 +73,19 @@ HARNESS_TOOLS = (
     "tools and allowedTools for each call, so they are not the complete tool set"
 )
 HARNESS_NO_RUNTIME = "the harness names no AgentCore runtime, so it cannot be linked to an agent"
+UNKNOWN_MEMORY_TYPE = "this type of agent memory is not mapped"
+MEMORY_ID = (
+    "the application chooses the memoryId of each call, which decides whose sessions share "
+    "the summaries"
+)
+RUNTIME_MEMORY = (
+    "the code of the runtime chooses the AgentCore memory it reads and writes, which is not read; "
+    "a manifest states it"
+)
+
+# The only memory type of Bedrock agents: a summary of each session, loaded into later sessions
+# that the caller gives the same memoryId.
+SESSION_SUMMARY = "SESSION_SUMMARY"
 
 _THIRD_PARTY_SOURCES = frozenset(
     {"CONFLUENCE", "SHAREPOINT", "SALESFORCE", "ONEDRIVE", "GOOGLE_DRIVE"}
@@ -228,8 +242,12 @@ class BedrockAgent:
     action_groups: tuple[ActionGroup, ...] | None = ()
     knowledge_bases: tuple[Ref, ...] | None = ()
     has_collaborators: bool = False
-    # An AgentCore runtime: its code, not its configuration, chooses tools, knowledge, guardrails
-    # and collaborators, so each is unknown. `inbound` is how callers authenticate, JWT or IAM.
+    # The memory types that the agent enables; empty when it keeps nothing between sessions, None
+    # when the types are only known at deployment.
+    memory_types: tuple[str, ...] | None = ()
+    # An AgentCore runtime: its code, not its configuration, chooses tools, knowledge, guardrails,
+    # memory and collaborators, so each is unknown. `inbound` is how callers authenticate, JWT or
+    # IAM.
     runtime: bool = False
     inbound: str | None = None
     # None means that it is not known whether the calls of the agent are logged.
@@ -490,7 +508,7 @@ class _Builder:
         self.gap(agent_id, "users", NOT_STATED)
         self.gap(agent_id, "inputs", NOT_STATED)
         if agent.has_collaborators:
-            self.gap(agent_id, "collaborators", NO_RELATIONSHIP)
+            self.gap(agent_id, "delegates_to", COLLABORATORS_NOT_READ)
 
         model = self.model(agent, agent_id)
         self.link(agent_id, model, EdgeKind.USES_MODEL)
@@ -514,6 +532,9 @@ class _Builder:
                 self.link(agent_id, base, EdgeKind.RETRIEVES_FROM)
                 nodes.add(base)
 
+        if not agent.runtime:
+            self.memory(agent, agent_id)
+
     def runtime_gaps(self, agent: BedrockAgent, agent_id: str) -> None:
         if agent.inbound:
             reason = f"callers present {agent.inbound} credentials; who holds access is not stated"
@@ -521,7 +542,32 @@ class _Builder:
         self.gap(agent_id, "tools", RUNTIME_TOOLS)
         self.gap(agent_id, "knowledge", RUNTIME_KNOWLEDGE)
         self.gap(agent_id, "guardrail", RUNTIME_GUARDRAIL)
-        self.gap(agent_id, "collaborators", RUNTIME_KNOWLEDGE)
+        self.gap(agent_id, "delegates_to", RUNTIME_KNOWLEDGE)
+        self.gap(agent_id, "reads_memory", RUNTIME_MEMORY)
+        self.gap(agent_id, "writes_memory", RUNTIME_MEMORY)
+
+    def memory(self, agent: BedrockAgent, agent_id: str) -> None:
+        """The session summaries of an agent, which it writes after a session and reads later."""
+        types = agent.memory_types
+        if types is None or any(kind != SESSION_SUMMARY for kind in types):
+            reason = UNRESOLVED if types is None else UNKNOWN_MEMORY_TYPE
+            self.gap(agent_id, "reads_memory", reason)
+            self.gap(agent_id, "writes_memory", reason)
+        if not types or SESSION_SUMMARY not in types:
+            return
+        memory = self.add(
+            AgentMemory(
+                id=f"memory/{agent.key}",
+                name=f"{agent.name} memory",
+                provenance=self.provenance,
+                # Bedrock deletes summaries after the storage days of the agent, at most 365, so
+                # retention is bounded whatever the configuration sets.
+                retention_limited=True,
+            )
+        )
+        self.link(agent_id, memory, EdgeKind.READS_MEMORY)
+        self.link(agent_id, memory, EdgeKind.WRITES_MEMORY)
+        self.gap(memory, "scope", MEMORY_ID)
 
     def model(self, agent: BedrockAgent, agent_id: str) -> str:
         reference = agent.model

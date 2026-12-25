@@ -49,6 +49,7 @@ deploys with CloudFormation would describe every agent twice, and the two descri
    - A manifest gap for a matched resource closes if the collected snapshot has no gap for that
      field, because the collector stated it.
    - Every other gap is kept, including gaps for fields that a manifest cannot express, such as
+     `guardrail`.
 4. **References.** A manifest entry can refer only to entries of the same manifest. To connect a
    manifest resource to a collected one, the manifest adds an entry with the collected key. An
    entry that states nothing, such as `knowledge_sources: {ContractsIndex: {}}`, only makes the

@@ -47,6 +47,8 @@ credentials.
    new version.
 3. **Mapping.** The API fields map to the existing records: `agentResourceRoleArn`,
    `foundationModel`, `guardrailConfiguration`, `agentCollaboration` (any value but `DISABLED`
+   means collaborators), `memoryConfiguration.enabledMemoryTypes` (session summaries as the
+   template collector maps them), `actionGroupExecutor` (`lambda`, `customControl`),
    `functionSchema.functions[].requireConfirmation`, `parentActionSignature`, `knowledgeBaseState`,
    `dataSourceConfiguration` (`type`, `s3Configuration.bucketArn`,
    `webConfiguration.sourceConfiguration.urlConfiguration.seedUrls[].url`) and the guardrail's
