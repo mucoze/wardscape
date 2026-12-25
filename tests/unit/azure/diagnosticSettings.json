@@ -1,0 +1,22 @@
+{
+  "value": [
+    {
+      "id": "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/fleet-rg/providers/Microsoft.CognitiveServices/accounts/fleet-foundry/providers/Microsoft.Insights/diagnosticSettings/CANARY-7b1e-requests",
+      "name": "CANARY-7b1e-requests",
+      "type": "Microsoft.Insights/diagnosticSettings",
+      "properties": {
+        "workspaceId": "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/fleet-rg/providers/Microsoft.OperationalInsights/workspaces/CANARY-7b1e",
+        "storageAccountId": "",
+        "logAnalyticsDestinationType": "Dedicated",
+        "logs": [
+          {"category": "Audit", "enabled": true, "retentionPolicy": {"enabled": false, "days": 0}},
+          {"category": "RequestResponse", "enabled": true, "retentionPolicy": {"enabled": false, "days": 0}},
+          {"category": "Trace", "enabled": false, "retentionPolicy": {"enabled": false, "days": 0}}
+        ],
+        "metrics": [
+          {"category": "AllMetrics", "enabled": true, "retentionPolicy": {"enabled": false, "days": 0}}
+        ]
+      }
+    }
+  ]
+}

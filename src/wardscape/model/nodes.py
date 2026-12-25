@@ -77,6 +77,14 @@ class NetworkAccess(StrEnum):
     OPEN = "open"
 
 
+class NetworkExposure(StrEnum):
+    """Who can reach an endpoint over the network."""
+
+    PUBLIC = "public"
+    RESTRICTED = "restricted"
+    PRIVATE = "private"
+
+
 class ToolOrigin(StrEnum):
     """Who controls the code, description and results of a tool."""
 
@@ -132,6 +140,29 @@ class ModelDeployment(NodeBase):
     key_access_enabled: bool | None = Field(
         default=None,
         description="Whether clients can authenticate with a shared key instead of an identity.",
+    )
+    network_exposure: NetworkExposure | None = Field(
+        default=None,
+        description=(
+            "Who can reach the endpoint that serves the deployment. public: any address. "
+            "restricted: only public address ranges or virtual networks that the configuration "
+            "lists, and private endpoints. private: no public address, only private endpoints "
+            "and services of the platform that the configuration trusts."
+        ),
+    )
+    request_logging: bool | None = Field(
+        default=None,
+        description=(
+            "Whether the platform that serves the deployment records each request, with its "
+            "time, operation and outcome, in a log that the team keeps."
+        ),
+    )
+    threat_protection: bool | None = Field(
+        default=None,
+        description=(
+            "Whether a threat detection service outside the application inspects requests to "
+            "the deployment and raises alerts on attacks such as jailbreaks and credential theft."
+        ),
     )
 
 

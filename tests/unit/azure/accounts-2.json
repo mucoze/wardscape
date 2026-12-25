@@ -10,7 +10,11 @@
       "name": "open-foundry",
       "type": "Microsoft.CognitiveServices/accounts",
       "kind": "AIServices",
-      "properties": {"disableLocalAuth": false}
+      "properties": {
+        "disableLocalAuth": false,
+        "publicNetworkAccess": "Enabled",
+        "networkAcls": {"defaultAction": "Allow", "ipRules": [], "virtualNetworkRules": []}
+      }
     },
     {
       "name": "unstated-foundry",

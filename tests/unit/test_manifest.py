@@ -13,7 +13,9 @@ from wardscape.model.nodes import (
     AccessLevel,
     Approval,
     FileAccess,
+    ModelDeployment,
     NetworkAccess,
+    NetworkExposure,
     Tool,
     ToolOrigin,
 )
@@ -168,6 +170,22 @@ def test_omitted_values_stay_unknown(tmp_path: Path) -> None:
     assert node.kind == "agent" and node.audit_logging is None
 
 
+def test_a_manifest_states_the_network_logging_and_protection_of_a_model(tmp_path: Path) -> None:
+    """Section 14 of docs/specs/azure-foundry-collector.md: a manifest can state all three."""
+    path = tmp_path / "wardscape.yaml"
+    path.write_text(
+        HEADER + "models:\n  chat:\n    network_exposure: private\n"
+        "    request_logging: true\n    threat_protection: false\n"
+    )
+    (node,) = ManifestCollector(path).collect().nodes
+    assert isinstance(node, ModelDeployment)
+    assert (node.network_exposure, node.request_logging, node.threat_protection) == (
+        NetworkExposure.PRIVATE,
+        True,
+        False,
+    )
+
+
 @pytest.mark.parametrize(
     ("body", "expected"),
     [
@@ -179,6 +197,7 @@ def test_omitted_values_stay_unknown(tmp_path: Path) -> None:
         ("tools: {a: {file_access: full}}", "tools.a: Value error, file_access"),
         ("tools: {a: {effect: code_execution, file_access: anywhere}}", "tools.a.file_access"),
         ("agents: {a: {file_access: full}}", "agents.a.file_access"),
+        ("models: {a: {network_exposure: internet}}", "models.a.network_exposure"),
         ("tools: {a: {provenance: observed}}", "tools.a: provenance cannot be set"),
         ("tools: {1: {}}", "tools: keys must be text"),
         ("agents: {a: {tools: [b]}}", "agents.a.tools: 'b' is not defined in tools"),

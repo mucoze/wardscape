@@ -3,6 +3,9 @@
 Status: accepted. This is step G of [mcp-delegation-memory.md](mcp-delegation-memory.md). Sections
 9 to 13 close the gaps that the first version left: the tools, knowledge, memory and delegation of
 prompt agents, the role assignments of agent identities and the content filter policies of
+deployments. Sections 14 to 17 add three attributes of a model deployment, network exposure, request
+logging and threat protection, and read them from the network settings, Azure Monitor diagnostic
+settings and Defender for AI setting of each account.
 
 ## Problem
 
@@ -12,12 +15,23 @@ them. Only the Azure resource can show which identity an agent runs as, which mo
 servers, knowledge and memory it uses, what that identity may do and whether the deployment filters
 prompt attacks and accepts shared keys.
 
+The snapshot could not say who can reach a model endpoint over the network, whether the platform
+logs the requests it serves, or whether a threat detection service watches them. Azure states all
+three on the account that serves the deployments, but without an attribute to hold them, reading
+them changed no result.
+
 ## Scope
 
 - A command `wardscape collect azure --subscription ID --resource-group NAME [--account NAME]...
   [--manifest PATH]` that reads the Foundry accounts of one resource group, their projects,
   deployments, content filter policies and agents, and the role assignments of the identities the
   agents run as, and writes a snapshot. Facts are `observed`.
+- Three optional attributes of `model_deployment`: `network_exposure`, `request_logging` and
+  `threat_protection` (see 14). Every collector that does not set them leaves them unknown; a
+  manifest can state them for its `models`.
+- In the same run, the network settings of each account (from the account list), its Azure Monitor
+  diagnostic settings and its Defender for AI settings, which set the three attributes of its
+  deployments (see 15 to 17).
 - An optional dependency on `azure-identity` and `requests`, installed with
   `pip install wardscape[azure]`. Both are imported only by the transport that signs requests.
 - Tests that use recorded responses behind a fake transport. No test or CI job calls Azure. The
@@ -35,6 +49,21 @@ prompt attacks and accepts shared keys.
 - Several subscriptions or resource groups in one snapshot. Collect each and scan them separately.
 - Validation against more real subscriptions. One read-only run is recorded in
   [CHANGELOG.md](../../CHANGELOG.md).
+- Private endpoint connections. A private endpoint adds a path from one virtual network and never
+  lets an address on the public internet in, so it cannot change `network_exposure`; which
+  organization owns the network that holds it cannot be told from its id. They are received with
+  the account and dropped.
+- Outbound settings: `restrictOutboundNetworkAccess`, `allowedFqdnList` and the `networkInjections`
+  that place agents in a subnet. They limit where the account and its agents can send, which no
+  attribute of a deployment holds.
+- The subscription's Defender plan (`Microsoft.Security/pricings`). Reading it needs a role on the
+  subscription, and the account's own Defender for AI setting states whether protection is on for
+  the account (see 17).
+- The `audit_logging` of agents. The `RequestResponse` log records each request to the account,
+  not each tool call that an agent makes, so it can never make an agent logged; whether a project
+  sends agent traces to Application Insights is not read.
+- Whether a log destination exists, keeps logs long enough or is protected, and the content of any
+  log. Diagnostic settings are read; logs never are.
 - The tools, knowledge, memory and delegation of hosted, workflow, external and voice agents. Their
   code or workflow chooses them, and it is not read (see 9).
 - Which tools an MCP server provides when the definition does not list them; that needs a running
@@ -58,6 +87,8 @@ prompt attacks and accepts shared keys.
    | content filter policies | `accounts/<account>/raiPolicies` list, same version | `management.azure.com` |
    | agents | `GET /api/projects/<project>/agents?api-version=v1` | `<account>.services.ai.azure.com` |
    | role assignments | `Microsoft.Authorization/roleAssignments` list for the resource group, `api-version=2022-04-01`, `$filter=assignedTo('<principal id>')`, once per identity | `management.azure.com` |
+   | diagnostic settings | `accounts/<account>/providers/Microsoft.Insights/diagnosticSettings` list, `api-version=2021-05-01-preview` | `management.azure.com` |
+   | Defender for AI settings | `accounts/<account>/defenderForAISettings` list, `api-version=2025-06-01` | `management.azure.com` |
 
    Management lists follow `nextLink`, only when it stays on `management.azure.com`. The agent list
    is paginated with `limit`, `after`, `has_more` and `last_id`. Only accounts of kind `AIServices`
@@ -65,6 +96,10 @@ prompt attacks and accepts shared keys.
    Tokens come from `DefaultAzureCredential`, with the scope `https://management.azure.com/.default`
    for management calls and `https://ai.azure.com/.default` for agent calls.
 2. **Agent.** The key is `<account>/<project>/<agent name>`, the node `agent/<key>`, the name the
+   agent's `name`. A live subscription names a project `<account>/<project>`, while Microsoft's
+   examples show `<project>` alone; both are read, and `<project>` is the name in the agent call
+   and the key. A project name whose first part is another account, or that has more parts, is
+   skipped with a gap. The identity is `instance_identity.principal_id`, else the system-assigned
    `identity.principalId` of the project, which prompt agents use. It becomes an `identity` node
    named by the principal id, which the agent `runs_as`. Without either, the gap `agent/<key>.identity`.
 3. **Model.** `definition.model` of the latest version: if it names a deployment of the same
@@ -72,7 +107,18 @@ prompt attacks and accepts shared keys.
    fields `users`, `inputs` and `guardrail` stay gaps.
 4. **Deployment.** Each `deployments` entry becomes `model/<account>/<deployment name>`, a
    `model_deployment` named by `properties.model.name`, else the deployment name.
+   `key_access_enabled` is `false` when `properties.disableLocalAuth` of the account is `true`, and
+   `true` when it is `false`, `null` or absent: only `true` turns keys off, and Azure's built-in
+   policy "Azure AI Services resources should have key access disabled" flags every account where
+   it is not `true`. A live account that never set it returned no value. Another value, or an
+   account without `properties`, leaves it unknown with the gap `<model>.key_access_enabled`.
+   `prompt_attack_filter` follows from its content filter policy (see 12).
 5. **Application.** One `ai_application` node `app/<account>` contains every agent of the account.
+6. **What is received but never kept.** Responses also carry endpoints, tags, locations, network
+   rule addresses and subnet ids, private endpoint connections, outbound settings, diagnostic
+   setting names and destinations, retention policies, instructions, tool configuration, server
+   URLs, headers, OAuth tokens, OpenAPI documents, function parameters, descriptions, version
+   history, sku, blocklists and role assignment descriptions. Only
    the fields named in this specification are copied; each response is dropped at once, never
    logged.
 7. **Failures.** Missing credentials, an unknown resource group and a response of `401` stop the
@@ -164,6 +210,49 @@ prompt attacks and accepts shared keys.
     highest level wins; an unknown access stays unknown unless another assignment gives `admin`.
     The reasons form the gap `identity/<id>.roles`, joined with `; `. A failed list gives that gap
     with the operation and the status, and no relationship.
+14. **Attributes.** A `model_deployment` gains three optional attributes. Each is unknown unless a
+    collector or a manifest states it, and a rule must treat unknown as unknown.
+
+    | Attribute | Values | Meaning |
+    |---|---|---|
+    | `network_exposure` | `public`, `restricted`, `private` | Who can reach the endpoint that serves the deployment. `public`: any address. `restricted`: only public address ranges or virtual networks that the configuration lists, and private endpoints. `private`: no public address, only private endpoints and services of the platform that the configuration trusts |
+    | `request_logging` | boolean | Whether the platform that serves the deployment records each request, with its time, operation and outcome, in a log that the team keeps |
+    | `threat_protection` | boolean | Whether a threat detection service outside the application inspects requests to the deployment and raises alerts on attacks such as jailbreaks and credential theft |
+
+    They join snapshot `schema_version` `0.8`, which no release has written yet (release 0.2.0
+    writes `0.7`), so the version does not rise again; the schema is regenerated.
+15. **Network exposure.** It is a setting of the account and applies to each of its deployments,
+    read from the account's `properties`:
+    - `publicNetworkAccess` `Disabled` gives `private`.
+    - `Enabled` with no `networkAcls`, or with `defaultAction` `Allow`, gives `public`.
+    - `Enabled` with `defaultAction` `Deny` gives `public` when an entry of `ipRules` covers every
+      address (a range of length `/0`), else `restricted` when `ipRules` or `virtualNetworkRules`
+      lists any entry, else `private`. The size of other ranges is not judged. `bypass`, which lets
+      trusted Azure services through, does not change the value.
+    - Anything else leaves it unknown with the gap `<model>.network_exposure`: no
+      `publicNetworkAccess`, another value, `networkAcls` without a known `defaultAction`, rules
+      that are not lists, or an IP rule that is not an address or range.
+16. **Request logging.** The collector lists the account's diagnostic settings. A setting logs
+    requests when one of its `logs` entries has `enabled` `true` and names the category
+    `RequestResponse` or the category group `allLogs`, and the setting names a destination:
+    `workspaceId`, `storageAccountId`, `eventHubAuthorizationRuleId` or `marketplacePartnerId`.
+    One such setting makes `request_logging` true for every deployment of the account. Otherwise
+    it is false, unless a setting enables another category group, whose categories are not read, or
+    enables `RequestResponse` without a destination named above; either leaves it unknown. A list
+    that could not be read leaves it unknown too. Unknown gives the gap `<model>.request_logging`.
+17. **Threat protection.** The collector lists the account's Defender for AI settings; Microsoft
+    describes their `state` as "Defender for AI protection is enabled on this resource". When every
+    listed setting is `Enabled`, `threat_protection` is true for a deployment whose
+    `properties.model.format` is `OpenAI`, and unknown for others, because Defender for AI Services
+    inspects Azure OpenAI models and a list of other models that is not checked. When every listed
+    setting is `Disabled`, it is false for every deployment. No setting, settings that disagree, a
+    state of another value or a list that could not be read leave it unknown. Unknown gives the gap
+    `<model>.threat_protection`.
+
+    The two lists of 16 and 17 are read only for an account that lists at least one deployment,
+    because they set nothing else. Like content filter policies, they do not count as a readable
+    resource kind of the account (see 7), and a failed list gives a gap with the scope
+    `azure/<account>/diagnosticSettings` or `azure/<account>/defenderForAISettings`.
 
 ## Threat model
 
@@ -174,12 +263,19 @@ the same checks as other collectors: ids are limited to a safe alphabet, names a
 output, and no value from a response appears in an error. The transport only issues `GET`, and it
 refuses a `nextLink` to another host so that a response cannot send the bearer token elsewhere. The
 role table is kept in code; a role that Microsoft changes later is evaluated by the old table until
+it is updated. Network rules carry addresses and subnet ids, and diagnostic settings carry the ids of
+workspaces, storage accounts and event hubs that hold logs; only whether they are present and the
+length of an address range are read, so none of them reaches the snapshot. A false `private`,
+`true` or `false` could make an endpoint look safer than it is, so every value that is not
+understood gives unknown. The threat model is updated.
 
 ## Acceptance criteria
 
 - [x] `collect azure` exists and states that it needs `wardscape[azure]`.
 - [x] Agents, deployments, identities and model links map as above, tested with fixtures built from
       the reference documentation.
+- [x] An account that leaves `disableLocalAuth` unset gives its deployments `key_access_enabled`
+      true, as in 4; a value of another type gives unknown and a gap.
 - [x] A canary placed in every dropped field never appears in the snapshot, an error or a gap.
 - [x] A denied or failed call gives a gap or exit code 2 as above, never an empty list that reads
       as none.
@@ -189,3 +285,9 @@ role table is kept in code; a role that Microsoft changes later is evaluated by 
 - [x] Role assignments give `has_role_on` with the access of the table, unknown access and a gap
       for anything else, as in 13.
 - [x] Content filter policies set `prompt_attack_filter` as in 12.
+- [x] `model_deployment` has the three attributes of 14, a manifest can state them, and the
+      snapshot schema lists them.
+- [x] Network settings, diagnostic settings and Defender for AI settings set them as in 15 to 17,
+      tested for each value, for unknown and for a list that could not be read.
+- [x] A canary placed in every dropped network, diagnostic and Defender field never appears in the
+      snapshot, an error or a gap.

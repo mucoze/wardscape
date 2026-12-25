@@ -12,6 +12,39 @@
         "endpoint": "https://CANARY-7b1e.cognitiveservices.azure.com/",
         "disableLocalAuth": true,
         "publicNetworkAccess": "Enabled",
+        "networkAcls": {
+          "defaultAction": "Deny",
+          "bypass": "AzureServices",
+          "ipRules": [{"value": "203.0.113.0/24"}],
+          "virtualNetworkRules": [
+            {
+              "id": "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/fleet-rg/providers/Microsoft.Network/virtualNetworks/CANARY-7b1e/subnets/agents",
+              "state": "Succeeded",
+              "ignoreMissingVnetServiceEndpoint": false
+            }
+          ]
+        },
+        "privateEndpointConnections": [
+          {
+            "id": "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/fleet-rg/providers/Microsoft.CognitiveServices/accounts/fleet-foundry/privateEndpointConnections/CANARY-7b1e",
+            "name": "CANARY-7b1e",
+            "type": "Microsoft.CognitiveServices/accounts/privateEndpointConnections",
+            "properties": {
+              "privateEndpoint": {"id": "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/fleet-rg/providers/Microsoft.Network/privateEndpoints/CANARY-7b1e"},
+              "privateLinkServiceConnectionState": {"status": "Approved", "description": "CANARY-7b1e", "actionsRequired": "None"},
+              "groupIds": ["account"]
+            }
+          }
+        ],
+        "restrictOutboundNetworkAccess": true,
+        "allowedFqdnList": ["CANARY-7b1e.example.com"],
+        "networkInjections": [
+          {
+            "scenario": "agent",
+            "subnetArmId": "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/fleet-rg/providers/Microsoft.Network/virtualNetworks/CANARY-7b1e/subnets/agent-subnet",
+            "useMicrosoftManagedNetwork": false
+          }
+        ],
         "provisioningState": "Succeeded"
       }
     }

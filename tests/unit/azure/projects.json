@@ -1,7 +1,7 @@
 {
   "value": [
     {
-      "name": "support",
+      "name": "fleet-foundry/support",
       "type": "Microsoft.CognitiveServices/accounts/projects",
       "identity": {"type": "SystemAssigned", "principalId": "bbbbbbbb-0000-0000-0000-000000000002"},
       "properties": {

@@ -1,9 +1,10 @@
 """Read Azure AI Foundry accounts, projects, deployments and agents from a resource group.
 
-Also reads the content filter policies of each account and the role assignments of the identities
-that agents run as. Every call is a read-only `GET`. Responses also carry endpoints, tags,
-networks, instructions, server URLs, headers and tokens; only the fields that the mapping needs are
-copied into records, and responses are never logged. azure-identity is an optional dependency and
+Also reads the content filter policies, network settings, diagnostic settings and Defender for AI
+settings of each account and the role assignments of the identities that agents run as. Every call
+is a read-only `GET`. Responses also carry endpoints, tags, network addresses, log destinations,
+instructions, server URLs, headers and tokens; only the fields that the mapping needs are copied
+into records, and responses are never logged. azure-identity is an optional dependency and
 is imported only by the transport that signs requests. The specification is
 docs/specs/azure-foundry-collector.md.
 """
@@ -19,6 +20,14 @@ from pydantic import ValidationError
 
 from wardscape.collectors.azure_definition import FIELDS, Definition, read_definition
 from wardscape.collectors.azure_roles import Grant, access_on, read_assignments
+from wardscape.collectors.azure_settings import (
+    DEFENDER_MODEL,
+    Reading,
+    defender_state,
+    key_access,
+    network_exposure,
+    request_logging,
+)
 from wardscape.collectors.base import CollectionError, describe_errors
 from wardscape.model.edges import Edge, EdgeKind
 from wardscape.model.nodes import (
@@ -34,6 +43,7 @@ from wardscape.model.nodes import (
     McpTransport,
     MemoryScope,
     ModelDeployment,
+    NetworkExposure,
     Node,
     Provenance,
     Tool,
@@ -48,6 +58,7 @@ MANAGEMENT_SCOPE = "https://management.azure.com/.default"
 FOUNDRY_SCOPE = "https://ai.azure.com/.default"
 ARM_VERSION = "2025-06-01"
 ROLES_VERSION = "2022-04-01"
+MONITOR_VERSION = "2021-05-01-preview"
 AGENTS_VERSION = "v1"
 _PAGE_SIZE = 100
 _TIMEOUT_SECONDS = 30
@@ -156,8 +167,9 @@ class FoundryAgent:
 class Deployment:
     key: str
     name: str
-    key_access_enabled: bool | None
     rai_policy: str | None = None
+    # Whether `properties.model.format` is OpenAI, the model family Defender for AI inspects.
+    azure_openai: bool = False
 
 
 # Whether a policy blocks prompt attacks, and why that is not known when it is None.
@@ -171,6 +183,11 @@ class Estate:
     deployments: tuple[Deployment, ...] = ()
     # The content filter policies of the account by name, or None if they could not be read.
     policies: Mapping[str, FilterState] | None = None
+    # Settings of the account that apply to each of its deployments (sections 4 and 15 to 17).
+    key_access: Reading[bool] = (None, None)
+    exposure: Reading[NetworkExposure] = (None, None)
+    logging: Reading[bool] = (None, None)
+    defender: Reading[bool] = (None, None)
 
 
 @dataclass(frozen=True)
@@ -223,14 +240,21 @@ class AzureFoundryCollector:
                 continue
             if item.get("kind") != "AIServices" or (self._accounts and name not in self._accounts):
                 continue
-            disabled = _object(item.get("properties")).get("disableLocalAuth")
-            reader = _AccountReader(
-                lister, f"{base}/{name}", name, disabled if isinstance(disabled, bool) else None
-            )
+            properties = _object(item.get("properties"))
+            reader = _AccountReader(lister, f"{base}/{name}", name)
             reader.read()
             readable += reader.readable
             estates.append(
-                Estate(name, tuple(reader.agents), tuple(reader.deployments), reader.policies)
+                Estate(
+                    name,
+                    tuple(reader.agents),
+                    tuple(reader.deployments),
+                    reader.policies,
+                    key_access=key_access(item.get("properties")),
+                    exposure=network_exposure(properties),
+                    logging=reader.logging,
+                    defender=reader.defender,
+                )
             )
         if estates and not readable:
             raise CollectionError("no resource kind could be read in any account")
@@ -339,17 +363,16 @@ class _Lister:
 
 
 class _AccountReader:
-    def __init__(
-        self, lister: _Lister, path: str, account: str, local_auth_disabled: bool | None
-    ) -> None:
+    def __init__(self, lister: _Lister, path: str, account: str) -> None:
         self.lister = lister
         self.path = path
         self.account = account
-        self.local_auth_disabled = local_auth_disabled
         self.readable = 0
         self.agents: list[FoundryAgent] = []
         self.deployments: list[Deployment] = []
         self.policies: dict[str, FilterState] | None = None
+        self.logging: Reading[bool] = (None, None)
+        self.defender: Reading[bool] = (None, None)
 
     def read(self) -> None:
         scope = f"azure/{self.account}"
@@ -370,6 +393,23 @@ class _AccountReader:
                 name = item.get("name")
                 if isinstance(name, str):
                     self.policies[name] = filter_state(_object(item.get("properties")))
+        # These settings only describe deployments, so an account without any needs neither call.
+        if self.deployments:
+            self.logging = request_logging(
+                self.lister.arm(
+                    f"{self.path}/providers/Microsoft.Insights/diagnosticSettings",
+                    "diagnosticSettings",
+                    f"{scope}/diagnosticSettings",
+                    {"api-version": MONITOR_VERSION},
+                )
+            )
+            self.defender = defender_state(
+                self.lister.arm(
+                    f"{self.path}/defenderForAISettings",
+                    "defenderForAISettings",
+                    f"{scope}/defenderForAISettings",
+                )
+            )
         projects = self.lister.arm(f"{self.path}/projects", "projects", f"{scope}/projects")
         if projects is not None:
             self.readable += 1
@@ -382,22 +422,22 @@ class _AccountReader:
             self.lister.gap(f"azure/{self.account}/deployments", ODD_NAME)
             return
         properties = _object(item.get("properties"))
-        label = _object(properties.get("model")).get("name")
+        model = _object(properties.get("model"))
+        label = model.get("name")
+        model_format = model.get("format")
         policy = properties.get("raiPolicyName")
         self.deployments.append(
             Deployment(
                 key=f"{self.account}/{name}",
                 name=label if isinstance(label, str) and label else name,
-                key_access_enabled=(
-                    None if self.local_auth_disabled is None else not self.local_auth_disabled
-                ),
                 rai_policy=policy if isinstance(policy, str) and policy else None,
+                azure_openai=isinstance(model_format, str) and model_format.casefold() == "openai",
             )
         )
 
     def project(self, item: dict[str, Any]) -> None:
-        name = item.get("name")
-        if not isinstance(name, str) or not _NAME.fullmatch(name):
+        name = _project_name(item.get("name"), self.account)
+        if name is None:
             self.lister.gap(f"azure/{self.account}/projects", ODD_NAME)
             return
         principal = _object(item.get("identity")).get("principalId")
@@ -434,6 +474,21 @@ class _AccountReader:
 
 def _object(value: object) -> dict[str, Any]:
     return cast(dict[str, Any], value) if isinstance(value, dict) else {}
+
+
+def _project_name(value: object, account: str) -> str | None:
+    """The name of a project of `account`, or None when it has another shape.
+
+    A live subscription names a project `<account>/<project>`, while Microsoft's REST examples show
+    `<project>` alone, so both are read. The agent endpoint and the ids take `<project>`. Azure
+    resource names ignore case, so the account part is compared without it.
+    """
+    if not isinstance(value, str):
+        return None
+    parent, slash, own = value.rpartition("/")
+    if slash and parent.casefold() != account.casefold():
+        return None
+    return own if _NAME.fullmatch(own) else None
 
 
 def _filter(filters: list[dict[str, Any]], name: str) -> bool | None:
@@ -562,19 +617,34 @@ class _Builder:
                 if agent.deployment == deployment.key and agent.definition.rai_policy is not None
             )
             blocks, reason = _combine(states)
+            keyed, key_reason = estate.key_access
+            exposure, exposure_reason = estate.exposure
+            logged, logging_reason = estate.logging
+            protected, protection_reason = estate.defender
+            if protected is True and not deployment.azure_openai:
+                protected, protection_reason = None, DEFENDER_MODEL
             model_id = self.add(
                 ModelDeployment(
                     id=f"model/{deployment.key}",
                     name=deployment.name,
                     provenance=provenance,
-                    key_access_enabled=deployment.key_access_enabled,
+                    key_access_enabled=keyed,
                     prompt_attack_filter=blocks,
+                    network_exposure=exposure,
+                    request_logging=logged,
+                    threat_protection=protected,
                 )
             )
             if reason is not None:
                 self.gap(model_id, "prompt_attack_filter", reason)
-            if deployment.key_access_enabled is None:
-                self.gap(model_id, "key_access_enabled", NOT_STATED)
+            for name, value, why in (
+                ("key_access_enabled", keyed, key_reason),
+                ("network_exposure", exposure, exposure_reason),
+                ("request_logging", logged, logging_reason),
+                ("threat_protection", protected, protection_reason),
+            ):
+                if value is None:
+                    self.gap(model_id, name, why or NOT_STATED)
         for agent in estate.agents:
             agent_id = self.add(
                 Agent(id=f"agent/{agent.key}", name=agent.name, provenance=provenance)

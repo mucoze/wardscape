@@ -8,6 +8,10 @@ for each interface is in [docs/versioning.md](docs/versioning.md).
 
 ### Added
 
+- `wardscape collect azure` also reads the network settings, Azure Monitor diagnostic settings and
+  Defender for AI settings of each Foundry account. They set three new attributes of its model
+  deployments: `network_exposure` (`public`, `restricted` or `private`), `request_logging` and
+  Network addresses, subnets and log destinations are never kept.
 - `wardscape collect vertex` also reads the Model Armor floor setting, the MCP servers and tools of Agent Registry, the project's allow policy with the permissions of its roles, and models that no endpoint serves. A floor setting that does not block prompt attacks marks deployed models as unfiltered, and project grants give identities a read, write or admin level on model deployments. The identity needs a custom role with seven read permissions, listed in the README.
 - `wardscape collect vertex` reads a standalone Memory Bank, a reasoning engine with a memory bank and no `spec`, as agent memory with no agent. A location's `memoryBanks` gap says that no call lists the banks that the engine list leaves out.
 - `wardscape bom` writes a CycloneDX 1.6 AI bill of materials of a manifest or snapshot: agents, models, tools, knowledge sources, data stores and agent memory as components, MCP servers as services, and their relationships as dependencies. See [the specification](docs/specs/cyclonedx-bom.md).
@@ -34,6 +38,10 @@ for each interface is in [docs/versioning.md](docs/versioning.md).
   code chooses its memory. Before, such agents read as agents without memory.
 
 - Snapshot `schema_version` is `0.8`. It adds `mcp_server` and `agent_memory` nodes, the
+  relationships `provides`, `delegates_to`, `reads_memory` and `writes_memory`, the edge
+  attribute `acts_with_caller_identity`, and the `model_deployment` attributes
+  `network_exposure`, `request_logging` and `threat_protection`. `approval` is also valid for
+  `delegates_to`. A tool built for `0.7` refuses a `0.8` snapshot, and the reverse.
 - The manifest accepts `mcp_servers` and `agent_memory` sections and the agent fields
   `delegates_to`, `reads_memory` and `writes_memory`.
 

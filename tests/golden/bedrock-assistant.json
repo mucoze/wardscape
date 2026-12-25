@@ -58,7 +58,10 @@
       "provenance": "declared",
       "kind": "model_deployment",
       "prompt_attack_filter": true,
-      "key_access_enabled": null
+      "key_access_enabled": null,
+      "network_exposure": null,
+      "request_logging": null,
+      "threat_protection": null
     },
     {
       "id": "model/ReportAssistant",
@@ -66,7 +69,10 @@
       "provenance": "declared",
       "kind": "model_deployment",
       "prompt_attack_filter": false,
-      "key_access_enabled": null
+      "key_access_enabled": null,
+      "network_exposure": null,
+      "request_logging": null,
+      "threat_protection": null
     },
     {
       "id": "store/ContractsBucket",
