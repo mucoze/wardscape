@@ -183,6 +183,7 @@ path rules report `unknown` until you state it.
 
 ### MCP servers, delegation and memory
 
+Four rules read these (see [Rules](#rules)). The manifest states them like this:
 
 ```yaml
 mcp_servers:
@@ -205,6 +206,9 @@ agent_memory:
     tenant_isolation: not_enforced
     retention_limited: true
 ```
+
+The two path rules follow `delegates_to`: what reaches one agent can steer the agents it delegates to,
+unless the delegation has `approval: human`.
 
 Everything left out is `unknown`. Unlike the other relationship fields of an agent, `delegates_to`,
 [mcp-delegation-memory.md](docs/specs/mcp-delegation-memory.md).
@@ -610,6 +614,10 @@ See [the specification](docs/specs/accepted-risks.md) and
 | `identity_with_excess_access` | high | Identities with roles that their agents do not use |
 | `irreversible_tool_without_approval` | high | Agents that can take an irreversible action, or run code, without human approval |
 | `tool_without_caller_authentication` | high | Tools that write to a business system or send to an outside recipient and take calls from anyone who can reach them, such as a gateway with no inbound authorizer |
+| `mcp_server_not_pinned` | high | MCP servers that another party controls, or of unknown origin, without a pinned version |
+| `delegation_without_caller_identity` | high | Delegations to an agent that works with its own identity, with no person approving each handover |
+| `memory_poisoned_by_untrusted_input` | high | Untrusted content that an agent writes to memory other runs read, when the memory does not keep it apart |
+| `memory_without_tenant_isolation` | high | Agent memory that can return another tenant's content |
 | `retrieval_without_tenant_isolation` | high | Retrieval that can return another tenant's content |
 | `unconfined_code_execution` | high | Tools that run code written by the model and can change any file or reach any host |
 | `agent_without_audit_logging` | medium | Agents whose tool calls are not logged |

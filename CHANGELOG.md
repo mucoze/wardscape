@@ -11,7 +11,17 @@ for each interface is in [docs/versioning.md](docs/versioning.md).
 - `wardscape bom` writes a CycloneDX 1.6 AI bill of materials of a manifest or snapshot: agents, models, tools, knowledge sources, data stores and agent memory as components, MCP servers as services, and their relationships as dependencies. See [the specification](docs/specs/cyclonedx-bom.md).
   `reads_memory`, `writes_memory` and `provides` to close the gaps it reports.
 
+- Four rules: `mcp_server_not_pinned`, `delegation_without_caller_identity`,
+  `memory_poisoned_by_untrusted_input` and `memory_without_tenant_isolation`. They are mapped to
+  the OWASP agentic risks ASI01, ASI03, ASI04, ASI06 and ASI07, the OWASP LLM list and the NIST AI
+  RMF. See [the specification](docs/specs/delegation-memory-rules.md).
+
 ### Changed
+
+- The two path rules follow `delegates_to` relationships, unless the delegation has
+  `approval: human`, so untrusted input that reaches one agent can now reach the tools of the
+  agents it delegates to. An agent whose delegation is a collection gap is counted as not judged by
+  the path rules.
 
 - Snapshot `schema_version` is `0.8`. It adds `mcp_server` and `agent_memory` nodes, the
 - The manifest accepts `mcp_servers` and `agent_memory` sections and the agent fields

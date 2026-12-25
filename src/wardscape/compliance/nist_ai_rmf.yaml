@@ -14,7 +14,11 @@ controls:
     title: Security and resilience evaluated
     rules:
       - agent_bypasses_user_permissions
+      - delegation_without_caller_identity
       - identity_with_excess_access
+      - mcp_server_not_pinned
+      - memory_poisoned_by_untrusted_input
+      - memory_without_tenant_isolation
       - model_without_prompt_attack_filter
       - retrieval_without_tenant_isolation
       - shared_key_access_enabled
@@ -32,6 +36,7 @@ controls:
     title: Privacy risk examined
     rules:
       - agent_bypasses_user_permissions
+      - memory_without_tenant_isolation
       - retrieval_without_tenant_isolation
       - untrusted_input_to_external_channel
   - id: MANAGE 4.1
@@ -52,6 +57,8 @@ controls:
   - id: AI 600-1 2.9
     title: Information Security
     rules:
+      - mcp_server_not_pinned
+      - memory_poisoned_by_untrusted_input
       - model_without_prompt_attack_filter
       - shared_key_access_enabled
       - tool_without_caller_authentication

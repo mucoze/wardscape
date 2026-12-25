@@ -1,0 +1,9 @@
+id: memory_without_tenant_isolation
+title: Agent memory must be limited to the tenant of the caller
+severity: high
+description: >-
+  An agent reads memory that holds content of several tenants, and nothing outside the model limits
+  what it reads to the caller. One tenant may receive what another tenant's run stored.
+remediation: >-
+  Derive the tenant from the authenticated session and apply it as a mandatory filter when memory is
+  read, or keep a separate memory for each tenant. Do not let the model set the filter.

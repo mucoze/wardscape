@@ -1,0 +1,10 @@
+id: delegation_without_caller_identity
+title: A delegated agent must act with the permissions of the user
+severity: high
+description: >-
+  An agent hands tasks to another agent that works with its own identity, and no person decides
+  each handover. The second agent can reach more than the user is allowed to, and a user can ask
+  the first agent to use that access for them.
+remediation: >-
+  Pass the caller's identity to the agent that receives the task and check its calls against the
+  user's permissions, or require a person to approve each delegation.

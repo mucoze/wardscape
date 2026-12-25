@@ -23,6 +23,7 @@ controls:
   - id: AML.T0051.001
     title: "LLM Prompt Injection: Indirect"
     rules:
+      - memory_poisoned_by_untrusted_input
       - untrusted_content_not_separated
       - untrusted_input_to_business_write
       - untrusted_input_to_external_channel

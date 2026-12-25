@@ -17,6 +17,8 @@ agents:
     users: [customer-staff]
     inputs: [ticket-text, inbound-email]
     knowledge: [solutions]
+    delegates_to: [{analysis-agent: {approval: none, acts_with_caller_identity: false}}]
+    reads_memory: [ticket-notes]
     tools:
       - {remediation-server: none}
       - {update-ticket: none}
@@ -30,6 +32,7 @@ agents:
     users: [desk-engineers]
     inputs: [ticket-text]
     knowledge: []
+    writes_memory: [ticket-notes]
     tools: [{update-ticket: none}]
     audit_logging: true
   analysis-agent:
@@ -47,6 +50,22 @@ models:
     name: Chat model
     prompt_attack_filter: false
     key_access_enabled: true
+
+mcp_servers:
+  remediation-mcp:
+    name: Remediation MCP server
+    origin: third_party
+    transport: remote
+    version_pinned: false
+    provides: [remediation-server]
+
+agent_memory:
+  ticket-notes:
+    name: Ticket notes memory
+    scope: shared
+    tenant_isolation: not_enforced
+    separates_untrusted_content: false
+    sensitivity: internal
 
 tools:
   remediation-server:

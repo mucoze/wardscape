@@ -9,9 +9,13 @@ import yaml
 from wardscape.checks.agent_bypasses_user_permissions import check as user_permissions
 from wardscape.checks.agent_without_audit_logging import check as audit_logging
 from wardscape.checks.base import Evaluate, Rule, RuleMetadata
+from wardscape.checks.delegation_without_caller_identity import check as delegation
 from wardscape.checks.identity_shared_between_agents import check as shared_identity
 from wardscape.checks.identity_with_excess_access import check as excess_access
 from wardscape.checks.irreversible_tool_without_approval import check as irreversible_tool
+from wardscape.checks.mcp_server_not_pinned import check as pinned_server
+from wardscape.checks.memory_poisoned_by_untrusted_input import check as memory_poisoning
+from wardscape.checks.memory_without_tenant_isolation import check as memory_tenants
 from wardscape.checks.model_without_prompt_attack_filter import check as attack_filter
 from wardscape.checks.retrieval_without_tenant_isolation import check as tenant_isolation
 from wardscape.checks.shared_key_access_enabled import check as key_access
@@ -30,6 +34,10 @@ _EVALUATORS: dict[str, Evaluate] = {
     "identity_shared_between_agents": shared_identity.evaluate,
     "identity_with_excess_access": excess_access.evaluate,
     "irreversible_tool_without_approval": irreversible_tool.evaluate,
+    "delegation_without_caller_identity": delegation.evaluate,
+    "mcp_server_not_pinned": pinned_server.evaluate,
+    "memory_poisoned_by_untrusted_input": memory_poisoning.evaluate,
+    "memory_without_tenant_isolation": memory_tenants.evaluate,
     "model_without_prompt_attack_filter": attack_filter.evaluate,
     "retrieval_without_tenant_isolation": tenant_isolation.evaluate,
     "shared_key_access_enabled": key_access.evaluate,

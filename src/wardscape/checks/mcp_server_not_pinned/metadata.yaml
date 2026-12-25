@@ -1,0 +1,10 @@
+id: mcp_server_not_pinned
+title: An MCP server that another party controls must be pinned to a version
+severity: high
+description: >-
+  An MCP server controlled by another party, or of unknown origin, is not fixed to an exact version
+  or digest. The party can change the tools it provides, their descriptions or their results
+  without anyone noticing, and the agents that use it follow the change.
+remediation: >-
+  Pin the server to an exact version or image digest, review each update before it is used, and
+  prefer a server that your organization controls.

@@ -8,7 +8,7 @@ from typing import Any
 import networkx as nx
 
 from wardscape.model.edges import Edge, EdgeKind
-from wardscape.model.nodes import Node
+from wardscape.model.nodes import Approval, Node
 from wardscape.model.snapshot import Snapshot
 
 # Content flows from the target of these relationships back to the source. An agent that
@@ -58,6 +58,10 @@ def build_graph(snapshot: Snapshot) -> SecurityGraph:
         if edge.kind in _REVERSED:
             influence.add_edge(edge.target, edge.source, provenance=edge.provenance)
         elif edge.kind in _FORWARD:
+            influence.add_edge(edge.source, edge.target, provenance=edge.provenance)
+        elif edge.kind is EdgeKind.DELEGATES_TO and edge.approval is not Approval.HUMAN:
+            # A person who decides each delegation stops what the first agent read from steering
+            # the second. A cycle between agents is harmless: shortest paths repeat no node.
             influence.add_edge(edge.source, edge.target, provenance=edge.provenance)
     return SecurityGraph(
         nodes=nodes,

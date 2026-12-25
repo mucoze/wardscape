@@ -3,7 +3,7 @@
   "tool_version": "0.2.0",
   "snapshot_source": "service-desk example (vulnerable)",
   "snapshot_collected_at": "2026-01-01T00:00:00Z",
-  "resource_count": 22,
+  "resource_count": 24,
   "gaps": [],
   "findings": [
     {
@@ -450,6 +450,47 @@
       "fingerprint": "6ebab6b94080efe09fb2b39862452049"
     },
     {
+      "rule_id": "delegation_without_caller_identity",
+      "title": "A delegated agent must act with the permissions of the user",
+      "status": "fail",
+      "severity": "high",
+      "resource_id": "agent/analysis-agent",
+      "message": "'Helpdesk agent' delegates to 'Analysis agent', which works with its own identity, not the user's permissions.",
+      "remediation": "Pass the caller's identity to the agent that receives the task and check its calls against the user's permissions, or require a person to approve each delegation.",
+      "references": [
+        "OWASP Top 10 for Agentic Applications ASI03: Identity and Privilege Abuse",
+        "OWASP Top 10 for Agentic Applications ASI07: Insecure Inter-Agent Communication",
+        "NIST AI RMF MEASURE 2.7: Security and resilience evaluated"
+      ],
+      "path": [
+        {
+          "node_id": "agent/helpdesk-agent",
+          "node_name": "Helpdesk agent",
+          "node_kind": "agent",
+          "node_provenance": "declared",
+          "link_provenance": null
+        },
+        {
+          "node_id": "agent/analysis-agent",
+          "node_name": "Analysis agent",
+          "node_kind": "agent",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        }
+      ],
+      "fixes": [
+        {
+          "node_id": "agent/analysis-agent",
+          "source": "agent/helpdesk-agent",
+          "attribute": "acts_with_caller_identity",
+          "value": true
+        }
+      ],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "8bc5ef28831bbbd05055e81ab9e50e40"
+    },
+    {
       "rule_id": "identity_with_excess_access",
       "title": "Identities must hold only the access their agents use",
       "status": "unknown",
@@ -576,6 +617,110 @@
       "evidence": [],
       "acceptance": null,
       "fingerprint": "d5eb23dedccb1faae06ac845ca36d399"
+    },
+    {
+      "rule_id": "mcp_server_not_pinned",
+      "title": "An MCP server that another party controls must be pinned to a version",
+      "status": "fail",
+      "severity": "high",
+      "resource_id": "mcp/remediation-mcp",
+      "message": "'Remediation MCP server', which a third party controls, can change its tools without notice because no version is pinned.",
+      "remediation": "Pin the server to an exact version or image digest, review each update before it is used, and prefer a server that your organization controls.",
+      "references": [
+        "OWASP Top 10 for Agentic Applications ASI04: Agentic Supply Chain Vulnerabilities",
+        "NIST AI RMF MEASURE 2.7: Security and resilience evaluated",
+        "NIST AI RMF AI 600-1 2.9: Information Security"
+      ],
+      "path": [],
+      "fixes": [
+        {
+          "node_id": "mcp/remediation-mcp",
+          "source": null,
+          "attribute": "version_pinned",
+          "value": true
+        }
+      ],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "ae688376799e8734969e60496534b723"
+    },
+    {
+      "rule_id": "memory_poisoned_by_untrusted_input",
+      "title": "Untrusted content must not enter memory that agents read later",
+      "status": "fail",
+      "severity": "high",
+      "resource_id": "memory/ticket-notes",
+      "message": "'Ticket text' can reach 'Ticket notes memory' through 'Triage agent', and it is read in later runs by 'Helpdesk agent', and the memory does not keep untrusted content apart.",
+      "remediation": "Keep content from untrusted inputs apart or labeled when it is written, and let agents that act on business systems read only memory that holds trusted content. Expire entries so that a poisoned one does not last.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM01:2025: Prompt Injection",
+        "OWASP Top 10 for Agentic Applications ASI01: Agent Goal Hijack",
+        "OWASP Top 10 for Agentic Applications ASI06: Memory & Context Poisoning",
+        "MITRE ATLAS AML.T0051.001: LLM Prompt Injection: Indirect",
+        "NIST AI RMF MEASURE 2.7: Security and resilience evaluated",
+        "NIST AI RMF AI 600-1 2.9: Information Security"
+      ],
+      "path": [
+        {
+          "node_id": "input/ticket-text",
+          "node_name": "Ticket text",
+          "node_kind": "external_input",
+          "node_provenance": "declared",
+          "link_provenance": null
+        },
+        {
+          "node_id": "agent/triage-agent",
+          "node_name": "Triage agent",
+          "node_kind": "agent",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        },
+        {
+          "node_id": "memory/ticket-notes",
+          "node_name": "Ticket notes memory",
+          "node_kind": "agent_memory",
+          "node_provenance": "declared",
+          "link_provenance": "declared"
+        }
+      ],
+      "fixes": [
+        {
+          "node_id": "memory/ticket-notes",
+          "source": null,
+          "attribute": "separates_untrusted_content",
+          "value": true
+        }
+      ],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "6dc100cd1639373a8e453413c12ff575"
+    },
+    {
+      "rule_id": "memory_without_tenant_isolation",
+      "title": "Agent memory must be limited to the tenant of the caller",
+      "status": "fail",
+      "severity": "high",
+      "resource_id": "memory/ticket-notes",
+      "message": "Reads of 'Ticket notes memory' are not limited to the caller's tenant.",
+      "remediation": "Derive the tenant from the authenticated session and apply it as a mandatory filter when memory is read, or keep a separate memory for each tenant. Do not let the model set the filter.",
+      "references": [
+        "OWASP Top 10 for LLM Applications LLM02:2025: Sensitive Information Disclosure",
+        "OWASP Top 10 for Agentic Applications ASI06: Memory & Context Poisoning",
+        "NIST AI RMF MEASURE 2.7: Security and resilience evaluated",
+        "NIST AI RMF MEASURE 2.10: Privacy risk examined"
+      ],
+      "path": [],
+      "fixes": [
+        {
+          "node_id": "memory/ticket-notes",
+          "source": null,
+          "attribute": "tenant_isolation",
+          "value": "enforced"
+        }
+      ],
+      "evidence": [],
+      "acceptance": null,
+      "fingerprint": "d95fdb0cb44d9d7260f505a0a84cbf7d"
     },
     {
       "rule_id": "retrieval_without_tenant_isolation",
@@ -1160,6 +1305,18 @@
     },
     {
       "fix": {
+        "node_id": "agent/analysis-agent",
+        "source": "agent/helpdesk-agent",
+        "attribute": "acts_with_caller_identity",
+        "value": true
+      },
+      "target": "Helpdesk agent \u2192 Analysis agent",
+      "resolves": [
+        "8bc5ef28831bbbd05055e81ab9e50e40"
+      ]
+    },
+    {
+      "fix": {
         "node_id": "index/solutions",
         "source": null,
         "attribute": "tenant_isolation",
@@ -1168,6 +1325,42 @@
       "target": "Shared solutions index",
       "resolves": [
         "a5d5bf6f98f088205c9e3db0b706a5e0"
+      ]
+    },
+    {
+      "fix": {
+        "node_id": "mcp/remediation-mcp",
+        "source": null,
+        "attribute": "version_pinned",
+        "value": true
+      },
+      "target": "Remediation MCP server",
+      "resolves": [
+        "ae688376799e8734969e60496534b723"
+      ]
+    },
+    {
+      "fix": {
+        "node_id": "memory/ticket-notes",
+        "source": null,
+        "attribute": "separates_untrusted_content",
+        "value": true
+      },
+      "target": "Ticket notes memory",
+      "resolves": [
+        "6dc100cd1639373a8e453413c12ff575"
+      ]
+    },
+    {
+      "fix": {
+        "node_id": "memory/ticket-notes",
+        "source": null,
+        "attribute": "tenant_isolation",
+        "value": "enforced"
+      },
+      "target": "Ticket notes memory",
+      "resolves": [
+        "d95fdb0cb44d9d7260f505a0a84cbf7d"
       ]
     },
     {

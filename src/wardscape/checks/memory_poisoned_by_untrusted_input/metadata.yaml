@@ -1,0 +1,11 @@
+id: memory_poisoned_by_untrusted_input
+title: Untrusted content must not enter memory that agents read later
+severity: high
+description: >-
+  An agent that handles content controlled by an outside party writes to memory that agents read in
+  later runs, and the memory does not keep that content apart. Instructions hidden in the content
+  stay in the memory and steer every run that reads it.
+remediation: >-
+  Keep content from untrusted inputs apart or labeled when it is written, and let agents that act on
+  business systems read only memory that holds trusted content. Expire entries so that a poisoned
+  one does not last.

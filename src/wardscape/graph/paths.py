@@ -12,12 +12,14 @@ from wardscape.model.edges import Edge, EdgeKind
 from wardscape.model.finding import PathStep
 from wardscape.model.nodes import (
     Agent,
+    AgentMemory,
     Approval,
     BusinessSystem,
     DataStore,
     ExternalDestination,
     ExternalInput,
     KnowledgeSource,
+    MemoryScope,
     Node,
     Provenance,
     Tool,
@@ -146,6 +148,58 @@ def _find_tool_paths[T](
                 yield ToolPath(source, agent, tool, target, approval, steps)
 
 
+@dataclass(frozen=True)
+class MemoryPath:
+    """A route from a source of content through a writing agent into memory that agents read."""
+
+    source: ExternalInput | Tool
+    writer: Agent
+    memory: AgentMemory
+    readers: tuple[Agent, ...]
+    steps: tuple[PathStep, ...]
+
+    @property
+    def source_trust(self) -> Trust | None:
+        if isinstance(self.source, ExternalInput):
+            return self.source.trust
+        return Trust.UNTRUSTED if self.source.origin in _UNTRUSTED_ORIGINS else None
+
+
+def find_memory_paths(graph: SecurityGraph) -> Iterator[MemoryPath]:
+    """Yield one shortest path per source, writing agent and memory that some agent reads.
+
+    Memory of a single session is left out: nothing a run writes there reaches another run.
+    """
+    for memory in graph.nodes_of(AgentMemory):
+        if memory.scope is MemoryScope.SESSION:
+            continue
+        readers = tuple(
+            reader
+            for edge in graph.incoming(memory.id, EdgeKind.READS_MEMORY)
+            if isinstance(reader := graph.nodes[edge.source], Agent)
+        )
+        if not readers:
+            continue
+        for write in graph.incoming(memory.id, EdgeKind.WRITES_MEMORY):
+            writer = graph.nodes[write.source]
+            if not isinstance(writer, Agent):
+                continue
+            last = step(memory, write.provenance)
+            for source in graph.nodes_of(ExternalInput):
+                reachable = _shortest_paths(graph, source.id)
+                if writer.id in reachable:
+                    steps = (*_to_steps(graph, reachable[writer.id]), last)
+                    yield MemoryPath(source, writer, memory, readers, steps)
+            for tool in graph.nodes_of(Tool):
+                if tool.origin in (ToolOrigin.APPLICATION, ToolOrigin.PLATFORM):
+                    continue
+                from_tool = _reachable_from_tool(graph, tool)
+                if writer.id in from_tool:
+                    node_ids, link = from_tool[writer.id]
+                    steps = (step(tool), *_to_steps(graph, node_ids, link), last)
+                    yield MemoryPath(tool, writer, memory, readers, steps)
+
+
 def _reachable_from_tool(
     graph: SecurityGraph, source: Tool
 ) -> dict[str, tuple[list[str], Provenance]]:
@@ -191,7 +245,7 @@ def step(node: Node, link: Provenance | None = None) -> PathStep:
 
 # Gap fields that leave an agent's own inputs or tool list unknown, and the fields of a tool that
 # leave what it writes or sends unknown.
-_AGENT_PATH_GAPS = ("inputs", "tools")
+_AGENT_PATH_GAPS = ("inputs", "tools", "delegates_to")
 _TOOL_PATH_GAPS = ("writes", "sends_to")
 
 

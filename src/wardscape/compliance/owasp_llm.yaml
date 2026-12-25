@@ -5,6 +5,7 @@ controls:
   - id: LLM01:2025
     title: Prompt Injection
     rules:
+      - memory_poisoned_by_untrusted_input
       - model_without_prompt_attack_filter
       - untrusted_content_not_separated
       - untrusted_input_to_business_write
@@ -13,6 +14,7 @@ controls:
     title: Sensitive Information Disclosure
     rules:
       - agent_bypasses_user_permissions
+      - memory_without_tenant_isolation
       - retrieval_without_tenant_isolation
       - untrusted_input_to_external_channel
   - id: LLM06:2025

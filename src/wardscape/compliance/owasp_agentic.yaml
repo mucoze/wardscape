@@ -6,6 +6,7 @@ controls:
   - id: ASI01
     title: Agent Goal Hijack
     rules:
+      - memory_poisoned_by_untrusted_input
       - model_without_prompt_attack_filter
       - untrusted_content_not_separated
       - untrusted_input_to_business_write
@@ -21,6 +22,7 @@ controls:
     title: Identity and Privilege Abuse
     rules:
       - agent_bypasses_user_permissions
+      - delegation_without_caller_identity
       - identity_shared_between_agents
       - identity_with_excess_access
       - shared_key_access_enabled
@@ -28,6 +30,7 @@ controls:
   - id: ASI04
     title: Agentic Supply Chain Vulnerabilities
     rules:
+      - mcp_server_not_pinned
       - untrusted_input_to_business_write
       - untrusted_input_to_external_channel
   - id: ASI05
@@ -37,10 +40,13 @@ controls:
   - id: ASI06
     title: Memory & Context Poisoning
     rules:
+      - memory_poisoned_by_untrusted_input
+      - memory_without_tenant_isolation
       - untrusted_content_not_separated
   - id: ASI07
     title: Insecure Inter-Agent Communication
-    rules: []
+    rules:
+      - delegation_without_caller_identity
   - id: ASI08
     title: Cascading Failures
     rules: []
