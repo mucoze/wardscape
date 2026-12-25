@@ -417,6 +417,13 @@ model.
 The tools, sub-agents, knowledge and model of an engine are chosen in its code, which is not read,
 so each is a gap that a manifest can fill. VPC Service Controls and the audit configuration of
 folders and the organization are not read.
+It is tested with responses written from Google's API documents. On Dec 24, 2026 it ran read-only
+against a real Google Cloud project, and no call was refused. The collector also has three changes: a
+Memory Bank without engine code, which was read as an agent, is now agent memory with no agent; the
+floor setting is read in every run, not only when an engine or a deployed model is found; and each
+MCP server has one gap for what its tools read, write and send instead of three gaps per tool. The
+network exposure and request logging of model deployments were added after the test and have not
+run against a real project. See the [specification](docs/specs/vertex-collector.md).
 
 ## Read Azure AI Foundry agents from a resource group
 
@@ -447,6 +454,10 @@ a destination (`request_logging`), and whether Defender for AI protection is on
 destinations are never kept. Built-in roles give
 read, write or admin access on deployments. What a hosted agent's code chooses, custom roles and
 anything else that is not mapped stays a gap that a manifest can fill. It is tested with responses
+written from Microsoft's reference documentation. On Dec 25, 2026 it ran read-only against a Foundry account, and no call was refused. The test
+led to two fixes: projects named `account/project` are read, and an account that leaves
+`disableLocalAuth` unset is read as accepting shared keys. See the
+[specification](docs/specs/azure-foundry-collector.md).
 
 ## Read Amazon Bedrock agents from an AWS account
 

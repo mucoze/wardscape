@@ -42,7 +42,15 @@ Work:
 
 Done when: each OWASP agentic risk has a rule, or a written reason that posture cannot see it.
 
+Status: complete on its finish condition. Each of the ten OWASP agentic risks has a rule or a
+written reason ([coverage](coverage.md)). Done: MCP servers, delegation and agent memory in the
+model; collection of MCP configurations, OpenAI Agents SDK and CrewAI code, Google Vertex AI and
+Azure AI Foundry, the last two tested with recorded responses; `wardscape bom`; four rules for
 delegation, memory and outside MCP servers, and three for the network exposure, request logging
+and threat protection of model deployments. Live read-only tests done against a Google Cloud
+project and an Azure AI Foundry account; the Azure test found that
+projects named `account/project` were skipped and that an account without `disableLocalAuth` left
+
 ## 3. Continuous posture
 
 Releases 0.6 to 0.9.

@@ -1,6 +1,9 @@
 # Coverage of the OWASP Top 10 for Agentic Applications
 
 For each risk in the [OWASP Top 10 for Agentic Applications (2026)](https://genai.owasp.org/), this
+page lists the rules that reach it, or a written reason that posture cannot see it. It is the
+exit check of [phase 2](roadmap.md#2-agents-everywhere): every risk needs a rule or a reason, and
+each of the ten has one.
 
 The mapping is in [`owasp_agentic.yaml`](../src/wardscape/compliance/owasp_agentic.yaml) and is a
 judgment, not a certification. A rule that reaches a risk lowers its likelihood or impact. It does
