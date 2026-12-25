@@ -6,7 +6,7 @@ can change. The direction is in the [vision](vision.md); each phase lists its op
 ## Where it stands
 
 Version 0.2.0 can describe an application in a manifest or read Bedrock agents from templates
-and from AWS, checked on one account. It finds attack paths and weak settings with thirteen rules,
+and from AWS, checked on one account. It finds attack paths and weak settings with twenty rules,
 ranks fixes, compares versions in CI, and reports as text, JSON, SARIF or HTML.
 
 What is missing is breadth and continuity: no history, no continuous scan, and collection covers
@@ -18,12 +18,11 @@ Release 0.2, alpha.
 
 Work:
 
-- Publish the repository
-- Enable private vulnerability reporting, which the security policy points to
-- Add a GitHub Action that runs `wardscape scan` in other projects' CI
+- Tag and publish release 0.2.0
 
-Done: the collector run on a sandbox AWS account, reading IAM permissions, logging and Bedrock
-AgentCore; accepted risks with an owner and an expiry; a stable JSON report format with a schema;
+Done: the published repository, private vulnerability reporting that the security policy points to,
+a GitHub Action that runs `wardscape scan` in other projects' CI; the collector run on a sandbox AWS
+account, reading IAM permissions, logging and Bedrock AgentCore; accepted risks with an owner and an expiry; a stable JSON report format with a schema;
 changelog, versioning policy and governance files; a release workflow that is prepared and not yet
 run; mappings of the rules to the OWASP agentic list, MITRE ATLAS and the NIST AI RMF ([coverage](coverage.md));
 Prowler results shown next to findings; reading Bedrock resources from CloudFormation

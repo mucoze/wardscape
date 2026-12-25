@@ -4,11 +4,15 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 and the package follows [Semantic Versioning](https://semver.org/). What a version change promises
 for each interface is in [docs/versioning.md](docs/versioning.md).
 
-## Unreleased
+## 0.2.0 - alpha
+
+The first release. It is an alpha: the command line, the snapshot and the report can still change
+in a minor release, after a deprecation as described in the versioning policy. The format versions
+are snapshot `schema_version` `0.8` and `report_version` `0.5`.
 
 ### Added
 
-- A GitHub composite action (`action.yml`) installs one pinned wardscape release with hash-pinned dependencies and runs `wardscape scan` on the listed files, with the usual scan options and optional SARIF output. See the README. It can run on GitHub only after the repository and the release are public.
+- A GitHub composite action (`action.yml`) installs wardscape from its own checkout with hash-pinned dependencies and runs `wardscape scan` on the listed files, with the usual scan options and optional SARIF output. See the README. It installs wardscape from the checkout of the tag you name in `uses:`, never from a package index, so there is no `version` input.
 - `wardscape mcp-tools --name NAME [--output DIR|FILE] -- COMMAND [ARGS...]` starts the one local MCP server that you type, asks it for its tool list over stdio and writes the file that `collect project --mcp-tools` reads, holding only tool names, `readOnlyHint` and `destructiveHint`. It never sends `tools/call` and stops the server's whole process group when it ends. `collect` and `scan` still start nothing. It needs Linux or macOS and refuses to run elsewhere. See [ADR 0014](docs/adr/0014-listing-tools-by-starting-a-server.md).
 - `wardscape collect project` reads LangChain and LangGraph. `create_agent` and `create_react_agent`
   give agents named by `name` or by the variable they are bound to. Their tools are `@tool` and plain
@@ -121,37 +125,6 @@ for each interface is in [docs/versioning.md](docs/versioning.md).
   `--fail-on-unknown` exits with 1 until it states them. They are mapped to the OWASP lists, MITRE ATLAS and the NIST AI RMF. See
   [the specification](docs/specs/deployment-exposure-rules.md).
 
-### Changed
-
-- The two path rules follow `delegates_to` relationships, unless the delegation has
-  `approval: human`, so untrusted input that reaches one agent can now reach the tools of the
-  agents it delegates to. An agent whose delegation is a collection gap is counted as not judged by
-  the path rules.
-- The Bedrock collectors report a supervisor agent's collaborators, and those of an AgentCore
-  runtime, as the gap `delegates_to` instead of `collaborators`. Such an agent is now counted as not
-  judged by the path rules, and a manifest that lists its `delegates_to` closes the gap.
-- The Bedrock collectors read an agent's memory configuration. Session summaries become agent
-  memory that the agent reads and writes, with a gap on its scope, so the memory rules judge it; a
-  configuration set at deployment or a memory type that is not mapped gives the gaps
-  `reads_memory` and `writes_memory`. Every AgentCore runtime has these two gaps too, because its
-  code chooses its memory. Before, such agents read as agents without memory.
-
-- Snapshot `schema_version` is `0.8`. It adds `mcp_server` and `agent_memory` nodes, the
-  relationships `provides`, `delegates_to`, `reads_memory` and `writes_memory`, the edge
-  attribute `acts_with_caller_identity`, and the `model_deployment` attributes
-  `network_exposure`, `request_logging` and `threat_protection`. `approval` is also valid for
-  `delegates_to`. A tool built for `0.7` refuses a `0.8` snapshot, and the reverse.
-- The manifest accepts `mcp_servers` and `agent_memory` sections and the agent fields
-  `delegates_to`, `reads_memory` and `writes_memory`.
-
-## 0.2.0 - alpha
-
-The first release. It is an alpha: the command line, the snapshot and the report can still change
-in a minor release, after a deprecation as described in the versioning policy. The format versions
-are snapshot `schema_version` `0.7` and `report_version` `0.5`.
-
-### Added
-
 - Thirteen rules that find attack paths from untrusted input to business systems and weak settings
   of agents, tools, knowledge sources and identities, with text, JSON, SARIF and HTML output, a
   ranked list of fixes and `diff` to compare two versions in CI.
@@ -190,6 +163,29 @@ are snapshot `schema_version` `0.7` and `report_version` `0.5`.
   architecture decision records.
 - A release workflow that checks and builds the package and publishes nothing.
 
+### Changed
+
+- The two path rules follow `delegates_to` relationships, unless the delegation has
+  `approval: human`, so untrusted input that reaches one agent can now reach the tools of the
+  agents it delegates to. An agent whose delegation is a collection gap is counted as not judged by
+  the path rules.
+- The Bedrock collectors report a supervisor agent's collaborators, and those of an AgentCore
+  runtime, as the gap `delegates_to` instead of `collaborators`. Such an agent is now counted as not
+  judged by the path rules, and a manifest that lists its `delegates_to` closes the gap.
+- The Bedrock collectors read an agent's memory configuration. Session summaries become agent
+  memory that the agent reads and writes, with a gap on its scope, so the memory rules judge it; a
+  configuration set at deployment or a memory type that is not mapped gives the gaps
+  `reads_memory` and `writes_memory`. Every AgentCore runtime has these two gaps too, because its
+  code chooses its memory. Before, such agents read as agents without memory.
+
+- Snapshot `schema_version` `0.8` has `mcp_server` and `agent_memory` nodes, the
+  relationships `provides`, `delegates_to`, `reads_memory` and `writes_memory`, the edge
+  attribute `acts_with_caller_identity`, and the `model_deployment` attributes
+  `network_exposure`, `request_logging` and `threat_protection`. `approval` is also valid for
+  `delegates_to`.
+- The manifest accepts `mcp_servers` and `agent_memory` sections and the agent fields
+  `delegates_to`, `reads_memory` and `writes_memory`.
+
 ### Known limits
 
 - The account collector was run on one sandbox account in one region and matched an AWS CLI count
@@ -200,7 +196,12 @@ are snapshot `schema_version` `0.7` and `report_version` `0.5`.
   authenticates (`AUTHENTICATE_ONLY`) leaves `caller_authentication` unknown.
 - Service control policies, session policies and bucket and key policies are not read. Function
   policies are read from an account and, as `AWS::Lambda::Permission`, from a template.
-- Collection covers Amazon Bedrock and Bedrock AgentCore only.
+- Collection covers Amazon Bedrock and Bedrock AgentCore, Google Vertex AI, Azure AI Foundry, MCP
+  configuration files and the source of the agent frameworks named above. The Google Cloud and Azure
+  collectors were each run on one account and are otherwise tested with recorded responses. The
+  framework readers parse code without running it, so a tool list or a setting that the code
+  computes becomes a gap.
+- The GitHub Action has been run only through its tests, not yet on a GitHub runner.
 
 ### Deprecations and removals
 
