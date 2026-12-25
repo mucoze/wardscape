@@ -229,6 +229,23 @@ $ uv run wardscape scan snapshot.json
 ```
 
 It reads `.mcp.json`, `mcp.json` and `claude_desktop_config.json` (the entries of `mcpServers` or
+To save a list from a local server, name the server and give its command after `--`:
+
+```console
+$ mkdir -p mcp-tools
+$ uv run wardscape mcp-tools --name tickets -o mcp-tools -- uvx some-mcp-server
+```
+
+This is the one command that starts a program: the server you typed, with your environment and
+rights. It sends only `server/discover` or `initialize` and `tools/list`, never `tools/call`, and
+stops the server afterwards, also when it ends by Ctrl-C, SIGTERM or SIGHUP. `-o` takes an
+existing folder, which gets `tickets.json` (the file name that `--mcp-tools` looks for), or a file
+path; a path that is not an existing folder is taken as a file name. It needs Linux or macOS.
+`collect` and `scan` never start anything. Remote servers are not
+reached; save their list with a client that handles their sign-in.
+
+The specification is [mcp-server-tools.md](docs/specs/mcp-server-tools.md) and the decision is
+[ADR 0014](docs/adr/0014-listing-tools-by-starting-a-server.md).
 
 ## Read Amazon Bedrock resources from CloudFormation
 

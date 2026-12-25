@@ -8,6 +8,7 @@ for each interface is in [docs/versioning.md](docs/versioning.md).
 
 ### Added
 
+- `wardscape mcp-tools --name NAME [--output DIR|FILE] -- COMMAND [ARGS...]` starts the one local MCP server that you type, asks it for its tool list over stdio and writes the file that `collect project --mcp-tools` reads, holding only tool names, `readOnlyHint` and `destructiveHint`. It never sends `tools/call` and stops the server's whole process group when it ends. `collect` and `scan` still start nothing. It needs Linux or macOS and refuses to run elsewhere. See [ADR 0014](docs/adr/0014-listing-tools-by-starting-a-server.md).
 - `wardscape collect azure` also reads the network settings, Azure Monitor diagnostic settings and
   Defender for AI settings of each Foundry account. They set three new attributes of its model
   deployments: `network_exposure` (`public`, `restricted` or `private`), `request_logging` and

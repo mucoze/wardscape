@@ -1,6 +1,7 @@
 """Command-line interface."""
 
 import json
+import re
 from collections.abc import Callable
 from datetime import date
 from enum import StrEnum
@@ -26,6 +27,7 @@ from wardscape.collectors.supplement import supplement
 from wardscape.collectors.vertex import VertexCollector
 from wardscape.diff import Diff, compare
 from wardscape.engine import Report, analyze
+from wardscape.mcp_client import list_tools
 from wardscape.model.acceptance import Acceptance
 from wardscape.model.finding import Severity
 from wardscape.model.snapshot import Snapshot
@@ -242,6 +244,60 @@ def collect_project(
     Exits with 2 if a path cannot be read. A file that cannot be understood becomes a gap.
     """
     _collect(lambda: ProjectCollector(paths), manifest, output)
+
+
+_SERVER_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._-]{0,99}")
+
+
+@app.command("mcp-tools")
+def mcp_tools(
+    name: Annotated[
+        str,
+        typer.Option(help="The server's name as the configuration or the code writes it."),
+    ],
+    command: Annotated[
+        list[str],
+        typer.Argument(help="The server's command and arguments, after --.", show_default=False),
+    ],
+    output: Annotated[
+        Path | None,
+        typer.Option(
+            "--output",
+            "-o",
+            help=(
+                "A directory for DIR/NAME.json, which --mcp-tools reads, or a file path. "
+                "Default: print the list."
+            ),
+        ),
+    ] = None,
+) -> None:
+    """Start the one local MCP server that COMMAND names and save its tool list.
+
+    Only tool names, readOnlyHint and destructiveHint are kept, in the file that
+    `collect project --mcp-tools` reads. The server runs with your environment and your rights,
+    asked only for `tools/list`, and is stopped afterwards. Remote servers are not reached.
+    Needs Linux or macOS.
+    Exits with 2 if the list cannot be read, and writes nothing then.
+    """
+    if _SERVER_NAME.fullmatch(name) is None:
+        typer.echo(
+            "error: --name must be a file name of letters, digits, '.', '_' and '-'", err=True
+        )
+        raise typer.Exit(2)
+    try:
+        tools = list_tools(command)
+    except CollectionError as error:
+        typer.echo(f"error: {sanitize(str(error))}", err=True)
+        raise typer.Exit(2) from error
+    except KeyboardInterrupt as error:
+        typer.echo("error: interrupted; the server was stopped", err=True)
+        raise typer.Exit(130) from error
+    content = json.dumps({"tools": tools}, indent=2, ensure_ascii=True)
+    if output is None:
+        typer.echo(content)
+    else:
+        target = output / f"{name}.json" if output.is_dir() else output
+        target.write_text(f"{content}\n", encoding="utf-8")
 
 
 @collect_app.command("bedrock")
