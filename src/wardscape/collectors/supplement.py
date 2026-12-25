@@ -60,6 +60,7 @@ def supplement(collected: Snapshot, manifest: Snapshot) -> Snapshot:
     collected_gaps = {gap.scope for gap in collected.gaps}
     runs_as = {edge.source for edge in manifest.edges if edge.kind is EdgeKind.RUNS_AS}
     invoked = {edge.target for edge in manifest.edges if edge.kind is EdgeKind.CAN_INVOKE}
+    linked = {(edge.source, edge.kind.value) for edge in manifest.edges}
     tool_call_gaps: list[CollectionGap] = []
     for gap in collected.gaps:
         node_id, _, field = gap.scope.rpartition(".")
@@ -71,7 +72,7 @@ def supplement(collected: Snapshot, manifest: Snapshot) -> Snapshot:
         if field == "callers" and node_id in invoked:
             continue
         described = manifest_nodes.get(node_id)
-        if described is not None and _states(described, field, manifest_gaps, runs_as):
+        if described is not None and _states(described, field, manifest_gaps, runs_as, linked):
             continue
         _add(gaps, gap)
     for gap in manifest.gaps:
@@ -114,7 +115,13 @@ def _reject_missing_region(collected: Snapshot, node_id: str) -> None:
         )
 
 
-def _states(described: Node, field: str, manifest_gaps: set[str], runs_as: set[str]) -> bool:
+def _states(
+    described: Node,
+    field: str,
+    manifest_gaps: set[str],
+    runs_as: set[str],
+    linked: set[tuple[str, str]],
+) -> bool:
     """Whether the manifest entry for a resource states one of its attributes or relationships."""
     node_id = described.id
     if field in type(described).model_fields and field not in _NODE_IDENTITY:
@@ -123,7 +130,9 @@ def _states(described: Node, field: str, manifest_gaps: set[str], runs_as: set[s
     if field in REQUIRED_FIELDS.get(prefix, frozenset()):
         return f"{node_id}.{field}" not in manifest_gaps
     # A tool may leave its identity out, so only a named identity states it.
-    return field == "identity" and node_id in runs_as
+    # Delegation, memory and the tools of a server are optional in a manifest, so only a
+    # relationship that it lists states them.
+    return (field == "identity" and node_id in runs_as) or (node_id, field) in linked
 
 
 def _combine[Item: BaseModel](

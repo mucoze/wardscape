@@ -207,6 +207,19 @@ agent_memory:
 ```
 
 Everything left out is `unknown`. Unlike the other relationship fields of an agent, `delegates_to`,
+[mcp-delegation-memory.md](docs/specs/mcp-delegation-memory.md).
+
+## Read MCP servers and agent code from files
+
+`collect project` reads local files and makes no network connection. It never imports or runs the
+code it reads, and it keeps no URL, header, environment variable, argument, prompt or description:
+
+```console
+$ uv run wardscape collect project examples/support-agents -o snapshot.json
+$ uv run wardscape scan snapshot.json
+```
+
+It reads `.mcp.json`, `mcp.json` and `claude_desktop_config.json` (the entries of `mcpServers` or
 
 ## Read Amazon Bedrock resources from CloudFormation
 

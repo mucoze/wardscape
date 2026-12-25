@@ -9,6 +9,7 @@ for each interface is in [docs/versioning.md](docs/versioning.md).
 ### Added
 
 - `wardscape bom` writes a CycloneDX 1.6 AI bill of materials of a manifest or snapshot: agents, models, tools, knowledge sources, data stores and agent memory as components, MCP servers as services, and their relationships as dependencies. See [the specification](docs/specs/cyclonedx-bom.md).
+  `reads_memory`, `writes_memory` and `provides` to close the gaps it reports.
 
 ### Changed
 

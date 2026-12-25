@@ -1,6 +1,7 @@
 # Threat model
 
 Scope: the command-line tool and its release pipeline as they exist today, including the collector that reads Amazon
+Bedrock and AgentCore from an AWS account and the collector that reads MCP configuration files and agent
 
 ## Assets
 

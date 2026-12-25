@@ -19,6 +19,7 @@ from wardscape.collectors.cloudformation import CloudFormationCollector
 from wardscape.collectors.evidence import load_evidence
 from wardscape.collectors.fixture import FixtureCollector
 from wardscape.collectors.manifest import ManifestCollector
+from wardscape.collectors.project import ProjectCollector
 from wardscape.collectors.prowler import load_prowler
 from wardscape.collectors.supplement import supplement
 from wardscape.diff import Diff, compare
@@ -221,6 +222,24 @@ def collect_cloudformation(
 ) -> None:
     """Read Amazon Bedrock resources from a template. Exits with 2 if a file cannot be read."""
     _collect(lambda: CloudFormationCollector(template), manifest, output)
+
+
+@collect_app.command("project")
+def collect_project(
+    paths: Annotated[
+        list[Path],
+        typer.Argument(
+            help="Directories, MCP configuration files (.json) and Python files of agents."
+        ),
+    ],
+    output: _Output = None,
+    manifest: _Manifest = None,
+) -> None:
+    """Read MCP servers and OpenAI Agents SDK or CrewAI agents from files. Nothing is run.
+
+    Exits with 2 if a path cannot be read. A file that cannot be understood becomes a gap.
+    """
+    _collect(lambda: ProjectCollector(paths), manifest, output)
 
 
 @collect_app.command("bedrock")
