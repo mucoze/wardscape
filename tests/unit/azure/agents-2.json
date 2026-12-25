@@ -1,0 +1,88 @@
+{
+  "data": [
+    {
+      "id": "prompt-agent",
+      "object": "agent",
+      "name": "prompt-agent",
+      "versions": {
+        "latest": {
+          "version": "1",
+          "definition": {
+            "kind": "prompt",
+            "model": "mini",
+            "instructions": "CANARY-7b1e",
+            "tools": [
+              {
+                "type": "mcp",
+                "server_label": "github",
+                "server_url": "https://CANARY-7b1e.example/mcp",
+                "server_description": "CANARY-7b1e",
+                "authorization": "CANARY-7b1e-token",
+                "headers": {"X-Api-Key": "CANARY-7b1e"},
+                "allowed_tools": ["search_issues", "create_issue"],
+                "require_approval": {"never": {"tool_names": ["search_issues"]}},
+                "project_connection_id": "CANARY-7b1e-connection"
+              },
+              {
+                "type": "function",
+                "name": "lookup_order",
+                "description": "CANARY-7b1e",
+                "parameters": {"type": "object", "properties": {"order_id": {"type": "string", "description": "CANARY-7b1e"}}},
+                "strict": true
+              },
+              {
+                "type": "openapi",
+                "openapi": {
+                  "name": "weather",
+                  "description": "CANARY-7b1e",
+                  "spec": {"openapi": "3.0.0", "servers": [{"url": "https://CANARY-7b1e.example"}]},
+                  "auth": {"type": "anonymous"}
+                }
+              },
+              {"type": "code_interpreter", "container": {"type": "auto", "file_ids": ["CANARY-7b1e"]}},
+              {"type": "file_search", "vector_store_ids": ["vs_policies"], "filters": {"type": "eq", "key": "CANARY-7b1e", "value": "x"}},
+              {
+                "type": "azure_ai_search",
+                "azure_ai_search": {
+                  "indexes": [
+                    {
+                      "project_connection_id": "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/fleet-rg/providers/Microsoft.CognitiveServices/accounts/fleet-foundry/projects/support/connections/search-main",
+                      "index_name": "handbook",
+                      "query_type": "semantic",
+                      "filter": "CANARY-7b1e"
+                    }
+                  ]
+                }
+              },
+              {"type": "memory_search_preview", "memory_store_name": "support-memory", "scope": "{{$userId}}", "update_delay": 60}
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "unknown-model-agent",
+      "versions": {
+        "latest": {
+          "definition": {
+            "kind": "prompt",
+            "model": "deleted-deployment",
+            "tools": [
+              {"type": "bing_grounding", "bing_grounding": {"search_configurations": [{"project_connection_id": "CANARY-7b1e", "count": 5}]}},
+              {"type": "mcp", "server_label": "docs", "server_url": "https://CANARY-7b1e.example/docs", "require_approval": "never"},
+              {"type": "memory_search_preview", "memory_store_name": "team-notes", "scope": "fleet-support"},
+              {"type": "a2a_preview", "base_url": "https://CANARY-7b1e.example/agent", "project_connection_id": "CANARY-7b1e"},
+              {"type": "image_generation", "quality": "high"},
+              {"type": "sharepoint_grounding_preview", "sharepoint_grounding_preview": {"project_connections": [{"project_connection_id": "CANARY-7b1e"}]}}
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "bad name!",
+      "versions": {"latest": {"definition": {"kind": "prompt", "model": "mini"}}}
+    }
+  ],
+  "has_more": false
+}

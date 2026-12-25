@@ -1,0 +1,46 @@
+{
+  "value": [
+    {
+      "id": "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/fleet-rg/providers/Microsoft.CognitiveServices/accounts/fleet-foundry/raiPolicies/shields-on",
+      "name": "shields-on",
+      "type": "Microsoft.CognitiveServices/accounts/raiPolicies",
+      "properties": {
+        "type": "UserManaged",
+        "mode": "Blocking",
+        "basePolicyName": "Microsoft.DefaultV2",
+        "contentFilters": [
+          {"name": "Hate", "blocking": true, "enabled": true, "severityThreshold": "Medium", "source": "Prompt"},
+          {"name": "Jailbreak", "blocking": true, "enabled": true, "source": "Prompt"},
+          {"name": "Indirect Attack", "blocking": true, "enabled": true, "source": "Prompt"},
+          {"name": "Protected Material Text", "blocking": true, "enabled": true, "source": "Completion"}
+        ],
+        "customBlocklists": [{"blocklistName": "CANARY-7b1e", "blocking": true, "source": "Prompt"}]
+      }
+    },
+    {
+      "name": "Microsoft.DefaultV2",
+      "type": "Microsoft.CognitiveServices/accounts/raiPolicies",
+      "properties": {
+        "type": "SystemManaged",
+        "mode": "Blocking",
+        "contentFilters": [
+          {"name": "Jailbreak", "blocking": true, "enabled": true, "source": "Prompt"},
+          {"name": "Protected Material Code", "blocking": false, "enabled": true, "source": "Completion"}
+        ]
+      }
+    },
+    {
+      "name": "annotate-only",
+      "type": "Microsoft.CognitiveServices/accounts/raiPolicies",
+      "properties": {
+        "type": "UserManaged",
+        "mode": "Asynchronous_filter",
+        "basePolicyName": "Microsoft.DefaultV2",
+        "contentFilters": [
+          {"name": "Jailbreak", "blocking": false, "enabled": true, "source": "Prompt"},
+          {"name": "Indirect Attack", "blocking": true, "enabled": true, "source": "Prompt"}
+        ]
+      }
+    }
+  ]
+}

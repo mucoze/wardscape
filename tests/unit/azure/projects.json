@@ -1,0 +1,18 @@
+{
+  "value": [
+    {
+      "name": "support",
+      "type": "Microsoft.CognitiveServices/accounts/projects",
+      "identity": {"type": "SystemAssigned", "principalId": "bbbbbbbb-0000-0000-0000-000000000002"},
+      "properties": {
+        "displayName": "CANARY-7b1e project",
+        "endpoints": {"AI Foundry API": "https://CANARY-7b1e.services.ai.azure.com/api/projects/support"},
+        "provisioningState": "Succeeded"
+      }
+    },
+    {
+      "name": "bare",
+      "properties": {"provisioningState": "Succeeded"}
+    }
+  ]
+}

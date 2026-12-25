@@ -13,6 +13,7 @@ from wardscape import __version__
 from wardscape.accept import apply_acceptances
 from wardscape.checks.registry import load_rules
 from wardscape.collectors.acceptance import load_acceptances
+from wardscape.collectors.azure import AzureFoundryCollector
 from wardscape.collectors.base import CollectionError, Collector
 from wardscape.collectors.bedrock_account import BedrockAccountCollector
 from wardscape.collectors.cloudformation import CloudFormationCollector
@@ -281,6 +282,31 @@ def collect_vertex(
     read in one location becomes a gap.
     """
     _collect(lambda: VertexCollector(project, location), manifest, output)
+
+
+@collect_app.command("azure")
+def collect_azure(
+    subscription: Annotated[str, typer.Option(help="Azure subscription id (a GUID) to read.")],
+    resource_group: Annotated[str, typer.Option(help="Resource group that holds the accounts.")],
+    account: Annotated[
+        list[str] | None,
+        typer.Option(help="Foundry account to read. Repeat for several; default is all."),
+    ] = None,
+    output: _Output = None,
+    manifest: _Manifest = None,
+) -> None:
+    r"""Read Azure AI Foundry agents, deployments and the roles of agents from a resource group.
+
+    Only read-only calls are made. Needs wardscape\[azure]. Uses the default Azure credential
+    chain. Exits with 2 if azure-identity is missing, the credentials do not work, the accounts
+    cannot be listed, no resource kind can be read or a file cannot be read. A resource kind that
+    cannot be read for one account, or the role assignments of one identity, become a gap.
+    """
+    _collect(
+        lambda: AzureFoundryCollector(subscription, resource_group, account or ()),
+        manifest,
+        output,
+    )
 
 
 class SchemaKind(StrEnum):

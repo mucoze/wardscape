@@ -1,0 +1,27 @@
+{
+  "value": [
+    {
+      "name": "gpt4o-main",
+      "type": "Microsoft.CognitiveServices/accounts/deployments",
+      "sku": {"name": "GlobalStandard", "capacity": 50},
+      "properties": {
+        "model": {"format": "OpenAI", "name": "gpt-4o", "version": "2024-11-20", "publisher": "CANARY-7b1e"},
+        "raiPolicyName": "shields-on",
+        "versionUpgradeOption": "OnceNewDefaultVersionAvailable",
+        "provisioningState": "Succeeded"
+      }
+    },
+    {
+      "name": "mini",
+      "properties": {
+        "model": {"format": "OpenAI", "name": "gpt-4o-mini", "version": "2024-07-18"},
+        "raiPolicyName": "Microsoft.DefaultV2",
+        "provisioningState": "Succeeded"
+      }
+    },
+    {
+      "name": "no model block",
+      "properties": {}
+    }
+  ]
+}

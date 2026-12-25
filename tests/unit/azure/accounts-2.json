@@ -1,0 +1,22 @@
+{
+  "value": [
+    {
+      "name": "legacy-openai",
+      "type": "Microsoft.CognitiveServices/accounts",
+      "kind": "OpenAI",
+      "properties": {"disableLocalAuth": false}
+    },
+    {
+      "name": "open-foundry",
+      "type": "Microsoft.CognitiveServices/accounts",
+      "kind": "AIServices",
+      "properties": {"disableLocalAuth": false}
+    },
+    {
+      "name": "unstated-foundry",
+      "type": "Microsoft.CognitiveServices/accounts",
+      "kind": "AIServices",
+      "properties": {}
+    }
+  ]
+}

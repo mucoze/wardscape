@@ -1,0 +1,27 @@
+{
+  "value": [
+    {
+      "id": "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/fleet-rg/providers/Microsoft.CognitiveServices/accounts/fleet-foundry/deployments/gpt4o-main/providers/Microsoft.Authorization/roleAssignments/22222222-0000-0000-0000-000000000001",
+      "name": "22222222-0000-0000-0000-000000000001",
+      "type": "Microsoft.Authorization/roleAssignments",
+      "properties": {
+        "roleDefinitionId": "/subscriptions/00000000-1111-2222-3333-444444444444/providers/Microsoft.Authorization/roleDefinitions/5e0bd9bd-7b93-4f28-af87-19fc36ad61bd",
+        "principalId": "cccccccc-0000-0000-0000-000000000003",
+        "principalType": "AgentServicePrincipal",
+        "scope": "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/fleet-rg/providers/Microsoft.CognitiveServices/accounts/fleet-foundry/deployments/gpt4o-main"
+      }
+    },
+    {
+      "id": "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/fleet-rg/providers/Microsoft.CognitiveServices/accounts/open-foundry/providers/Microsoft.Authorization/roleAssignments/22222222-0000-0000-0000-000000000002",
+      "name": "22222222-0000-0000-0000-000000000002",
+      "type": "Microsoft.Authorization/roleAssignments",
+      "properties": {
+        "roleDefinitionId": "/subscriptions/00000000-1111-2222-3333-444444444444/providers/Microsoft.Authorization/roleDefinitions/99999999-0000-0000-0000-000000000009",
+        "principalId": "cccccccc-0000-0000-0000-000000000003",
+        "principalType": "AgentServicePrincipal",
+        "scope": "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/fleet-rg/providers/Microsoft.CognitiveServices/accounts/open-foundry",
+        "description": "CANARY-7b1e"
+      }
+    }
+  ]
+}

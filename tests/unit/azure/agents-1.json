@@ -1,0 +1,27 @@
+{
+  "data": [
+    {
+      "id": "Hosted-Agent",
+      "object": "agent",
+      "name": "hosted-agent",
+      "instance_identity": {"principal_id": "cccccccc-0000-0000-0000-000000000003", "client_id": "CANARY-7b1e"},
+      "versions": {
+        "latest": {
+          "object": "agent.version",
+          "version": "3",
+          "status": "active",
+          "definition": {
+            "kind": "hosted",
+            "model": "gpt4o-main",
+            "instructions": "CANARY-7b1e instructions",
+            "tools": [{"type": "mcp", "server_url": "https://CANARY-7b1e.example/mcp"}],
+            "environment_variables": {"API_KEY": "CANARY-7b1e"}
+          }
+        }
+      }
+    }
+  ],
+  "first_id": "Hosted-Agent",
+  "last_id": "Hosted-Agent",
+  "has_more": true
+}

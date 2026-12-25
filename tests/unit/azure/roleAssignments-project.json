@@ -1,0 +1,42 @@
+{
+  "value": [
+    {
+      "id": "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/fleet-rg/providers/Microsoft.CognitiveServices/accounts/fleet-foundry/providers/Microsoft.Authorization/roleAssignments/11111111-0000-0000-0000-000000000001",
+      "name": "11111111-0000-0000-0000-000000000001",
+      "type": "Microsoft.Authorization/roleAssignments",
+      "properties": {
+        "roleDefinitionId": "/subscriptions/00000000-1111-2222-3333-444444444444/providers/Microsoft.Authorization/roleDefinitions/5e0bd9bd-7b93-4f28-af87-19fc36ad61bd",
+        "principalId": "bbbbbbbb-0000-0000-0000-000000000002",
+        "principalType": "ServicePrincipal",
+        "scope": "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/fleet-rg/providers/Microsoft.CognitiveServices/accounts/fleet-foundry",
+        "condition": null,
+        "conditionVersion": null,
+        "description": "CANARY-7b1e",
+        "createdBy": "CANARY-7b1e",
+        "updatedBy": "CANARY-7b1e"
+      }
+    },
+    {
+      "id": "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/fleet-rg/providers/Microsoft.Authorization/roleAssignments/11111111-0000-0000-0000-000000000002",
+      "name": "11111111-0000-0000-0000-000000000002",
+      "type": "Microsoft.Authorization/roleAssignments",
+      "properties": {
+        "roleDefinitionId": "/subscriptions/00000000-1111-2222-3333-444444444444/providers/Microsoft.Authorization/roleDefinitions/53ca6127-db72-4b80-b1b0-d745d6d5456d",
+        "principalId": "dddddddd-0000-0000-0000-000000000004",
+        "principalType": "Group",
+        "scope": "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/fleet-rg"
+      }
+    },
+    {
+      "id": "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/fleet-rg/providers/Microsoft.Storage/storageAccounts/fleetdocs/providers/Microsoft.Authorization/roleAssignments/11111111-0000-0000-0000-000000000003",
+      "name": "11111111-0000-0000-0000-000000000003",
+      "type": "Microsoft.Authorization/roleAssignments",
+      "properties": {
+        "roleDefinitionId": "/subscriptions/00000000-1111-2222-3333-444444444444/providers/Microsoft.Authorization/roleDefinitions/2a2b9908-6ea1-4ae2-8e65-a410df84e7d1",
+        "principalId": "bbbbbbbb-0000-0000-0000-000000000002",
+        "principalType": "ServicePrincipal",
+        "scope": "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/fleet-rg/providers/Microsoft.Storage/storageAccounts/fleetdocs"
+      }
+    }
+  ]
+}

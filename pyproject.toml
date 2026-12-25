@@ -38,6 +38,10 @@ wardscape = "wardscape.cli:app"
 aws = [
     "boto3>=1.42.94",
 ]
+azure = [
+    "azure-identity>=1.17",
+    "requests>=2.32",
+]
 gcp = [
     "google-auth>=2.30",
     "requests>=2.32",
@@ -45,6 +49,7 @@ gcp = [
 
 [dependency-groups]
 dev = [
+    "azure-identity>=1.17",
     "boto3>=1.42.94",
     "google-auth>=2.30",
     "requests>=2.32",

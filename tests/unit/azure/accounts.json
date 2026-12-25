@@ -1,0 +1,20 @@
+{
+  "value": [
+    {
+      "id": "/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/fleet-rg/providers/Microsoft.CognitiveServices/accounts/fleet-foundry",
+      "name": "fleet-foundry",
+      "type": "Microsoft.CognitiveServices/accounts",
+      "kind": "AIServices",
+      "location": "swedencentral",
+      "tags": {"owner": "CANARY-7b1e"},
+      "identity": {"type": "SystemAssigned", "principalId": "aaaaaaaa-0000-0000-0000-000000000001"},
+      "properties": {
+        "endpoint": "https://CANARY-7b1e.cognitiveservices.azure.com/",
+        "disableLocalAuth": true,
+        "publicNetworkAccess": "Enabled",
+        "provisioningState": "Succeeded"
+      }
+    }
+  ],
+  "nextLink": "https://management.azure.com/subscriptions/00000000-1111-2222-3333-444444444444/resourceGroups/fleet-rg/providers/Microsoft.CognitiveServices/accounts?api-version=2025-06-01&$skiptoken=page-2"
+}
