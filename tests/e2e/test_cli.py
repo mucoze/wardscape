@@ -402,11 +402,16 @@ def test_collected_project_can_be_scanned_and_reports_what_it_could_not_read(
     result = runner.invoke(app, ["scan", str(snapshot), "-f", "json", "--fail-on-unknown"])
     assert result.exit_code == 1
     report = json.loads(result.stdout)
-    # Triage, Billing, Researcher and Writer, the Concierge, Refunds and Escalations of desk.py, and
-    # the seven agents of refund_desk.py, and the four of ops_assistant.py.
-    assert len(report["path_unjudged_agents"]) == 18
-    # The helper and the subagent of ops_assistant.py state no memory.
+    # Triage, Billing, Researcher and Writer, the Concierge, Refunds and Escalations of desk.py, the
+    # seven agents of refund_desk.py, the four of ops_assistant.py and the four of
+    # catalog_assistant.py.
+    assert len(report["path_unjudged_agents"]) == 22
+    # The helper and the subagent of ops_assistant.py state no memory. Packer of
+    # catalog_assistant.py reads memory by a tool that is not from a library, and Pricing runs as a
+    # tool with a session of its own.
     assert report["memory_unjudged_agents"] == [
+        "agent/support-agents/Packer",
+        "agent/support-agents/Pricing",
         "agent/support-agents/helper",
         "agent/support-agents/reviewer",
     ]

@@ -230,11 +230,18 @@ $ uv run wardscape scan snapshot.json
 
 It reads `.mcp.json`, `mcp.json` and `claude_desktop_config.json` (the entries of `mcpServers` or
 `servers`), and Python files that use the OpenAI Agents SDK, CrewAI, Strands Agents, LangChain,
+LangGraph, the Claude Agent SDK or Google ADK: agents, their tools, delegation (`handoffs`, `as_tool`, CrewAI `allow_delegation`, Strands
+`Swarm` and `GraphBuilder`, ADK `sub_agents` and `AgentTool`, LangGraph supervisors and swarm handoff tools), CrewAI crew memory,
 LangGraph checkpointers and stores (whose scope stays unknown, because the `thread_id` is chosen when
 the graph is invoked), the servers of a literal `MultiServerMCPClient({...})`, stored Claude conversations (`resume=`, `session_id=`, `continue_conversation=True`), and Agents SDK
 sessions (`SQLiteSession`, `RedisSession`, `EncryptedSession` and the others), which a `Runner` call
 with `session=` gives to the starting agent and the agents it hands off to, and Strands session and
 memory managers and `MCPClient` servers; a session id, path or URL
+is read to decide the scope and never kept. Google ADK memory is the memory service of a `Runner`
+(scope `user`; read by agents with `load_memory` or `PreloadMemoryTool`, written where the code calls
+`add_session_to_memory`) and its session service (scope unknown, because `user:` and `app:` state
+outlives a session); an `McpToolset` gives a server. A name imported from another file under the given
+directory is resolved. A file that imports another agent framework, such as Pydantic AI or LlamaIndex, or builds a
 LangGraph graph by hand (`StateGraph`), is not read and gives the gap `frameworks` that names it, so
 such a project does not scan with no gap. The tools of a Claude Agent SDK in-process server
 (`create_sdk_mcp_server`) are stated from its `@tool` functions. It states the

@@ -1,5 +1,6 @@
 # Specification: read more agent frameworks and Agents SDK sessions
 
+Status: accepted for parts 1 to 5, all four framework readers (LangGraph and LangChain, Claude Agent SDK, Strands Agents and Google ADK) included. A later step of phase 2 of the [roadmap](../roadmap.md) that extends
 [mcp-framework-collector.md](mcp-framework-collector.md). It fills the model of
 [mcp-delegation-memory.md](mcp-delegation-memory.md) and adds no snapshot attribute.
 
@@ -39,6 +40,8 @@ Framework, smolagents, AutoGen and Semantic Kernel stay gaps until someone asks.
 
 ## Design
 
+**Unread frameworks.** The import roots are `pydantic_ai`, `llama_index`, `agent_framework`, `smolagents`,
+`autogen_agentchat` and `semantic_kernel`. The gap reason is
 `<file>: imports <framework>, which wardscape does not read, ...`; several files join into one
 reason. A file that imports a read framework as well is read for that framework.
 
@@ -177,6 +180,47 @@ read to decide and never kept.
 | `resume=`, `session_id=`, `continue_conversation=True` | One `agent_memory` for the stored conversation, read and written by the agent, provenance `declared`. Scope `shared` for a literal id or for `continue_conversation=True`; otherwise unknown, with the gap `memory/<scope>/<name>.scope`. Retention is unknown. An agent without them keeps the gaps `reads_memory` and `writes_memory`, because a client continues its conversation across queries and the CLI keeps memory files that the options do not show. |
 | `**arguments`, positional arguments, or a field assigned after the options are made | Not understood: the gaps `tools` and `delegates_to` and the memory gaps stay. Options changed by `dataclasses.replace` or `copy` are not followed. `fork_session` is read as if the conversation were written too. |
 
+## Part 5: Google ADK
+
+Read by `agent_code/adk.py`, checked against google-adk 2.17.1. The import root is `google.adk`;
+`from google import adk` and `from google.adk import agents` give module names, and another package
+under `google`, such as `google.genai`, is not ADK. Only Python is read, not the YAML agent configs.
+
+| Source | Snapshot |
+|---|---|
+| `Agent`, `LlmAgent`, `SequentialAgent`, `ParallelAgent`, `LoopAgent` | `agent`, named by `name` |
+| A function of the file in `tools=` or `FunctionTool(func=f)` (also `LongRunningFunctionTool`) | `tool`, origin `application`, one node per function |
+| `google_search`, `VertexAiSearchTool`, `load_memory`, `PreloadMemoryTool` and the other tools of the library | `tool`, origin `platform` |
+| A class defined in the file | `tool`, origin `application` |
+| An imported class or function that the run does not resolve | `tool`, origin unknown; a name ending in `Toolset` also gives the gap `tools` |
+| `sub_agents=[...]`, `AgentTool(agent=x)` | `delegates_to` |
+| `McpToolset` or `MCPToolset` (the deprecated name) with `connection_params=` | `mcp_server`, named by its variable |
+| `StdioConnectionParams` or `StdioServerParameters` | `local_process`, `version_pinned` from the launcher |
+| `StreamableHTTPConnectionParams`, `SseConnectionParams` (also the old `...ServerParams`) | `remote`, `version_pinned` unknown |
+| `Runner(agent=, session_service=, memory_service=)`, `Runner(app=App(root_agent=))` | the services below |
+| `InMemoryMemoryService`, `VertexAiMemoryBankService`, `VertexAiRagMemoryService`, `SqliteMemoryService` | `agent_memory`, scope `user` |
+| `InMemorySessionService`, `DatabaseSessionService`, `SqliteSessionService`, `VertexAiSessionService` | `agent_memory`, scope unknown with a gap |
+
+- *Why scope `user`.* The ADK memory API takes a `user_id` for every call, so one user's memory is
+  not given to another. Retention is unknown.
+- *Why a gap for a session service.* State keys that start with `user:` or `app:` outlive a session,
+  so the service can hold state of one user or of all users; the scope gap says so.
+- *Session service.* The root agent of a runner and every agent below it in `sub_agents` read and
+  write it. An agent used as a tool runs with a session service of its own, so it does not.
+- *Memory service.* An agent of the runner with `load_memory` or `PreloadMemoryTool` reads it. An
+  agent used as a tool shares the memory service of its caller. A runner's agents write it where the
+  same file calls `add_session_to_memory`, `add_events_to_memory` or `add_memory` on that service, or
+  on something that is not resolved, such as the context of a callback (the call counts for every
+  memory service of the file). Otherwise each agent keeps the gap `writes_memory`. An agent without a
+  memory tool but with a function of the project, or a tool list that is not read, keeps the gap
+  `reads_memory`, because a function can search memory through its tool context.
+- *Runs not understood.* A runner whose agent is not read, such as a parameter of a helper, keeps the
+  memory gaps of every agent, as for the Agents SDK. A memory service that is not a class above
+  keeps the gaps of the runner's agents. `InMemoryRunner`, which makes both services itself, is not
+  read.
+- *Kept.* Only names. Prompts, `instruction`, ids, URLs, project and location, commands, arguments,
+  environment and headers are read to decide and never kept.
+
 ## Acceptance criteria
 
 - [x] The tests of `collect project` pass without a change to a test that does not concern the
@@ -199,3 +243,7 @@ read to decide and never kept.
 - [x] Part 3: the Claude Agent SDK is read as its table states: a canary in a prompt, id, URL,
   command or path is not in the snapshot, and `examples/support-agents/ops_assistant.py` gives
   passing, failing and unknown cases.
+- [x] Part 5: a file of Google ADK gives agents, tools, delegation, MCP servers and the memory of a
+  runner as the table above states; the tests, with a canary in prompts, ids, URLs, commands and
+  paths, are in `tests/unit/test_agent_adk.py`, and `examples/support-agents/catalog_assistant.py`
+  has a passing, a failing and an unknown case.

@@ -57,6 +57,12 @@ class AgentFact:
     # Names of MCP servers that the agent uses and that this file does not define; the run resolves
     # them against the servers of other files.
     server_names: set[str] = field(default_factory=set[str])
+    # Whether the agent has a tool that reads a memory service of the run, such as `load_memory`.
+    loads_memory: bool = False
+    # Whether the memory that the agent reads or writes is not fully read, such as a memory service
+    # that is not understood or one that nothing is shown to write.
+    reads_unread: bool = False
+    writes_unread: bool = False
 
 
 @dataclass(eq=False)
@@ -67,6 +73,8 @@ class MemoryFact:
     retention_limited: bool | None = None
     # Why the scope is unknown when `scope` is None; the generic reason applies when this is empty.
     scope_gap: str = ""
+    # The agents that write the memory when they are not the same as those that read it.
+    writers: list[AgentFact] | None = None
 
 
 Exported = AgentFact | ServerFact | ToolFact | MemoryFact

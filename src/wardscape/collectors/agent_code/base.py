@@ -30,14 +30,17 @@ SERVERS = {
     "MCPServerStreamableHttp": McpTransport.REMOTE,
 }
 TOOL_DECORATORS = frozenset({"function_tool", "tool"})
-RELATIONS = ("tools", "handoffs", "mcp_servers")
+RELATIONS = ("tools", "handoffs", "mcp_servers", "sub_agents")
 DELEGATES = "delegates_to"
 
 
 class SourceReader:
     # What a framework reader sets: its name, its import roots and the argument that names an agent.
     framework = ""
+    # Dotted module paths; a module belongs to the framework when it is one of them or inside one.
     roots: frozenset[str] = frozenset()
+    # Modules of the framework that code imports by name, such as `from google.adk import agents`.
+    submodules: frozenset[str] = frozenset()
     label_argument = "name"
     # A second argument that names an agent when the first is absent.
     fallback_label_argument = ""
@@ -76,20 +79,28 @@ class SourceReader:
         if self.uses_framework:
             self._foreign_imports()
 
+    def _ours(self, module: str) -> bool:
+        return any(module == root or module.startswith(f"{root}.") for root in self.roots)
+
     def _imports(self) -> None:
         for node in ast.walk(self.tree):
             if isinstance(node, ast.ImportFrom) and node.module and not node.level:
-                ours = node.module.split(".")[0] in self.roots
+                ours = self._ours(node.module)
                 for alias in node.names:
                     local = alias.asname or alias.name
                     if ours:
                         self.imported[local] = alias.name
+                        if alias.name in self.submodules:
+                            self.modules.add(local)
+                    elif self._ours(f"{node.module}.{alias.name}"):
+                        # `from google import adk` names a module of the framework.
+                        self.modules.add(local)
                     else:
                         self.other_imports.add(local)
             elif isinstance(node, ast.Import):
                 for alias in node.names:
                     local = alias.asname or alias.name.split(".")[0]
-                    if alias.name.split(".")[0] in self.roots:
+                    if self._ours(alias.name):
                         self.modules.add(local)
                     else:
                         self.other_imports.add(local)
@@ -100,7 +111,7 @@ class SourceReader:
         for node in ast.walk(self.tree):
             if not isinstance(node, ast.ImportFrom) or (node.module is None and not node.level):
                 continue
-            if not node.level and node.module and node.module.split(".")[0] in self.roots:
+            if not node.level and node.module and self._ours(node.module):
                 continue
             for alias in node.names:
                 found = self.resolve(node.module or "", node.level, alias.name)
@@ -432,7 +443,7 @@ class SourceReader:
                 continue
             if not isinstance(node.value, ast.Name) or node.value.id not in bound:
                 continue
-            if node.attr == "handoffs":
+            if node.attr in ("handoffs", "sub_agents"):
                 bound[node.value.id].gaps.add(DELEGATES)
             else:
                 bound[node.value.id].gaps.add("tools")

@@ -352,8 +352,10 @@ class _Build:
                 )
                 if memory.scope is None:
                     self.gap(memory_id, "scope", memory.scope_gap or SCOPE)
+                writers = memory.agents if memory.writers is None else memory.writers
                 for member in memory.agents:
                     self.link(agent_ids[id(member)], memory_id, EdgeKind.READS_MEMORY)
+                for member in writers:
                     self.link(agent_ids[id(member)], memory_id, EdgeKind.WRITES_MEMORY)
 
     def provide(self, node_id: str, server: ServerFact, tool_ids: dict[str, str]) -> None:
@@ -469,8 +471,10 @@ class _Build:
             self.gap(agent_id, "tools", SERVER_TOOLS_OF_AGENT)
         if "delegates_to" in agent.gaps:
             self.gap(agent_id, "delegates_to", DELEGATION)
-        if not ((agent.memory_known or agent.session_linked) and cleared):
+        known = (agent.memory_known or agent.session_linked) and cleared
+        if not known or agent.reads_unread:
             self.gap(agent_id, "reads_memory", MEMORY)
+        if not known or agent.writes_unread:
             self.gap(agent_id, "writes_memory", MEMORY)
 
     def tool(self, tool: ToolFact, tool_ids: dict[str, str]) -> str:

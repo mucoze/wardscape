@@ -71,6 +71,10 @@ def test_example_project_states_servers_delegation_tools_and_memory() -> None:
         (agent + "desk", agent + "payments"),
         (agent + "intake", agent + "escalation"),
         (agent + "ops", agent + "reviewer"),
+        # catalog_assistant.py reads Google ADK: sub_agents and AgentTool(agent=...).
+        (agent + "Catalog", agent + "Fulfilment"),
+        (agent + "Catalog", agent + "Pricing"),
+        (agent + "Fulfilment", agent + "Packer"),
     }
     tool = f"tool/{scope}/"
     # ops_assistant.py has its own test in test_claude_sdk.py and in the checks below.
@@ -87,6 +91,11 @@ def test_example_project_states_servers_delegation_tools_and_memory() -> None:
         (agent + "payments", tool + "refund_order"),
         (agent + "escalation", tool + "refund_order"),
         (agent + "auditor", tool + "look_up_order"),
+        (agent + "Catalog", tool + "reserve_item"),
+        (agent + "Catalog", tool + "load_memory"),
+        (agent + "Pricing", tool + "check_stock"),
+        (agent + "Pricing", tool + "google_search"),
+        (agent + "Packer", tool + "LabelPrinter"),
     }
     assert nodes[tool + "WebSearchTool"].model_dump()["origin"] == ToolOrigin.PLATFORM
     memory = nodes[f"memory/{scope}/crew"]
@@ -115,8 +124,25 @@ def test_example_project_states_servers_delegation_tools_and_memory() -> None:
     caller_memory = nodes[f"memory/{scope}/resumed-conversation"]
     assert isinstance(caller_memory, AgentMemory) and caller_memory.scope is None
     readers = members | both | desk | supervised | swarm | stored
-    assert {s for s, _ in edges(snapshot, EdgeKind.READS_MEMORY)} == readers
-    assert {s for s, _ in edges(snapshot, EdgeKind.WRITES_MEMORY)} == readers
+    adk_agents = {agent + name for name in ("Catalog", "Fulfilment", "Packer")}
+    # catalog_assistant.py: the memory bank is keyed by user, and the session service has no scope.
+    bank = nodes[f"memory/{scope}/memory_service"]
+    assert isinstance(bank, AgentMemory) and bank.scope == "user"
+    adk = f"memory/{scope}/session_service"
+    sessions = nodes[adk]
+    assert isinstance(sessions, AgentMemory) and sessions.scope is None
+    reads = edges(snapshot, EdgeKind.READS_MEMORY)
+    assert {s for s, t in reads if t == bank.id} == {agent + "Catalog"}
+    # Pricing is an agent tool of Catalog, so it shares the bank but not the session service.
+    writes = edges(snapshot, EdgeKind.WRITES_MEMORY)
+    assert {s for s, t in writes if t == bank.id} == {
+        agent + name for name in ("Catalog", "Fulfilment", "Packer", "Pricing")
+    }
+    assert {s for s, t in writes if t == adk} == {
+        agent + name for name in ("Catalog", "Fulfilment", "Packer")
+    }
+    assert {s for s, _ in reads} == readers | adk_agents
+    assert {s for s, _ in writes} == readers | adk_agents | {agent + "Pricing"}
 
 
 def test_example_project_reports_what_it_cannot_state() -> None:

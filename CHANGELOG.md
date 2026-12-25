@@ -37,6 +37,19 @@ for each interface is in [docs/versioning.md](docs/versioning.md).
   literal id or `continue_conversation`, otherwise unknown with a gap. A file that imports
   `claude_agent_sdk` no longer gives the gap `frameworks`. Only names are kept. See [the
   specification](docs/specs/agent-framework-readers.md).
+- `wardscape collect project` reads Google ADK. `Agent`, `LlmAgent`, `SequentialAgent`,
+  `ParallelAgent` and `LoopAgent` are agents; functions, `FunctionTool(func=f)` and classes of the
+  project are tools of origin `application`, tools of the library such as `google_search`,
+  `VertexAiSearchTool`, `load_memory` and `PreloadMemoryTool` are `platform`, and imported classes
+  are unknown; `sub_agents` and `AgentTool(agent=x)` are delegation; `McpToolset` gives a server,
+  `local_process` with `version_pinned` from the launcher for stdio parameters and `remote` for
+  streamable HTTP or SSE. A memory service of a `Runner` is `agent_memory` of scope `user`, read by
+  agents with `load_memory` or `PreloadMemoryTool` and written by the runner's agents where the code
+  calls `add_session_to_memory`, else they keep the gap `writes_memory`; a session service is
+  `agent_memory` with a scope gap, because `user:` and `app:` state outlives a session. A file of
+  Google ADK no longer gives the gap `frameworks`, so `--fail-on-unknown` can now fail on agents
+  whose memory is not read. Only names are kept. See
+  [the specification](docs/specs/agent-framework-readers.md).
 - `wardscape collect project` reads the sessions of the OpenAI Agents SDK as agent memory. Each
   session (`SQLiteSession`, `SQLAlchemySession`, `RedisSession`, `EncryptedSession` and the others)
   is an `agent_memory`; `Runner.run`, `run_sync`, `run_streamed` and `as_tool` with `session=` make
@@ -64,6 +77,7 @@ for each interface is in [docs/versioning.md](docs/versioning.md).
   files no longer give the `frameworks` gap. No prompt, id, URL, command or path is kept. See
   [the specification](docs/specs/agent-framework-readers.md).
 - `wardscape collect project` gives the gap `app/<name>.frameworks`, naming the framework and the
+  file, for a Python file that imports Pydantic AI,
   LlamaIndex, Microsoft Agent Framework, smolagents, AutoGen or Semantic Kernel,
   which are not read yet. A project of those frameworks no longer scans with no gap, so
   `--fail-on-unknown` can now fail on it. See [the specification](docs/specs/agent-framework-readers.md).
@@ -83,6 +97,9 @@ for each interface is in [docs/versioning.md](docs/versioning.md).
 - `wardscape collect vertex` also reads the Model Armor floor setting, the MCP servers and tools of Agent Registry, the project's allow policy with the permissions of its roles, and models that no endpoint serves. A floor setting that does not block prompt attacks marks deployed models as unfiltered, and project grants give identities a read, write or admin level on model deployments. The identity needs a custom role with seven read permissions, listed in the README.
 - `wardscape collect vertex` reads a standalone Memory Bank, a reasoning engine with a memory bank and no `spec`, as agent memory with no agent. A location's `memoryBanks` gap says that no call lists the banks that the engine list leaves out.
 - `wardscape bom` writes a CycloneDX 1.6 AI bill of materials of a manifest or snapshot: agents, models, tools, knowledge sources, data stores and agent memory as components, MCP servers as services, and their relationships as dependencies. See [the specification](docs/specs/cyclonedx-bom.md).
+- `wardscape collect project` reads MCP configuration files and the source of the agent frameworks
+  that the entries above name, and of CrewAI agents, into a snapshot, without running anything.
+  A manifest states `delegates_to`,
   `reads_memory`, `writes_memory` and `provides` to close the gaps it reports.
 
 - Four rules: `mcp_server_not_pinned`, `delegation_without_caller_identity`,

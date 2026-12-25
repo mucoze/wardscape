@@ -48,8 +48,6 @@ def only_memory(directory: Path, source: str) -> tuple[Snapshot, AgentMemory]:
 @pytest.mark.parametrize(
     ("statement", "framework"),
     [
-        ("from google.adk.agents import Agent", "google.adk"),
-        ("from google import adk", "google.adk"),
         ("from pydantic_ai import Agent", "pydantic_ai"),
         ("from llama_index.core.agent import ReActAgent", "llama_index"),
         ("from agent_framework import ChatAgent", "agent_framework"),
