@@ -66,6 +66,10 @@ def test_example_project_states_servers_delegation_tools_and_memory() -> None:
             for second in ("Concierge", "Refunds", "Escalations")
             if first != second
         ),
+        # refund_desk.py: a supervisor over two agents, and a swarm handoff.
+        (agent + "desk", agent + "orders"),
+        (agent + "desk", agent + "payments"),
+        (agent + "intake", agent + "escalation"),
     }
     tool = f"tool/{scope}/"
     assert edges(snapshot, EdgeKind.CAN_INVOKE) == {
@@ -75,6 +79,11 @@ def test_example_project_states_servers_delegation_tools_and_memory() -> None:
         (agent + "Triage", tool + "WebSearchTool"),
         (agent + "Concierge", tool + "check_order"),
         (agent + "Concierge", tool + "calculator"),
+        (agent + "orders", tool + "look_up_order"),
+        (agent + "orders", tool + "web_search_preview"),
+        (agent + "payments", tool + "refund_order"),
+        (agent + "escalation", tool + "refund_order"),
+        (agent + "auditor", tool + "look_up_order"),
     }
     assert nodes[tool + "WebSearchTool"].model_dump()["origin"] == ToolOrigin.PLATFORM
     memory = nodes[f"memory/{scope}/crew"]
@@ -85,8 +94,19 @@ def test_example_project_states_servers_delegation_tools_and_memory() -> None:
     assert isinstance(session, AgentMemory) and session.scope == "shared"
     both = {agent + "Triage", agent + "Billing"}
     assert {s for s, t in edges(snapshot, EdgeKind.READS_MEMORY) if t == session.id} == both
-    assert {s for s, _ in edges(snapshot, EdgeKind.READS_MEMORY)} == members | both | desk
-    assert {s for s, _ in edges(snapshot, EdgeKind.WRITES_MEMORY)} == members | both | desk
+    # refund_desk.py: the checkpointer serves the supervisor and its agents, the store the swarm.
+    supervised = {agent + name for name in ("desk", "orders", "payments")}
+    swarm = {agent + name for name in ("intake", "escalation")}
+    checkpointer = nodes[f"memory/{scope}/checkpointer"]
+    assert isinstance(checkpointer, AgentMemory) and checkpointer.scope is None
+    assert {
+        s for s, t in edges(snapshot, EdgeKind.READS_MEMORY) if t == checkpointer.id
+    } == supervised
+    store = nodes[f"memory/{scope}/store"]
+    assert {s for s, t in edges(snapshot, EdgeKind.READS_MEMORY) if t == store.id} == swarm
+    readers = members | both | desk | supervised | swarm
+    assert {s for s, _ in edges(snapshot, EdgeKind.READS_MEMORY)} == readers
+    assert {s for s, _ in edges(snapshot, EdgeKind.WRITES_MEMORY)} == readers
 
 
 def test_example_project_reports_what_it_cannot_state() -> None:
@@ -100,6 +120,14 @@ def test_example_project_reports_what_it_cannot_state() -> None:
     assert f"agent/{scope}/Billing.reads_memory" not in reported
     assert f"agent/{scope}/Triage.writes_memory" not in reported
     assert f"agent/{scope}/Writer.reads_memory" not in reported
+    # refund_desk.py: tools from a server at run time, a hand-built graph, a checkpointer and a
+    # store whose scope the code does not state, and servers whose tools are not read.
+    assert f"agent/{scope}/tracker.tools" in reported
+    assert f"agent/{scope}/auditor.delegates_to" in reported
+    assert f"app/{scope}.frameworks" in reported
+    assert f"memory/{scope}/checkpointer.scope" in reported
+    assert f"mcp/{scope}/ledger.provides" in reported
+    assert f"agent/{scope}/orders.tools" not in reported
     assert f"agent/{scope}/Billing.inputs" in reported
     assert f"tool/{scope}/issue_refund.writes" in reported
 

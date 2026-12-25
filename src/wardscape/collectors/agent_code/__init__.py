@@ -17,6 +17,7 @@ from wardscape.collectors.agent_code.facts import (
     ToolFact,
 )
 from wardscape.collectors.agent_code.frameworks import unread_frameworks
+from wardscape.collectors.agent_code.langgraph import LangGraphReader
 from wardscape.collectors.agent_code.openai_agents import OpenAIAgentsReader
 from wardscape.collectors.agent_code.strands import StrandsReader
 from wardscape.collectors.base import CollectionError
@@ -36,6 +37,7 @@ _READERS: tuple[type[SourceReader], ...] = (
     OpenAIAgentsReader,
     CrewAIReader,
     StrandsReader,
+    LangGraphReader,
 )
 
 

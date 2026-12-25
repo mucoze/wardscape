@@ -1,0 +1,18 @@
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "result": {
+    "tools": [
+      {
+        "annotations": {
+          "readOnlyHint": true
+        },
+        "description": "Read only.",
+        "inputSchema": {
+          "type": "object"
+        },
+        "name": "get_balance"
+      }
+    ]
+  }
+}

@@ -30,6 +30,8 @@ class AgentFact:
     name: str
     line: int
     framework: str
+    # The name that the code gives the agent, as the other agents of a framework address it.
+    declared_name: str | None = None
     tools: list[ToolFact] = field(default_factory=list[ToolFact])
     servers: list[ServerFact] = field(default_factory=list[ServerFact])
     delegates: list["AgentFact"] = field(default_factory=list["AgentFact"])
@@ -55,6 +57,8 @@ class MemoryFact:
     agents: list[AgentFact]
     scope: MemoryScope | None = MemoryScope.SHARED
     retention_limited: bool | None = None
+    # Why the scope is unknown when `scope` is None; the generic reason applies when this is empty.
+    scope_gap: str = ""
 
 
 Exported = AgentFact | ServerFact | ToolFact | MemoryFact
@@ -65,11 +69,13 @@ class Facts:
     agents: list[AgentFact] = field(default_factory=list[AgentFact])
     servers: list[ServerFact] = field(default_factory=list[ServerFact])
     memories: list[MemoryFact] = field(default_factory=list[MemoryFact])
-    # Whether a run that sets a session, a chain or unpacked arguments has a starting agent that is
-    # not read, so that any agent of the project may be the one that it gives memory.
-    unknown_run: bool = False
+    # The frameworks with a run or a compiled graph that sets memory and whose agent is not read, so
+    # that any agent of that framework may be the one that it gives memory.
+    unknown_runs: set[str] = field(default_factory=set[str])
     # Known frameworks that the file imports and no reader covers.
     unread: list[str] = field(default_factory=list[str])
+    # What a reader met in the file and could not read, such as a graph that is built by hand.
+    notes: list[str] = field(default_factory=list[str])
     # Module-level names that other files of the run can import.
     exports: dict[str, Exported] = field(default_factory=dict[str, Exported])
 
@@ -78,4 +84,5 @@ class Facts:
         self.servers += other.servers
         self.memories += other.memories
         self.exports.update(other.exports)
-        self.unknown_run = self.unknown_run or other.unknown_run
+        self.unknown_runs |= other.unknown_runs
+        self.notes += [note for note in other.notes if note not in self.notes]

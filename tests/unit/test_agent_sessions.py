@@ -48,8 +48,6 @@ def only_memory(directory: Path, source: str) -> tuple[Snapshot, AgentMemory]:
 @pytest.mark.parametrize(
     ("statement", "framework"),
     [
-        ("from langgraph.graph import StateGraph", "langgraph"),
-        ("import langchain.agents", "langchain"),
         ("from google.adk.agents import Agent", "google.adk"),
         ("from google import adk", "google.adk"),
         ("from pydantic_ai import Agent", "pydantic_ai"),
@@ -79,10 +77,10 @@ def test_a_framework_that_is_read_and_a_file_without_one_give_no_framework_gap(
 
 
 def test_each_file_of_one_unread_framework_is_named(tmp_path: Path) -> None:
-    write(tmp_path, "import langgraph\n", "a.py")
+    write(tmp_path, "import smolagents\n", "a.py")
     write(tmp_path, "from pydantic_ai import Agent\n", "b.py")
     reason = gap_reasons(collect(tmp_path))[f"app/{tmp_path.name}.frameworks"]
-    assert "a.py: imports langgraph" in reason and "b.py: imports pydantic_ai" in reason
+    assert "a.py: imports smolagents" in reason and "b.py: imports pydantic_ai" in reason
 
 
 STARTING = """

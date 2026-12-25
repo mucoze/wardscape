@@ -122,6 +122,44 @@ relationship and never guessed. Files that import `strands` leave the list of un
 - Session ids, bucket names, prefixes, paths, URLs, headers, commands and arguments are read to
   decide and never kept.
 
+## Part 2: LangGraph and LangChain
+
+Checked against `langchain` 1.7.1, `langgraph` 1.3.6, `langgraph-prebuilt` 1.2.0,
+`langgraph-supervisor` 0.0.31, `langgraph-swarm` 0.1.0, `langgraph-checkpoint` 4.4.2 and
+`langchain-mcp-adapters` 0.3.2. The reader is `agent_code/langgraph.py`; its import roots are
+`langgraph`, `langchain`, `langchain_core`, `langgraph_supervisor`, `langgraph_swarm` and
+`langchain_mcp_adapters`.
+
+| Source | Snapshot |
+|---|---|
+| `create_agent(model, tools, name=...)` (`langchain.agents`), `create_react_agent(...)` (`langgraph.prebuilt`, deprecated in favour of `create_agent`) | `agent`, named by a literal `name`, else by the variable it is bound to |
+| `tools=[...]` of a function with `@tool`, or a function of the file | `tool`, origin `application` |
+| a class of the file, constructed in `tools` | `tool`, origin `application` |
+| a dict with a `type`, such as `{"type": "web_search_preview"}` | `tool`, origin `platform`, named by the type when it is a plain identifier other than `function` |
+| a class imported from another module, constructed in `tools` | `tool`, origin unknown |
+| `ToolNode(...)`, a list that is not written out, `await client.get_tools()`, a call that is not understood, a non-empty `middleware` (it can add and filter tools) | gap `tools` on the agent |
+| `create_supervisor(agents=[...], supervisor_name=...)`, with or without `.compile(...)` | an `agent` named by `supervisor_name` (default `supervisor`) with `delegates_to` each listed agent; a list that is not written out is a `delegates_to` gap |
+| `create_handoff_tool(agent_name="x")` in the `tools` of an agent | `delegates_to` the agent with `name="x"` in the same `create_swarm(agents=[...])`, or in the file when the agent is in no swarm; no match, several matches or a non-literal name is a `delegates_to` gap; it is not a `tool` |
+| an agent passed to `add_node` of a `StateGraph` | gap `delegates_to` on the agent; the file also gives the gap `frameworks`, because the nodes of a hand-built graph (`StateGraph`, `MessageGraph`, `entrypoint`) are not read |
+| `checkpointer=` or `store=` on an agent, or on `compile()` | one `agent_memory` per construction of a class whose name ends in `Saver` or `Store` (`InMemorySaver`, `MemorySaver`, `SqliteSaver`, `PostgresSaver`, `RedisSaver`, their async forms, `InMemoryStore`, `PostgresStore`, `RedisStore` and the others, also by `from_conn_string`), named by the variable it is bound to, read and written by the agents it serves |
+| `MultiServerMCPClient({...})` with literal connections | one `mcp_server` per key; `transport` `stdio` is `local_process`, the others `remote`; `version_pinned` from `command` and `args` as for `.mcp.json`; connections that are not written out give the gap `frameworks` |
+
+*Memory.* The scope is always unknown, with the gap `memory/<scope>/<name>.scope`, because the
+`thread_id` and the namespace of a store are chosen when the graph is invoked. The retention is
+unknown. A memory on an agent is read and written by that agent. A memory on `compile()` is read and
+written by the agents that the compiled graph runs: for a supervisor, the supervisor and each listed
+agent; for a swarm, each listed agent; for a `StateGraph`, each agent added as a node. An agent has
+no memory gap when its `checkpointer` and `store` are written out (`None`, `True` and `False` mean
+none). A memory that is not written out gives its agent the gaps again. A `compile()` of a graph
+that the reader cannot follow, or of a graph with an agent that was not read, and that sets a
+checkpointer or a store, keeps the memory gaps of every LangGraph agent, like a run of an unknown
+agent in part 1. A `compile` call of anything else, such as `re.compile`, is ignored.
+
+*Out of scope for part 2.* An agent that a node function runs with `invoke`, a graph that is invoked
+with a memory in its config, `langchain_classic` agents (`AgentExecutor`), and the `Send` and
+`Command(goto=...)` routing of a hand-built graph. A `MultiServerMCPClient` server is not linked to
+an agent, because the agent gets its tools from `get_tools()` at run time and keeps a `tools` gap.
+
 ## Acceptance criteria
 
 - [x] The tests of `collect project` pass without a change to a test that does not concern the
@@ -138,3 +176,6 @@ relationship and never guessed. Files that import `strands` leave the list of un
   the table above states, and none of the canary values of its prompts, ids, URLs, commands and
   paths is in the snapshot; `examples/support-agents/desk.py` has a passing, a failing and an
   unknown case.
+- [x] Part 2: a file with `create_agent`, a supervisor, a swarm, a checkpointer and an MCP client
+  gives the nodes and edges of the table above, and a canary in a prompt, id, URL, command or path is
+  not in the snapshot.

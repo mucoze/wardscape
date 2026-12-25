@@ -261,6 +261,8 @@ class _Build:
                 self.facts.append(facts)
                 for framework in facts.unread:
                     self.gap(label, "frameworks", f"{relative}: imports {framework}, {UNREAD}")
+                for note in facts.notes:
+                    self.gap(label, "frameworks", f"{relative}: {note}, {UNREAD}")
             return
         try:
             if path.stat().st_size > MAX_JSON_BYTES:
@@ -342,7 +344,7 @@ class _Build:
                     retention_limited=memory.retention_limited,
                 )
                 if memory.scope is None:
-                    self.gap(memory_id, "scope", SCOPE)
+                    self.gap(memory_id, "scope", memory.scope_gap or SCOPE)
                 for member in memory.agents:
                     self.link(agent_ids[id(member)], memory_id, EdgeKind.READS_MEMORY)
                     self.link(agent_ids[id(member)], memory_id, EdgeKind.WRITES_MEMORY)
@@ -417,7 +419,9 @@ class _Build:
         server_ids: dict[int, str],
     ) -> None:
         agent_id = agent_ids[id(agent)]
-        cleared = not agent.unclear_run and not any(f.unknown_run for f in self.facts)
+        cleared = not agent.unclear_run and not any(
+            agent.framework in f.unknown_runs for f in self.facts
+        )
         for field in ("users", "inputs", "identity", "models", "knowledge"):
             self.gap(agent_id, field, NOT_IN_FILES)
         for tool in agent.tools:
@@ -435,7 +439,7 @@ class _Build:
             self.gap(agent_id, "tools", SERVER_TOOLS_OF_AGENT)
         if "delegates_to" in agent.gaps:
             self.gap(agent_id, "delegates_to", DELEGATION)
-        if not (agent.memory_known or (agent.session_linked and cleared)):
+        if not ((agent.memory_known or agent.session_linked) and cleared):
             self.gap(agent_id, "reads_memory", MEMORY)
             self.gap(agent_id, "writes_memory", MEMORY)
 

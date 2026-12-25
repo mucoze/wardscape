@@ -9,6 +9,23 @@ for each interface is in [docs/versioning.md](docs/versioning.md).
 ### Added
 
 - `wardscape mcp-tools --name NAME [--output DIR|FILE] -- COMMAND [ARGS...]` starts the one local MCP server that you type, asks it for its tool list over stdio and writes the file that `collect project --mcp-tools` reads, holding only tool names, `readOnlyHint` and `destructiveHint`. It never sends `tools/call` and stops the server's whole process group when it ends. `collect` and `scan` still start nothing. It needs Linux or macOS and refuses to run elsewhere. See [ADR 0014](docs/adr/0014-listing-tools-by-starting-a-server.md).
+- `wardscape collect project` reads LangChain and LangGraph. `create_agent` and `create_react_agent`
+  give agents named by `name` or by the variable they are bound to. Their tools are `@tool` and plain
+  functions and classes of the file (`application`), dicts of a model provider such as
+  `{"type": "web_search_preview"}` (`platform`) and imported classes (unknown origin); a tool list
+  that is not written out, such as `ToolNode(...)`, `await client.get_tools()` or a `middleware`
+  list, is a `tools` gap. `create_supervisor(agents=[...])` gives a supervisor agent that delegates
+  to each listed agent, and `create_handoff_tool(agent_name=...)` in the tools of an agent of a
+  `create_swarm` gives delegation to the agent of that name; an agent that a hand-built `StateGraph`
+  runs as a node keeps a `delegates_to` gap, and the file gives the gap `frameworks`. A `checkpointer=`
+  or `store=` of an agent or of `compile()` is an `agent_memory` that the agents of the graph read and
+  write; its scope is unknown with a gap, because the `thread_id` and the namespace of the store are
+  chosen when the graph is invoked. A `MultiServerMCPClient({...})` with literal connections gives one
+  `mcp_server` per key, with transport and `version_pinned` as for `.mcp.json`. `langgraph` and
+  `langchain` leave the list of frameworks that are not read, so a file that only imports them no
+  longer gives the gap `frameworks`. A run of an unknown agent now keeps the memory gaps only of the
+  agents of its own framework. See [the specification](docs/specs/agent-framework-readers.md). The
+  example `examples/support-agents/refund_desk.py` has passing, failing and unknown cases.
 - `wardscape collect project` reads the sessions of the OpenAI Agents SDK as agent memory. Each
   session (`SQLiteSession`, `SQLAlchemySession`, `RedisSession`, `EncryptedSession` and the others)
   is an `agent_memory`; `Runner.run`, `run_sync`, `run_streamed` and `as_tool` with `session=` make

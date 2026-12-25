@@ -45,6 +45,8 @@ class SourceReader:
     # server or an agent held in an imported name may sit in the `tools` list.
     imported_tools = False
     servers_in_tools = False
+    # The functions or classes whose call creates an agent.
+    constructors: frozenset[str] = frozenset({"Agent"})
 
     def __init__(self, tree: ast.Module, file: str, resolve: Resolver | None) -> None:
         self.tree = tree
@@ -113,7 +115,7 @@ class SourceReader:
         )
         self.read_servers(calls)
         for call in calls:
-            if self._callee(call.func) == "Agent":
+            if self._callee(call.func) in self.constructors:
                 self._agent(call)
         for call, agent in self.agent_calls:
             self._arguments(call, agent)
@@ -231,10 +233,22 @@ class SourceReader:
     def configure_agent(self, arguments: dict[str, ast.expr], agent: AgentFact) -> None:
         """What a framework states in the arguments of an agent beyond the shared ones."""
 
+    def positional(self, call: ast.Call) -> tuple[str, ...]:
+        """The names of the leading parameters that a call may pass by position."""
+        return ()
+
     def _arguments(self, call: ast.Call, agent: AgentFact) -> None:
         arguments = {item.arg: item.value for item in call.keywords if item.arg}
-        if call.args or any(item.arg is None for item in call.keywords):
-            # Positional or unpacked arguments could state any relationship.
+        names = self.positional(call)
+        for name, value in zip(names, call.args, strict=False):
+            if not isinstance(value, ast.Starred):
+                arguments.setdefault(name, value)
+        if (
+            len(call.args) > len(names)
+            or any(isinstance(item, ast.Starred) for item in call.args)
+            or any(item.arg is None for item in call.keywords)
+        ):
+            # Unread positional or unpacked arguments could state any relationship.
             agent.gaps.update({"tools", DELEGATES})
         for element in self._elements(arguments.get("tools"), agent, "tools"):
             self._tool(element, agent)
@@ -256,7 +270,7 @@ class SourceReader:
 
     def _elements(self, node: ast.expr | None, agent: AgentFact, gap: str) -> list[ast.expr]:
         """The elements of a list argument. A list that is not written out is a gap."""
-        if node is None:
+        if node is None or (isinstance(node, ast.Constant) and node.value is None):
             return []
         elements = self.list_of(node)
         if elements is None:
@@ -346,20 +360,22 @@ class SourceReader:
             if delegate not in agent.delegates:
                 agent.delegates.append(delegate)
             return
+        if self.read_tool(node, agent):
+            return
         if isinstance(node, ast.Call):
             callee = self._callee(node.func)
             name = node.func.id if isinstance(node.func, ast.Name) else None
             if callee is not None and callee.endswith("Tool") and agent.framework == "openai":
-                agent.tools.append(self._shared_tool(callee, ToolOrigin.PLATFORM))
+                agent.tools.append(self.shared_tool(callee, ToolOrigin.PLATFORM))
                 return
             if name in self.local_classes:
-                agent.tools.append(self._shared_tool(name, ToolOrigin.APPLICATION))
+                agent.tools.append(self.shared_tool(name, ToolOrigin.APPLICATION))
                 return
             if name is not None and name in self.other_imports and name.endswith("Tool"):
-                agent.tools.append(self._shared_tool(name, None))
+                agent.tools.append(self.shared_tool(name, None))
                 return
         if self.imported_tools and (name := self._imported_tool_name(node)) is not None:
-            agent.tools.append(self._shared_tool(name, None))
+            agent.tools.append(self.shared_tool(name, None))
             return
         agent.gaps.add("tools")
 
@@ -379,7 +395,12 @@ class SourceReader:
             return node.id
         return None
 
-    def _shared_tool(self, name: str, origin: ToolOrigin | None) -> ToolFact:
+    def read_tool(self, node: ast.expr, agent: AgentFact) -> bool:
+        """Whether a framework reader took a tool that the shared rules do not know. It adds the
+        tool, or the relationship that the tool stands for, to the agent."""
+        return False
+
+    def shared_tool(self, name: str, origin: ToolOrigin | None) -> ToolFact:
         file = self.file if origin is ToolOrigin.APPLICATION else ""
         return self.tools.setdefault(name, ToolFact(name, origin, name, file))
 

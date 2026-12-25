@@ -181,7 +181,7 @@ class OpenAIAgentsReader(SourceReader):
         if start is None:
             # Any agent of the project could be the one that this run gives a session or a chain.
             if memory is not None or unread:
-                self.facts.unknown_run = True
+                self.facts.unknown_runs.add(self.framework)
             return
         for agent in _reach(start):
             if memory is not None:

@@ -5,8 +5,6 @@ import ast
 # Import paths of the frameworks that have no reader yet. A file that imports one is a gap, so that
 # a project built with it does not scan clean. A reader that is added removes its framework here.
 UNREAD = {
-    "langgraph": ("langgraph",),
-    "langchain": ("langchain",),
     "google.adk": ("google.adk",),
     "pydantic_ai": ("pydantic_ai",),
     "claude_agent_sdk": ("claude_agent_sdk",),
