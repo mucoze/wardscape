@@ -70,9 +70,12 @@ def test_example_project_states_servers_delegation_tools_and_memory() -> None:
         (agent + "desk", agent + "orders"),
         (agent + "desk", agent + "payments"),
         (agent + "intake", agent + "escalation"),
+        (agent + "ops", agent + "reviewer"),
     }
     tool = f"tool/{scope}/"
-    assert edges(snapshot, EdgeKind.CAN_INVOKE) == {
+    # ops_assistant.py has its own test in test_claude_sdk.py and in the checks below.
+    claude_agents = {agent + name for name in ("ops", "reviewer", "helper", "resumed")}
+    assert {(s, t) for s, t in edges(snapshot, EdgeKind.CAN_INVOKE) if s not in claude_agents} == {
         (agent + "Billing", tool + "lookup_customer"),
         (agent + "Billing", tool + "issue_refund"),
         (agent + "Triage", tool + "lookup_customer"),
@@ -104,7 +107,14 @@ def test_example_project_states_servers_delegation_tools_and_memory() -> None:
     } == supervised
     store = nodes[f"memory/{scope}/store"]
     assert {s for s, t in edges(snapshot, EdgeKind.READS_MEMORY) if t == store.id} == swarm
-    readers = members | both | desk | supervised | swarm
+    stored = {agent + "ops", agent + "resumed"}
+    # ops_assistant.py resumes a stored conversation by a literal id in one agent and by a caller's
+    # choice in another.
+    ops_memory = nodes[f"memory/{scope}/ops-conversation"]
+    assert isinstance(ops_memory, AgentMemory) and ops_memory.scope == "shared"
+    caller_memory = nodes[f"memory/{scope}/resumed-conversation"]
+    assert isinstance(caller_memory, AgentMemory) and caller_memory.scope is None
+    readers = members | both | desk | supervised | swarm | stored
     assert {s for s, _ in edges(snapshot, EdgeKind.READS_MEMORY)} == readers
     assert {s for s, _ in edges(snapshot, EdgeKind.WRITES_MEMORY)} == readers
 

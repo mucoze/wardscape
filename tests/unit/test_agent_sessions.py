@@ -51,7 +51,6 @@ def only_memory(directory: Path, source: str) -> tuple[Snapshot, AgentMemory]:
         ("from google.adk.agents import Agent", "google.adk"),
         ("from google import adk", "google.adk"),
         ("from pydantic_ai import Agent", "pydantic_ai"),
-        ("from claude_agent_sdk import query", "claude_agent_sdk"),
         ("from llama_index.core.agent import ReActAgent", "llama_index"),
         ("from agent_framework import ChatAgent", "agent_framework"),
         ("from smolagents import CodeAgent", "smolagents"),

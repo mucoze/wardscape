@@ -155,6 +155,8 @@ class _Build:
         # Servers by node id whose saved list was read, with their tools in list order.
         self.listed: dict[str, list[ListedTool]] = {}
         self.tool_nodes: dict[str, list[str]] = {}
+        # Servers whose tools the source states, such as in-process servers, with those tool nodes.
+        self.provided: dict[str, list[str]] = {}
         # Python files are keyed by their resolved path: two given directories can each hold a file
         # with the same relative name, and each is read.
         self.sources: dict[str, Path] = {}
@@ -289,6 +291,7 @@ class _Build:
             provenance=Provenance.DECLARED,
             transport=server.transport,
             version_pinned=server.version_pinned,
+            origin=server.origin if isinstance(server, ServerFact) else None,
         )
         known = self.servers.get(node_id)
         if known is None:
@@ -296,7 +299,7 @@ class _Build:
             self.nodes[node_id] = new
             return node_id
         values = known.model_dump()
-        for attribute in ("transport", "version_pinned"):
+        for attribute in ("transport", "version_pinned", "origin"):
             if values[attribute] != getattr(new, attribute):
                 values[attribute] = None
                 self.gap(node_id, attribute, DISAGREE)
@@ -330,6 +333,10 @@ class _Build:
                     id=agent_id, name=agent.name, provenance=Provenance.DECLARED
                 )
                 self.link(self.app, agent_id, EdgeKind.CONTAINS)
+        for facts in self.facts:
+            for server in facts.servers:
+                if server.provides is not None:
+                    self.provide(server_ids[id(server)], server, tool_ids)
         self.read_tool_lists()
         for facts in self.facts:
             for agent in facts.agents:
@@ -349,6 +356,15 @@ class _Build:
                     self.link(agent_ids[id(member)], memory_id, EdgeKind.READS_MEMORY)
                     self.link(agent_ids[id(member)], memory_id, EdgeKind.WRITES_MEMORY)
 
+    def provide(self, node_id: str, server: ServerFact, tool_ids: dict[str, str]) -> None:
+        """Add the tools that the source gives a server, which a saved list does not replace."""
+        ids = self.provided.setdefault(node_id, [])
+        for tool in server.provides or []:
+            tool_id = self.tool(tool, tool_ids)
+            self.link(node_id, tool_id, EdgeKind.PROVIDES)
+            if tool_id not in ids:
+                ids.append(tool_id)
+
     def read_tool_lists(self) -> None:
         """Add the tools of each server that has a saved list, and the gaps of those that do not."""
         label = f"app/{self.scope}"
@@ -364,11 +380,15 @@ class _Build:
                 if path.suffix.lower() != ".json" or path.is_symlink() or not path.is_file():
                     continue
                 node_id = by_name.get(path.stem)
+                if node_id in self.provided:
+                    continue
                 if node_id is None:
                     self.gap(label, "files", f"{file}: {NO_SERVER_OF_NAME}")
                 else:
                     self.read_tool_list(file, path, node_id)
         for node_id, server in self.servers.items():
+            if node_id in self.provided:
+                continue
             if node_id not in self.listed:
                 self.gap(node_id, "provides", SERVER_TOOLS)
                 continue
@@ -429,9 +449,19 @@ class _Build:
         for target in agent.delegates:
             self.link(agent_id, agent_ids[id(target)], EdgeKind.DELEGATES_TO)
         unlisted = False
-        for server in agent.servers:
-            node_id = server_ids[id(server)]
-            if node_id not in self.listed or server.filtered:
+        used = [(server_ids[id(server)], server.filtered) for server in agent.servers]
+        by_name = {server.name: node_id for node_id, server in self.servers.items()}
+        for name in sorted(agent.server_names):
+            if name in by_name:
+                used.append((by_name[name], False))
+            else:
+                unlisted = True
+        for node_id, filtered in used:
+            if node_id in self.provided:
+                for tool_id in self.provided[node_id]:
+                    self.link(agent_id, tool_id, EdgeKind.CAN_INVOKE)
+                continue
+            if node_id not in self.listed or filtered:
                 unlisted = True
             for tool_id in self.tool_nodes.get(node_id, []):
                 self.link(agent_id, tool_id, EdgeKind.CAN_INVOKE)

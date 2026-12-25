@@ -221,8 +221,8 @@ class SourceReader:
 
     def _agent(self, call: ast.Call) -> None:
         arguments = {item.arg: item.value for item in call.keywords if item.arg}
-        label = _text(arguments.get(self.label_argument))
-        label = label or _text(arguments.get(self.fallback_label_argument))
+        label = text_of(arguments.get(self.label_argument))
+        label = label or text_of(arguments.get(self.fallback_label_argument))
         label = label or self._binding(call) or f"agent-{call.lineno}"
         agent = AgentFact(label, call.lineno, self.framework)
         self.agents[id(call)] = agent
@@ -406,7 +406,7 @@ class SourceReader:
 
     def _server(self, call: ast.Call, kind: str) -> None:
         arguments = {item.arg: item.value for item in call.keywords if item.arg}
-        name = _text(arguments.get("name")) or self._binding(call) or f"mcp-server-{call.lineno}"
+        name = text_of(arguments.get("name")) or self._binding(call) or f"mcp-server-{call.lineno}"
         pinned: bool | None = None
         transport = SERVERS[kind]
         if transport is McpTransport.LOCAL_PROCESS:
@@ -442,7 +442,7 @@ def _decorated(node: ast.expr) -> ast.expr:
     return node.func if isinstance(node, ast.Call) else node
 
 
-def _text(node: ast.expr | None) -> str | None:
+def text_of(node: ast.expr | None) -> str | None:
     if isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value.strip():
         return node.value.strip()[:80]
     return None

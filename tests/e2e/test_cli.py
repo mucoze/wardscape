@@ -403,10 +403,13 @@ def test_collected_project_can_be_scanned_and_reports_what_it_could_not_read(
     assert result.exit_code == 1
     report = json.loads(result.stdout)
     # Triage, Billing, Researcher and Writer, the Concierge, Refunds and Escalations of desk.py, and
-    # the seven agents of refund_desk.py.
-    assert len(report["path_unjudged_agents"]) == 14
-    # The session of triage.py gives Triage and Billing a memory that the rules can judge.
-    assert report["memory_unjudged_agents"] == []
+    # the seven agents of refund_desk.py, and the four of ops_assistant.py.
+    assert len(report["path_unjudged_agents"]) == 18
+    # The helper and the subagent of ops_assistant.py state no memory.
+    assert report["memory_unjudged_agents"] == [
+        "agent/support-agents/helper",
+        "agent/support-agents/reviewer",
+    ]
     assert any(gap["scope"].endswith("tickets.provides") for gap in report["gaps"])
 
 

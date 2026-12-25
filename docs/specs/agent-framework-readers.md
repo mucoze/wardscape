@@ -160,6 +160,23 @@ with a memory in its config, `langchain_classic` agents (`AgentExecutor`), and t
 `Command(goto=...)` routing of a hand-built graph. A `MultiServerMCPClient` server is not linked to
 an agent, because the agent gets its tools from `get_tools()` at run time and keeps a `tools` gap.
 
+## Part 3: Claude Agent SDK
+
+Checked against claude-agent-sdk 0.2.205. `claude_agent_sdk` leaves the list of unread frameworks.
+Only names are kept; prompts, ids, URLs, commands, paths, headers and permission-rule arguments are
+read to decide and never kept.
+
+| Source | Snapshot |
+|---|---|
+| `ClaudeAgentOptions(...)` | One `agent`, named by its binding. Every call is one agent, whether or not it is given to `query()` or `ClaudeSDKClient()` in the file, because the options may be passed on from another file. |
+| `tools=[...]` and `allowed_tools=[...]` | A platform `tool` for each name (`Read`, `Bash`, `WebFetch` and the other built-in tools), linked by `can_invoke`. A rule such as `Bash(git status:*)` is the tool `Bash`; what is in the parentheses is dropped. Without a literal `tools` list, or with a preset, the agent has the default tools: the gap `tools` stays. `allowed_tools` only approves, so it never closes that gap. |
+| `mcp__<server>__<tool>` | Names a tool of that server. It uses the server of the same `mcp_servers` key, or else a server of another file of the run (`.mcp.json`) with that name; without one the agent keeps the gap `tools`. The agent can invoke every tool of the server that is read, not only the one named. |
+| `mcp_servers={...}` as a literal dict | Each entry is read like `.mcp.json`: a `command` (type `stdio` or none) is a local process, pinned by the version in its launcher; `sse` and `http` are remote. The tools of such a server stay a gap `provides` until `--mcp-tools` lists them. A value that is not a dict, a path or a dict with unpacked keys keeps the gap `tools`. |
+| `create_sdk_mcp_server(name=..., tools=[...])` | An `mcp_server` with transport `in_process` and origin `application`. Its tools are the decorated functions of the list, each a `tool` of origin `application` named by the first argument of its `@tool(...)` decorator, linked by `provides`. The `provides` gap does not apply. A tool that is not a decorated function of the run leaves the gap in place. A saved `--mcp-tools` list for the server is ignored. |
+| `agents={name: AgentDefinition(...)}` | One `agent` per subagent, named by its key, with `delegates_to` from the agent. Its `can_invoke` are the names in its `tools`; without a list it takes the tools of its parent and keeps the gap `tools`. Its memory stays a gap. Subagents that are not written out keep the gap `delegates_to`. |
+| `resume=`, `session_id=`, `continue_conversation=True` | One `agent_memory` for the stored conversation, read and written by the agent, provenance `declared`. Scope `shared` for a literal id or for `continue_conversation=True`; otherwise unknown, with the gap `memory/<scope>/<name>.scope`. Retention is unknown. An agent without them keeps the gaps `reads_memory` and `writes_memory`, because a client continues its conversation across queries and the CLI keeps memory files that the options do not show. |
+| `**arguments`, positional arguments, or a field assigned after the options are made | Not understood: the gaps `tools` and `delegates_to` and the memory gaps stay. Options changed by `dataclasses.replace` or `copy` are not followed. `fork_session` is read as if the conversation were written too. |
+
 ## Acceptance criteria
 
 - [x] The tests of `collect project` pass without a change to a test that does not concern the
@@ -179,3 +196,6 @@ an agent, because the agent gets its tools from `get_tools()` at run time and ke
 - [x] Part 2: a file with `create_agent`, a supervisor, a swarm, a checkpointer and an MCP client
   gives the nodes and edges of the table above, and a canary in a prompt, id, URL, command or path is
   not in the snapshot.
+- [x] Part 3: the Claude Agent SDK is read as its table states: a canary in a prompt, id, URL,
+  command or path is not in the snapshot, and `examples/support-agents/ops_assistant.py` gives
+  passing, failing and unknown cases.

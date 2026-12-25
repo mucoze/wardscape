@@ -229,11 +229,15 @@ $ uv run wardscape scan snapshot.json
 ```
 
 It reads `.mcp.json`, `mcp.json` and `claude_desktop_config.json` (the entries of `mcpServers` or
+`servers`), and Python files that use the OpenAI Agents SDK, CrewAI, Strands Agents, LangChain,
 LangGraph checkpointers and stores (whose scope stays unknown, because the `thread_id` is chosen when
+the graph is invoked), the servers of a literal `MultiServerMCPClient({...})`, stored Claude conversations (`resume=`, `session_id=`, `continue_conversation=True`), and Agents SDK
 sessions (`SQLiteSession`, `RedisSession`, `EncryptedSession` and the others), which a `Runner` call
 with `session=` gives to the starting agent and the agents it hands off to, and Strands session and
 memory managers and `MCPClient` servers; a session id, path or URL
 LangGraph graph by hand (`StateGraph`), is not read and gives the gap `frameworks` that names it, so
+such a project does not scan with no gap. The tools of a Claude Agent SDK in-process server
+(`create_sdk_mcp_server`) are stated from its `@tool` functions. It states the
 transport of a server and whether its version is pinned. It cannot read who runs a server or what
 a tool does, so those stay `unknown` with a gap that a `--manifest` can close.
 The specification is [mcp-framework-collector.md](docs/specs/mcp-framework-collector.md).

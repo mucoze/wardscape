@@ -7,7 +7,6 @@ import ast
 UNREAD = {
     "google.adk": ("google.adk",),
     "pydantic_ai": ("pydantic_ai",),
-    "claude_agent_sdk": ("claude_agent_sdk",),
     "llama_index": ("llama_index",),
     "agent_framework": ("agent_framework",),
     "smolagents": ("smolagents",),

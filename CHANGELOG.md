@@ -26,6 +26,17 @@ for each interface is in [docs/versioning.md](docs/versioning.md).
   longer gives the gap `frameworks`. A run of an unknown agent now keeps the memory gaps only of the
   agents of its own framework. See [the specification](docs/specs/agent-framework-readers.md). The
   example `examples/support-agents/refund_desk.py` has passing, failing and unknown cases.
+- `wardscape collect project` reads the Claude Agent SDK. Each `ClaudeAgentOptions(...)` is an agent
+  named by its binding. Names in `tools` and `allowed_tools` are platform tools (`Read`, `Bash`,
+  `WebFetch` and the others) and a preset or no literal `tools` list keeps the gap `tools`;
+  `mcp__<server>__<tool>` names a tool of that server. A literal `mcp_servers` dict is read like
+  `.mcp.json`, and `create_sdk_mcp_server(name=..., tools=[...])` is an in-process server of origin
+  `application` that provides its `@tool` functions, so it has no `provides` gap. Subagents in
+  `agents={...}` are delegates with their own tools. `resume=`, `session_id=` and
+  `continue_conversation=True` give the agent a stored conversation as `agent_memory`, shared for a
+  literal id or `continue_conversation`, otherwise unknown with a gap. A file that imports
+  `claude_agent_sdk` no longer gives the gap `frameworks`. Only names are kept. See [the
+  specification](docs/specs/agent-framework-readers.md).
 - `wardscape collect project` reads the sessions of the OpenAI Agents SDK as agent memory. Each
   session (`SQLiteSession`, `SQLAlchemySession`, `RedisSession`, `EncryptedSession` and the others)
   is an `agent_memory`; `Runner.run`, `run_sync`, `run_streamed` and `as_tool` with `session=` make
@@ -53,6 +64,7 @@ for each interface is in [docs/versioning.md](docs/versioning.md).
   files no longer give the `frameworks` gap. No prompt, id, URL, command or path is kept. See
   [the specification](docs/specs/agent-framework-readers.md).
 - `wardscape collect project` gives the gap `app/<name>.frameworks`, naming the framework and the
+  LlamaIndex, Microsoft Agent Framework, smolagents, AutoGen or Semantic Kernel,
   which are not read yet. A project of those frameworks no longer scans with no gap, so
   `--fail-on-unknown` can now fail on it. See [the specification](docs/specs/agent-framework-readers.md).
 - `wardscape collect project --mcp-tools DIR` reads the tools of MCP servers from saved `tools/list` answers (`DIR/<server name>.json`) without starting anything. It keeps each tool's name and its `readOnlyHint` and `destructiveHint`, which set the tool's effect, and drops descriptions, schemas and the rest. A server with a list gets `tool` nodes and a `tool_effects` gap in place of its `provides` gap; a remote server keeps a `provides` gap, because its list can depend on the caller. An OpenAI Agents SDK agent can invoke the tools of its `mcp_servers`, and its `tools` gap closes when each server has a list and none passes `tool_filter`. With the lists in `examples/support-agents`, `mcp_server_not_pinned` judges its servers. See [the specification](docs/specs/mcp-server-tools.md).

@@ -23,6 +23,11 @@ class ServerFact:
     line: int
     # Whether the server is given a `tool_filter`, so the agent may see only some of its tools.
     filtered: bool = False
+    # Who controls the server, where the code states it: an in-process server is the application's.
+    origin: ToolOrigin | None = None
+    # The tools that the source gives an in-process server, or None where the source does not state
+    # them.
+    provides: list[ToolFact] | None = None
 
 
 @dataclass(eq=False)
@@ -49,6 +54,9 @@ class AgentFact:
     session_linked: bool = False
     # Whether a run of the agent sets a session, conversation or response chain that is not read.
     unclear_run: bool = False
+    # Names of MCP servers that the agent uses and that this file does not define; the run resolves
+    # them against the servers of other files.
+    server_names: set[str] = field(default_factory=set[str])
 
 
 @dataclass(eq=False)
