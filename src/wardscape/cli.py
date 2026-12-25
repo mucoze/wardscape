@@ -26,6 +26,7 @@ from wardscape.engine import Report, analyze
 from wardscape.model.acceptance import Acceptance
 from wardscape.model.finding import Severity
 from wardscape.model.snapshot import Snapshot
+from wardscape.reporting.cyclonedx import render_cyclonedx
 from wardscape.reporting.html import render_html
 from wardscape.reporting.sarif import render_sarif
 from wardscape.reporting.text import render_diff, render_text, sanitize
@@ -135,6 +136,28 @@ def scan(
     failed = fail_on is not None and report.fails_at(fail_on)
     if failed or (fail_on_unknown and report.is_incomplete):
         raise typer.Exit(1)
+
+
+@app.command()
+def bom(
+    path: Annotated[Path, typer.Argument(help="Manifest (.yaml, .yml) or snapshot (.json).")],
+    output: Annotated[
+        Path | None,
+        typer.Option("--output", "-o", help="Write the document here instead of printing it."),
+    ] = None,
+) -> None:
+    """Write a CycloneDX 1.6 AI bill of materials. Exits with 2 if a file cannot be read."""
+    is_manifest = path.suffix.lower() in {".yaml", ".yml"}
+    try:
+        snapshot = (ManifestCollector if is_manifest else FixtureCollector)(path).collect()
+    except CollectionError as error:
+        typer.echo(f"error: {sanitize(str(error))}", err=True)
+        raise typer.Exit(2) from error
+    content = render_cyclonedx(snapshot)
+    if output is None:
+        typer.echo(content)
+    else:
+        output.write_text(f"{content}\n", encoding="utf-8")
 
 
 @app.command()

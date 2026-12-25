@@ -540,6 +540,9 @@ $ uv run wardscape scan wardscape.yaml --format json --fail-on high --fail-on-un
 | `sarif` | Code scanning services. Results point to the file, not to a line |
 | `html` | Sharing a report that opens offline |
 
+To list what an application is made of instead, `wardscape bom wardscape.yaml` writes a CycloneDX 1.6
+AI bill of materials. It holds names and settings, no findings.
+
 Reports describe weaknesses in your architecture, so control who can read them.
 
 To block only new problems, compare the main branch with the proposed change:

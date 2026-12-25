@@ -36,6 +36,7 @@ Work:
 
 - Model MCP servers, delegation between agents and agent memory
 - Collect MCP configurations and agent framework code, then Google Vertex AI and Azure AI Foundry
+- Export a CycloneDX AI bill of materials (`wardscape bom`)
 - Rules for delegation, memory and outside MCP servers
 
 Done when: each OWASP agentic risk has a rule, or a written reason that posture cannot see it.
