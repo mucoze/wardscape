@@ -413,3 +413,43 @@ def test_collected_project_can_be_scanned_and_reports_what_it_could_not_read(
 def test_collect_project_exits_with_2_for_a_missing_path(tmp_path: Path) -> None:
     result = runner.invoke(app, ["collect", "project", str(tmp_path / "missing")])
     assert result.exit_code == 2
+
+
+def test_saved_tool_lists_let_the_rules_judge_the_servers_of_the_example(tmp_path: Path) -> None:
+    # docs/specs/mcp-server-tools.md, acceptance criteria.
+    project = EXAMPLES.parent / "support-agents"
+    snapshot = tmp_path / "snapshot.json"
+    collected = runner.invoke(
+        app,
+        [
+            "collect",
+            "project",
+            str(project),
+            "--mcp-tools",
+            str(project / "mcp-tools"),
+            "-o",
+            str(snapshot),
+        ],
+    )
+    assert collected.exit_code == 0, collected.output
+    result = runner.invoke(app, ["scan", str(snapshot), "-f", "json"])
+    findings = json.loads(result.stdout)["findings"]
+
+    def statuses(rule: str) -> dict[str, str]:
+        return {item["resource_id"]: item["status"] for item in findings if item["rule_id"] == rule}
+
+    assert statuses("mcp_server_not_pinned") == {
+        "mcp/support-agents/tickets": "pass",
+        "mcp/support-agents/web-search": "fail",
+    }
+    unapproved = statuses("irreversible_tool_without_approval")
+    mcp = {key: value for key, value in unapproved.items() if "/tickets/" in key}
+    assert mcp == {"tool/support-agents/tickets/delete_ticket": "unknown"}
+
+
+def test_collect_project_exits_with_2_for_a_missing_tool_list_directory(tmp_path: Path) -> None:
+    project = EXAMPLES.parent / "support-agents"
+    result = runner.invoke(
+        app, ["collect", "project", str(project), "--mcp-tools", str(tmp_path / "missing")]
+    )
+    assert result.exit_code == 2

@@ -16,19 +16,21 @@ from wardscape.collectors import safe_json
 from wardscape.collectors.agent_code import AgentFact, Facts, ServerFact, ToolFact, read_source
 from wardscape.collectors.base import CollectionError, describe_errors
 from wardscape.collectors.mcp_config import CONFIG_NAMES, Server, read_servers
+from wardscape.collectors.mcp_tools import ListedTool, read_tools
 from wardscape.model.edges import Edge, EdgeKind
 from wardscape.model.nodes import (
     Agent,
     AgentMemory,
     AIApplication,
     McpServer,
+    McpTransport,
     MemoryScope,
     Node,
     Provenance,
     Tool,
     ToolOrigin,
 )
-from wardscape.model.snapshot import CollectionGap, Snapshot
+from wardscape.model.snapshot import TOOL_EFFECTS_FIELD, CollectionGap, Snapshot
 
 MAX_FILES = 2000
 MAX_JSON_BYTES = 5 * 1024 * 1024
@@ -40,6 +42,12 @@ _UNSAFE = re.compile(r"[^A-Za-z0-9_-]+")
 
 SERVER_TOOLS = "the tools of an MCP server are not read from its configuration"
 NOT_IN_FILES = "not stated in the files that were read"
+REMOTE_TOOLS = (
+    "the tools of a remote server can depend on the credentials used to read them, "
+    "so the saved list may not be what an agent sees"
+)
+NO_SERVER_OF_NAME = "no server of this name"
+TOOL_EFFECTS_OF_SERVER = "what the listed tools read, write and send is not listed"
 SERVER_TOOLS_OF_AGENT = "the agent uses an MCP server or a tool list that is not understood"
 DELEGATION = "delegation is set in a way that is not understood"
 MEMORY = "memory of this agent is not read"
@@ -55,16 +63,24 @@ def slug(text: str) -> str:
 
 
 class ProjectCollector:
-    def __init__(self, paths: list[Path], collected_at: datetime | None = None) -> None:
+    def __init__(
+        self,
+        paths: list[Path],
+        collected_at: datetime | None = None,
+        mcp_tools: Path | None = None,
+    ) -> None:
         if not paths:
             raise CollectionError("give at least one file or directory")
+        if mcp_tools is not None and not mcp_tools.is_dir():
+            raise CollectionError(f"cannot read {mcp_tools}: not a directory")
         self._paths = paths
+        self._mcp_tools = mcp_tools
         self._collected_at = collected_at
 
     def collect(self) -> Snapshot:
         first = self._paths[0]
         name = (first.resolve().stem if first.is_file() else first.resolve().name) or "project"
-        build = _Build(slug(name), name)
+        build = _Build(slug(name), name, self._mcp_tools)
         for relative, path in _discover(self._paths, build):
             build.read(relative, path)
         build.finish()
@@ -111,8 +127,9 @@ def _wanted(file: str) -> bool:
 
 
 class _Build:
-    def __init__(self, scope: str, name: str) -> None:
+    def __init__(self, scope: str, name: str, mcp_tools: Path | None = None) -> None:
         self.scope = scope
+        self.mcp_tools = mcp_tools
         self.nodes: dict[str, Node] = {}
         self.edges: dict[tuple[str, str, EdgeKind], Edge] = {}
         self.gaps: dict[str, CollectionGap] = {}
@@ -120,6 +137,9 @@ class _Build:
         self.nodes[self.app] = AIApplication(id=self.app, name=name, provenance=Provenance.DECLARED)
         self.facts: list[tuple[str, Facts]] = []
         self.servers: dict[str, McpServer] = {}
+        # Servers by node id whose saved list was read, with their tools in list order.
+        self.listed: dict[str, list[ListedTool]] = {}
+        self.tool_nodes: dict[str, list[str]] = {}
 
     def gap(self, node_id: str, field: str, reason: str) -> None:
         scope = f"{node_id}.{field}"
@@ -175,7 +195,6 @@ class _Build:
         if known is None:
             self.servers[node_id] = new
             self.nodes[node_id] = new
-            self.gap(node_id, "provides", SERVER_TOOLS)
             return node_id
         values = known.model_dump()
         for attribute in ("transport", "version_pinned"):
@@ -212,9 +231,10 @@ class _Build:
                     id=agent_id, name=agent.name, provenance=Provenance.DECLARED
                 )
                 self.link(self.app, agent_id, EdgeKind.CONTAINS)
+        self.read_tool_lists()
         for relative, facts in self.facts:
             for agent in facts.agents:
-                self.agent(agent, relative, agent_ids, tool_ids)
+                self.agent(agent, relative, agent_ids, tool_ids, server_ids)
             for memory in facts.memories:
                 memory_id = unique("memory", memory.name)
                 self.nodes[memory_id] = AgentMemory(
@@ -227,8 +247,75 @@ class _Build:
                     self.link(agent_ids[id(member)], memory_id, EdgeKind.READS_MEMORY)
                     self.link(agent_ids[id(member)], memory_id, EdgeKind.WRITES_MEMORY)
 
+    def read_tool_lists(self) -> None:
+        """Add the tools of each server that has a saved list, and the gaps of those that do not."""
+        label = f"app/{self.scope}"
+        by_name = {server.name: node_id for node_id, server in self.servers.items()}
+        if self.mcp_tools is not None:
+            try:
+                names = sorted(item.name for item in self.mcp_tools.iterdir())
+            except OSError:
+                self.gap(label, "files", f"the tool list directory: {MISSING}")
+                names = []
+            for file in names:
+                path = self.mcp_tools / file
+                if path.suffix.lower() != ".json" or path.is_symlink() or not path.is_file():
+                    continue
+                node_id = by_name.get(path.stem)
+                if node_id is None:
+                    self.gap(label, "files", f"{file}: {NO_SERVER_OF_NAME}")
+                else:
+                    self.read_tool_list(file, path, node_id)
+        for node_id, server in self.servers.items():
+            if node_id not in self.listed:
+                self.gap(node_id, "provides", SERVER_TOOLS)
+                continue
+            if self.listed[node_id]:
+                self.gap(node_id, TOOL_EFFECTS_FIELD, TOOL_EFFECTS_OF_SERVER)
+            if server.transport is not McpTransport.LOCAL_PROCESS:
+                # An unknown transport may be a remote one, whose list can depend on the caller.
+                self.gap(node_id, "provides", REMOTE_TOOLS)
+
+    def read_tool_list(self, file: str, path: Path, node_id: str) -> None:
+        label = f"app/{self.scope}"
+        try:
+            if path.stat().st_size > MAX_JSON_BYTES:
+                self.gap(label, "files", f"{file}: too large to read")
+                return
+            content = path.read_bytes()
+        except OSError:
+            self.gap(label, "files", f"{file}: {MISSING}")
+            return
+        try:
+            tools = read_tools(content)
+        except CollectionError as error:
+            self.gap(label, "files", f"{file}: {error}")
+            return
+        self.listed[node_id] = tools
+        taken: set[str] = set()
+        ids: list[str] = []
+        prefix = f"tool/{self.scope}/{node_id.rsplit('/', 1)[1]}"
+        for tool in tools:
+            base = f"{prefix}/{slug(tool.name)}"
+            tool_id, number = base, 1
+            while tool_id in taken or tool_id in self.nodes:
+                number += 1
+                tool_id = f"{base}-{number}"
+            taken.add(tool_id)
+            ids.append(tool_id)
+            self.nodes[tool_id] = Tool(
+                id=tool_id, name=tool.name, provenance=Provenance.DECLARED, effect=tool.effect
+            )
+            self.link(node_id, tool_id, EdgeKind.PROVIDES)
+        self.tool_nodes[node_id] = ids
+
     def agent(
-        self, agent: AgentFact, relative: str, agent_ids: dict[int, str], tool_ids: dict[str, str]
+        self,
+        agent: AgentFact,
+        relative: str,
+        agent_ids: dict[int, str],
+        tool_ids: dict[str, str],
+        server_ids: dict[int, str],
     ) -> None:
         agent_id = agent_ids[id(agent)]
         for field in ("users", "inputs", "identity", "models", "knowledge"):
@@ -237,7 +324,14 @@ class _Build:
             self.link(agent_id, self.tool(tool, relative, tool_ids), EdgeKind.CAN_INVOKE)
         for target in agent.delegates:
             self.link(agent_id, agent_ids[id(target)], EdgeKind.DELEGATES_TO)
-        if "tools" in agent.gaps:
+        unlisted = False
+        for server in agent.servers:
+            node_id = server_ids[id(server)]
+            if node_id not in self.listed or server.filtered:
+                unlisted = True
+            for tool_id in self.tool_nodes.get(node_id, []):
+                self.link(agent_id, tool_id, EdgeKind.CAN_INVOKE)
+        if "tools" in agent.gaps or unlisted:
             self.gap(agent_id, "tools", SERVER_TOOLS_OF_AGENT)
         if "delegates_to" in agent.gaps:
             self.gap(agent_id, "delegates_to", DELEGATION)

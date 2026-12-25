@@ -24,6 +24,8 @@ a collector, those teams write the whole manifest by hand.
 ## Out of scope
 
 - Running or importing any code. Python files are parsed to a syntax tree and nothing else.
+- Which tools an MCP server provides (`provides`) unless a saved list is given with `--mcp-tools`
+  ([mcp-server-tools.md](mcp-server-tools.md)). Without one it needs a running server and stays a gap.
 - Which agent uses which MCP server: the model has no such relationship. An agent that uses a
   server keeps a `tools` gap.
 
@@ -46,6 +48,8 @@ things that would get one id get `-2`, `-3` in file and line order.
   and a header in the file authenticates the agent host, not the caller.
 - Never kept: URLs, headers, environment variables, arguments, commands and package names. Entries
   with the same name in two files that differ in an attribute leave it unknown with a gap.
+- Each server has the gap `provides`, because its tools are not read, unless `--mcp-tools` gives a
+  list for it ([mcp-server-tools.md](mcp-server-tools.md)).
 
 **Agents** (`agent` nodes, contained by the `app` node), per framework:
 
@@ -66,6 +70,8 @@ manifest can close it:
 
 - Every agent: `users`, `inputs`, `identity`, `models` and `knowledge`; `reads_memory` and
 - Every tool: `reads`, `writes` and `sends_to`.
+- `tools` of an agent that uses an MCP server without a saved list (see
+  [mcp-server-tools.md](mcp-server-tools.md)), that has an element in `tools` that is not
   understood, or whose `tools`, `handoffs` or `mcp_servers` are changed after its creation.
 - `delegates_to` of an agent with an unresolved `handoffs` element, with `allow_delegation` that is
   not a literal, outside any resolved crew, or in a crew whose `process` is not `Process.sequential`.

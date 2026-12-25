@@ -236,14 +236,24 @@ def collect_project(
             help="Directories, MCP configuration files (.json) and Python files of agents."
         ),
     ],
+    mcp_tools: Annotated[
+        Path | None,
+        typer.Option(
+            help=(
+                "Directory of saved tools/list answers, one <server name>.json per server. "
+                "Tools are read from these files; no server is started."
+            )
+        ),
+    ] = None,
     output: _Output = None,
     manifest: _Manifest = None,
 ) -> None:
     """Read MCP servers and OpenAI Agents SDK or CrewAI agents from files. Nothing is run.
 
-    Exits with 2 if a path cannot be read. A file that cannot be understood becomes a gap.
+    Exits with 2 if a path or the --mcp-tools directory cannot be read. A file that cannot be
+    understood becomes a gap.
     """
-    _collect(lambda: ProjectCollector(paths), manifest, output)
+    _collect(lambda: ProjectCollector(paths, mcp_tools=mcp_tools), manifest, output)
 
 
 _SERVER_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._-]{0,99}")

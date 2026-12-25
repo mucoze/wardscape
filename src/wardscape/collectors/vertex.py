@@ -18,6 +18,7 @@ from typing import Any, Protocol, cast
 from pydantic import ValidationError
 
 from wardscape.collectors.base import CollectionError, describe_errors
+from wardscape.collectors.mcp_annotations import effect_of
 from wardscape.model.edges import Edge, EdgeKind
 from wardscape.model.nodes import (
     AccessLevel,
@@ -564,7 +565,7 @@ class _Reader:
             if not isinstance(name, str) or not name.strip():
                 self.gap("mcpServers", ODD_NAME)
                 continue
-            tools.append(RegistryTool(name=name, effect=_effect(tool.get("annotations"))))
+            tools.append(RegistryTool(name=name, effect=effect_of(tool.get("annotations"))))
         self.servers.append(
             RegistryServer(
                 key=f"{self.project}/{self.location}/{server_id}",
@@ -598,18 +599,6 @@ def _other_logs(endpoint: dict[str, Any], deployed: dict[str, Any]) -> bool:
         return True
     enabled = cast(dict[str, Any], sampled).get("enabled", False)
     return enabled is not False or deployed.get("enableAccessLogging", False) is not False
-
-
-def _effect(annotations: object) -> ToolEffect | None:
-    """The effect that MCP annotation hints claim, with the defaults of the MCP specification."""
-    if not isinstance(annotations, dict):
-        return None
-    hints = cast(dict[str, Any], annotations)
-    if hints.get("readOnlyHint") is True:
-        return ToolEffect.READ
-    if hints.get("destructiveHint") is False:
-        return ToolEffect.WRITE
-    return ToolEffect.IRREVERSIBLE
 
 
 def _read_floor(transport: Transport, project: str) -> Floor:

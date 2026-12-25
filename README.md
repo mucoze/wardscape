@@ -229,6 +229,23 @@ $ uv run wardscape scan snapshot.json
 ```
 
 It reads `.mcp.json`, `mcp.json` and `claude_desktop_config.json` (the entries of `mcpServers` or
+transport of a server and whether its version is pinned. It cannot read who runs a server or what
+a tool does, so those stay `unknown` with a gap that a `--manifest` can close.
+The specification is [mcp-framework-collector.md](docs/specs/mcp-framework-collector.md).
+
+A server's tools are known only from a list that someone saved. `--mcp-tools DIR` reads
+`DIR/<server name>.json`, the result of one `tools/list` call, either as the JSON-RPC response or as
+the bare result. Nothing is started. Only each tool's name and its `readOnlyHint` and
+`destructiveHint` are kept, and they set the tool's effect: `readOnlyHint` true is `read`,
+`destructiveHint` false is `write`, any other annotations are `irreversible`, and none leave it
+unknown. Descriptions, titles, schemas, icons and `_meta` are dropped. A list of a remote server
+keeps a gap, because `tools/list` can differ for each caller. A file that cannot be read, is
+only the first page of a list, or matches no server becomes a gap.
+
+```console
+$ uv run wardscape collect project examples/support-agents --mcp-tools examples/support-agents/mcp-tools -o snapshot.json
+```
+
 To save a list from a local server, name the server and give its command after `--`:
 
 ```console

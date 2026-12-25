@@ -39,6 +39,8 @@ class ServerFact:
     transport: McpTransport | None
     version_pinned: bool | None
     line: int
+    # Whether the server is given a `tool_filter`, so the agent may see only some of its tools.
+    filtered: bool = False
 
 
 @dataclass(eq=False)
@@ -226,9 +228,6 @@ class _Reader:
                 agent.gaps.add("tools")
             else:
                 agent.servers.append(server)
-        # A server's tools are not read, so the tool list of its agent is incomplete.
-        if agent.servers:
-            agent.gaps.add("tools")
 
     def _elements(self, node: ast.expr | None, agent: AgentFact, gap: str) -> list[ast.expr]:
         """The elements of a list argument. A list that is not written out is a gap."""
@@ -308,7 +307,7 @@ class _Reader:
                 command = values.get("command")
                 if isinstance(command, str):
                     pinned = launcher_pins_version(command, values.get("args"))
-        fact = ServerFact(name, transport, pinned, call.lineno)
+        fact = ServerFact(name, transport, pinned, call.lineno, "tool_filter" in arguments)
         self.servers[id(call)] = fact
         self.facts.servers.append(fact)
 
