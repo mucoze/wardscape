@@ -8,6 +8,7 @@ for each interface is in [docs/versioning.md](docs/versioning.md).
 
 ### Added
 
+- A GitHub composite action (`action.yml`) installs one pinned wardscape release with hash-pinned dependencies and runs `wardscape scan` on the listed files, with the usual scan options and optional SARIF output. See the README. It can run on GitHub only after the repository and the release are public.
 - `wardscape mcp-tools --name NAME [--output DIR|FILE] -- COMMAND [ARGS...]` starts the one local MCP server that you type, asks it for its tool list over stdio and writes the file that `collect project --mcp-tools` reads, holding only tool names, `readOnlyHint` and `destructiveHint`. It never sends `tools/call` and stops the server's whole process group when it ends. `collect` and `scan` still start nothing. It needs Linux or macOS and refuses to run elsewhere. See [ADR 0014](docs/adr/0014-listing-tools-by-starting-a-server.md).
 - `wardscape collect project` reads LangChain and LangGraph. `create_agent` and `create_react_agent`
   give agents named by `name` or by the variable they are bound to. Their tools are `@tool` and plain

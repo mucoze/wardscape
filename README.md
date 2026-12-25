@@ -736,6 +736,33 @@ $ uv run wardscape scan wardscape.yaml --format json --fail-on high --fail-on-un
 | `sarif` | Code scanning services. Results point to the file, not to a line |
 | `html` | Sharing a report that opens offline |
 
+### GitHub Action
+
+The repository's `action.yml` is a composite action. It installs wardscape from the checkout of the
+tag or commit that your `uses:` line names, with the dependencies and build backend listed with
+hashes in `action/requirements.txt` and `action/build-requirements.txt`, then runs `wardscape scan`
+on each file you list. The package index is its only network access, and wardscape itself is never
+taken from it. It needs a Linux or macOS runner with Python 3.12 or newer (`ubuntu-latest` has it;
+otherwise run `actions/setup-python` first).
+
+```yaml
+- uses: mucoze/wardscape@v0.2.0
+  with:
+    paths: wardscape.yaml
+    format: sarif
+    fail-on: high
+- uses: github/codeql-action/upload-sarif@v4
+  if: always()
+  with:
+    sarif_file: wardscape-results
+```
+
+Inputs: `paths` (one file per line), `format`, `output-dir` (default `wardscape-results`), `fail-on`, `fail-on-unknown`, `evidence`, `prowler`
+and `accept`, which work as the options of `wardscape scan`. `fail-on-unknown` takes `true` or
+`false`. Reports other than `text` are written
+to `output-dir`, one file per scanned file. Every file is scanned before the step fails. Pin the
+`uses:` line to a commit to pin the action itself.
+
 To list what an application is made of instead, `wardscape bom wardscape.yaml` writes a CycloneDX 1.6
 AI bill of materials. It holds names and settings, no findings.
 

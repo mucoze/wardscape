@@ -1,0 +1,67 @@
+name: wardscape scan
+description: Scan AI agent manifests or snapshots for attack paths with wardscape, and optionally write SARIF for code scanning.
+author: wardscape contributors
+branding:
+  icon: shield
+  color: gray-dark
+
+inputs:
+  paths:
+    description: Manifest (.yaml, .yml) or snapshot (.json) files to scan, one per line.
+    required: true
+  format:
+    description: Output format, one of text, json, sarif or html. Anything but text is written to a file in output-dir.
+    required: false
+    default: text
+  output-dir:
+    description: Directory for json, sarif and html reports, relative to the workspace.
+    required: false
+    default: wardscape-results
+  fail-on:
+    description: Exit with code 1 if a finding has at least this severity (low, medium, high, critical).
+    required: false
+    default: ""
+  fail-on-unknown:
+    description: Set to true to exit with code 1 if the analysis is incomplete.
+    required: false
+    default: "false"
+  evidence:
+    description: Attack test results (.json) to show next to the findings.
+    required: false
+    default: ""
+  prowler:
+    description: Prowler JSON-OCSF files to show next to the findings, one per line.
+    required: false
+    default: ""
+  accept:
+    description: Accepted risks file (.yaml).
+    required: false
+    default: ""
+
+outputs:
+  results-dir:
+    description: Directory that holds the written reports. Empty for the text format.
+    value: ${{ steps.scan.outputs.results-dir }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install wardscape
+      shell: bash
+      env:
+        VENV_DIR: ${{ runner.temp }}/wardscape-venv
+      run: bash "$GITHUB_ACTION_PATH/action/install.sh"
+    - name: Scan
+      id: scan
+      shell: bash
+      env:
+        VENV_DIR: ${{ runner.temp }}/wardscape-venv
+        INPUT_PATHS: ${{ inputs.paths }}
+        INPUT_FORMAT: ${{ inputs.format }}
+        INPUT_OUTPUT_DIR: ${{ inputs.output-dir }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_FAIL_ON_UNKNOWN: ${{ inputs.fail-on-unknown }}
+        INPUT_EVIDENCE: ${{ inputs.evidence }}
+        INPUT_PROWLER: ${{ inputs.prowler }}
+        INPUT_ACCEPT: ${{ inputs.accept }}
+      run: bash "$GITHUB_ACTION_PATH/action/scan.sh"
