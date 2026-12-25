@@ -22,6 +22,7 @@ from wardscape.collectors.manifest import ManifestCollector
 from wardscape.collectors.project import ProjectCollector
 from wardscape.collectors.prowler import load_prowler
 from wardscape.collectors.supplement import supplement
+from wardscape.collectors.vertex import VertexCollector
 from wardscape.diff import Diff, compare
 from wardscape.engine import Report, analyze
 from wardscape.model.acceptance import Acceptance
@@ -260,6 +261,26 @@ def collect_bedrock(
     cannot be read. A region that cannot be read while others can becomes a gap.
     """
     _collect(lambda: BedrockAccountCollector(region, profile), manifest, output)
+
+
+@collect_app.command("vertex")
+def collect_vertex(
+    project: Annotated[str, typer.Option(help="Google Cloud project id to read.")],
+    location: Annotated[
+        list[str],
+        typer.Option(help="Location to read, such as europe-west4. Repeat for several locations."),
+    ],
+    output: _Output = None,
+    manifest: _Manifest = None,
+) -> None:
+    r"""Read Vertex AI agents and endpoints from a project, read-only. Needs wardscape\[gcp].
+
+    Also reads registry MCP servers, the Model Armor floor setting and the project's allow policy.
+    Uses Application Default Credentials. Exits with 2 if google-auth is missing, the credentials
+    do not work, no location can be read or a file cannot be read. A resource kind that cannot be
+    read in one location becomes a gap.
+    """
+    _collect(lambda: VertexCollector(project, location), manifest, output)
 
 
 class SchemaKind(StrEnum):

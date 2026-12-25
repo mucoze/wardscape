@@ -7,6 +7,7 @@ Bedrock and AgentCore from an AWS account and the collector that reads MCP confi
 
 - Snapshots and reports, which describe architecture and weaknesses
 - The integrity of findings, because teams may use them to approve a release
+- AWS and Google Cloud credentials that the account collectors use, and the agent instructions, API schemas and
   runtime environment variables that its read calls return, and the system prompts, remote MCP
   headers and environment variables of harnesses
 
@@ -14,6 +15,9 @@ Bedrock and AgentCore from an AWS account and the collector that reads MCP confi
 
 Manifests, CloudFormation templates and snapshots cross into the tool from outside. A template may
 harness controls its tool names and selectors, and so the links drawn from it; anyone who can
+name an agent, a tool or a data source in that account controls part of them. Responses from a
+Google Cloud project cross in too; whoever registers an MCP server in its Agent Registry controls the
+server's tool names and annotations. Names and other text in them may be controlled by
 an attacker, for example through the name of a cloud resource.
 
 ## Threats
@@ -32,6 +36,9 @@ an attacker, for example through the name of a cloud resource.
 | A partial read looks complete | Each failed call becomes a gap that names the operation; a region that is not enabled or cannot be read becomes a gap that names the region; invalid credentials, or every region failing, stop the run | Reasons other than errors, such as eventual consistency, are not detected |
 | Logging configuration names buckets, log groups and trails, or a trail looks like it covers an agent but excludes it | Only booleans and selector fields are read; destinations, role ARNs and trail names are dropped; log contents are never read; a selector condition that is not understood, a trail of another account, a CloudTrail Lake event data store in a scanned region that no trail makes redundant and a denied call give unknown, never pass; a trail that records an AgentCore runtime's invocations never makes the runtime pass alone, because those events hold no tool calls; a gateway selector that may exclude the gateway, or a gateway that authenticates no caller, leaves `call_logging` unknown, and a runtime passes only when a manifest lists tools that all log their calls or states `audit_logging: true` | A trail changed after the collection, or a log destination that does not exist, is not detected; an event data store created in a region that is not scanned is not seen; that `AWS_IAM` and `AUTHENTICATE_ONLY` gateways name their caller in data events is assumed from AWS's inbound authorization documentation and not confirmed by a real event |
 | A region name changes ids or repeats in output | A region must match the shape of an AWS region name; anything else stops the run without being repeated | None known |
+| A role name in the project's allow policy becomes part of an IAM request path | A role name must have the shape of a predefined, project or organization role, and a role id may not start with a period, so no path segment is `.` or `..`; any other name is not requested and gives a gap; at most 100 roles are read in a run | None known |
+| The allow policy of the project looks like all the access an identity has | Grants from a folder or the organization, to a group, domain or principal set, with a condition, through an endpoint's own allow policy, or from a role that was not read or holds an unlisted Vertex AI permission leave the identity's roles a gap, so `identity_with_excess_access` can fail but never pass on them | Deny policies and principal access boundaries are not read, so a level can be higher than the identity can use; an identity that may impersonate another service account is not followed |
+| A Model Armor floor setting looks like it screens every model, or an MCP server's annotations make a tool look harmless | A floor setting that blocks leaves deployed models and engine models unknown with a gap, because it screens only Gemini calls; only one that does not block sets the filter to off; registry tools are `declared`, their effect is what the server's annotations claim, and a manifest that states another effect makes it unknown with a gap | A server that marks a writing tool `readOnlyHint` makes it read; that the floor setting is the only filter for endpoint calls and that `inspectOnly` never blocks is taken from Google's Model Armor documentation |
 | A very large account exhausts time or memory | At most 500 agents, runtimes, gateways, targets, harnesses and knowledge bases per run, over all regions; the rest becomes a gap | Calls per agent are not limited |
 | A runtime or gateway response carries environment variables, secrets, schemas, instructions, endpoints or authorizer settings | Only the fields of the specification are copied into records; responses are not logged; a test places canary values in the dropped fields that the specification lists for the six AgentCore calls | The documented policy lets the identity read them, and a secret placed in a runtime, gateway or target name is kept as a name |
 | A gateway target is a remote server that controls tool descriptions and results | A remote MCP server, passthrough or connector target is a tool with origin `third_party`, so the path rules treat it as an untrusted source | A server that the same team runs is reported as third party; a manifest that states `application` conflicts and leaves the origin unknown with a gap |

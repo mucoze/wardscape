@@ -1,0 +1,47 @@
+{
+  "endpoints": [
+    {
+      "name": "projects/fleet-demo-123456/locations/europe-west4/endpoints/5555555555",
+      "displayName": "classifier-endpoint",
+      "description": "CANARY-9c2d endpoint",
+      "deployedModels": [
+        {
+          "id": "7777777777",
+          "model": "projects/fleet-demo-123456/locations/europe-west4/models/8888888888",
+          "modelVersionId": "1",
+          "displayName": "CANARY-9c2d-deployed-name",
+          "serviceAccount": "serving@fleet-demo-123456.iam.gserviceaccount.com",
+          "enableAccessLogging": true,
+          "dedicatedResources": {
+            "machineSpec": {
+              "machineType": "n1-standard-4"
+            },
+            "minReplicaCount": 1
+          }
+        }
+      ],
+      "trafficSplit": {
+        "7777777777": 100
+      },
+      "predictRequestResponseLoggingConfig": {
+        "enabled": true,
+        "samplingRate": 1.0,
+        "bigqueryDestination": {
+          "outputUri": "bq://CANARY-9c2d-project.logs.requests"
+        }
+      },
+      "network": "projects/123456789012/global/networks/CANARY-9c2d-net"
+    },
+    {
+      "name": "projects/fleet-demo-123456/locations/europe-west4/endpoints/6666666666",
+      "displayName": "empty endpoint",
+      "deployedModels": [
+        {
+          "id": "9999999999",
+          "displayName": "fallback-name",
+          "model": "projects/fleet-demo-123456/locations/europe-west4/models/not a valid id!"
+        }
+      ]
+    }
+  ]
+}

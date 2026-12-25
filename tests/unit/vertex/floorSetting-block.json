@@ -1,0 +1,57 @@
+{
+  "name": "projects/fleet-demo-123456/locations/global/floorSetting",
+  "createTime": "2026-04-01T09:00:00.000000Z",
+  "updateTime": "2026-04-02T09:00:00.000000Z",
+  "filterConfig": {
+    "raiSettings": {
+      "raiFilters": [
+        {
+          "filterType": "HATE_SPEECH",
+          "confidenceLevel": "MEDIUM_AND_ABOVE"
+        },
+        {
+          "filterType": "HARASSMENT",
+          "confidenceLevel": "HIGH"
+        },
+        {
+          "filterType": "DANGEROUS",
+          "confidenceLevel": "MEDIUM_AND_ABOVE"
+        },
+        {
+          "filterType": "SEXUALLY_EXPLICIT",
+          "confidenceLevel": "MEDIUM_AND_ABOVE"
+        }
+      ]
+    },
+    "sdpSettings": {
+      "basicConfig": {
+        "filterEnforcement": "ENABLED"
+      }
+    },
+    "piAndJailbreakFilterSettings": {
+      "filterEnforcement": "ENABLED",
+      "confidenceLevel": "HIGH"
+    },
+    "maliciousUriFilterSettings": {
+      "filterEnforcement": "ENABLED"
+    }
+  },
+  "enableFloorSettingEnforcement": true,
+  "integratedServices": [
+    "AI_PLATFORM",
+    "GOOGLE_MCP_SERVER"
+  ],
+  "aiPlatformFloorSetting": {
+    "inspectAndBlock": true,
+    "enableCloudLogging": true
+  },
+  "googleMcpServerFloorSetting": {
+    "inspectAndBlock": true,
+    "enableCloudLogging": true
+  },
+  "floorSettingMetadata": {
+    "multiLanguageDetection": {
+      "enableMultiLanguageDetection": true
+    }
+  }
+}

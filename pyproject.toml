@@ -38,10 +38,16 @@ wardscape = "wardscape.cli:app"
 aws = [
     "boto3>=1.42.94",
 ]
+gcp = [
+    "google-auth>=2.30",
+    "requests>=2.32",
+]
 
 [dependency-groups]
 dev = [
     "boto3>=1.42.94",
+    "google-auth>=2.30",
+    "requests>=2.32",
     "pip-audit>=2.7",
     "pyright>=1.1.390",
     "pytest>=8.3",

@@ -1,0 +1,74 @@
+{
+  "readTime": "2026-12-24T10:00:00.000000Z",
+  "assets": [
+    {
+      "name": "//cloudresourcemanager.googleapis.com/projects/123456789012",
+      "assetType": "cloudresourcemanager.googleapis.com/Project",
+      "ancestors": [
+        "projects/123456789012",
+        "organizations/1234"
+      ],
+      "updateTime": "2026-12-01T10:00:00.000000Z",
+      "iamPolicy": {
+        "version": 3,
+        "etag": "BwCANARY9c2d",
+        "bindings": [
+          {
+            "role": "roles/aiplatform.user",
+            "members": [
+              "serviceAccount:support-agent@fleet-demo-123456.iam.gserviceaccount.com"
+            ]
+          },
+          {
+            "role": "roles/aiplatform.reasoningEngineServiceAgent",
+            "members": [
+              "serviceAccount:service-123456789012@gcp-sa-aiplatform-re.iam.gserviceaccount.com"
+            ]
+          },
+          {
+            "role": "roles/aiplatform.viewer",
+            "members": [
+              "principal://agents.global.org-1234.system.id.goog/resources/aiplatform/projects/123456789012/locations/europe-west4/reasoningEngines/3333333333333333333"
+            ]
+          },
+          {
+            "role": "projects/fleet-demo-123456/roles/servingReader",
+            "members": [
+              "serviceAccount:serving@fleet-demo-123456.iam.gserviceaccount.com"
+            ]
+          },
+          {
+            "role": "roles/aiplatform.admin",
+            "members": [
+              "serviceAccount:serving@fleet-demo-123456.iam.gserviceaccount.com"
+            ],
+            "condition": {
+              "title": "CANARY-9c2d until new year",
+              "description": "CANARY-9c2d",
+              "expression": "request.time < timestamp('2027-01-01T00:00:00Z')"
+            }
+          },
+          {
+            "role": "roles/owner",
+            "members": [
+              "user:CANARY-9c2d-owner@example.com"
+            ]
+          }
+        ],
+        "auditConfigs": [
+          {
+            "service": "allServices",
+            "auditLogConfigs": [
+              {
+                "logType": "DATA_READ",
+                "exemptedMembers": [
+                  "user:CANARY-9c2d-owner@example.com"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

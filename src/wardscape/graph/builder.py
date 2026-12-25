@@ -9,7 +9,7 @@ import networkx as nx
 
 from wardscape.model.edges import Edge, EdgeKind
 from wardscape.model.nodes import Approval, Node
-from wardscape.model.snapshot import Snapshot
+from wardscape.model.snapshot import TOOL_EFFECTS_FIELD, Snapshot
 
 # Content flows from the target of these relationships back to the source. An agent that
 # retrieves from an index, for example, is influenced by that index.
@@ -63,11 +63,15 @@ def build_graph(snapshot: Snapshot) -> SecurityGraph:
             # A person who decides each delegation stops what the first agent read from steering
             # the second. A cycle between agents is harmless: shortest paths repeat no node.
             influence.add_edge(edge.source, edge.target, provenance=edge.provenance)
+    gap_scopes = {gap.scope for gap in snapshot.gaps}
+    for edge in edges:
+        if edge.kind is EdgeKind.PROVIDES and f"{edge.source}.{TOOL_EFFECTS_FIELD}" in gap_scopes:
+            gap_scopes.update(f"{edge.target}.{field}" for field in ("reads", "writes", "sends_to"))
     return SecurityGraph(
         nodes=nodes,
         edges=edges,
         influence=influence,
         _outgoing=dict(outgoing),
         _incoming=dict(incoming),
-        gap_scopes=frozenset(gap.scope for gap in snapshot.gaps),
+        gap_scopes=frozenset(gap_scopes),
     )

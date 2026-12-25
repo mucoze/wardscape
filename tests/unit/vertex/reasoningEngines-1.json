@@ -1,0 +1,81 @@
+{
+  "reasoningEngines": [
+    {
+      "name": "projects/fleet-demo-123456/locations/europe-west4/reasoningEngines/1111111111111111111",
+      "displayName": "Support Agent",
+      "description": "CANARY-9c2d description",
+      "createTime": "2026-03-01T10:00:00.000000Z",
+      "updateTime": "2026-03-02T10:00:00.000000Z",
+      "spec": {
+        "serviceAccount": "support-agent@fleet-demo-123456.iam.gserviceaccount.com",
+        "effectiveIdentity": "support-agent@fleet-demo-123456.iam.gserviceaccount.com",
+        "agentFramework": "google-adk",
+        "identityType": "SERVICE_ACCOUNT",
+        "packageSpec": {
+          "pickleObjectGcsUri": "gs://CANARY-9c2d-bucket/agent.pkl",
+          "pythonVersion": "3.12",
+          "requirementsGcsUri": "gs://CANARY-9c2d-bucket/req.txt"
+        },
+        "classMethods": [
+          {
+            "name": "query",
+            "api_mode": "",
+            "parameters": {
+              "properties": {
+                "input": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        ],
+        "deploymentSpec": {
+          "env": [
+            {
+              "name": "API_TOKEN",
+              "value": "CANARY-9c2d-token"
+            }
+          ],
+          "secretEnv": [
+            {
+              "name": "DB",
+              "secretRef": {
+                "secret": "CANARY-9c2d-secret",
+                "version": "1"
+              }
+            }
+          ]
+        }
+      },
+      "contextSpec": {
+        "memoryBankConfig": {
+          "generationConfig": {
+            "model": "projects/fleet-demo-123456/locations/europe-west4/publishers/google/models/gemini-2.5-flash"
+          },
+          "ttlConfig": {
+            "defaultTtl": "2592000s"
+          }
+        }
+      },
+      "labels": {
+        "team": "CANARY-9c2d"
+      }
+    },
+    {
+      "name": "projects/fleet-demo-123456/locations/europe-west4/reasoningEngines/2222222222222222222",
+      "displayName": "Research Agent",
+      "spec": {
+        "effectiveIdentity": "service-123456789012@gcp-sa-aiplatform-re.iam.gserviceaccount.com",
+        "agentFramework": "langgraph"
+      },
+      "contextSpec": {
+        "memoryBankConfig": {
+          "similaritySearchConfig": {
+            "embeddingModel": "projects/fleet-demo-123456/locations/europe-west4/publishers/google/models/text-embedding-005"
+          }
+        }
+      }
+    }
+  ],
+  "nextPageToken": "page-2"
+}

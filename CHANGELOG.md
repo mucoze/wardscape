@@ -8,6 +8,8 @@ for each interface is in [docs/versioning.md](docs/versioning.md).
 
 ### Added
 
+- `wardscape collect vertex` also reads the Model Armor floor setting, the MCP servers and tools of Agent Registry, the project's allow policy with the permissions of its roles, and models that no endpoint serves. A floor setting that does not block prompt attacks marks deployed models as unfiltered, and project grants give identities a read, write or admin level on model deployments. The identity needs a custom role with seven read permissions, listed in the README.
+- `wardscape collect vertex` reads a standalone Memory Bank, a reasoning engine with a memory bank and no `spec`, as agent memory with no agent. A location's `memoryBanks` gap says that no call lists the banks that the engine list leaves out.
 - `wardscape bom` writes a CycloneDX 1.6 AI bill of materials of a manifest or snapshot: agents, models, tools, knowledge sources, data stores and agent memory as components, MCP servers as services, and their relationships as dependencies. See [the specification](docs/specs/cyclonedx-bom.md).
   `reads_memory`, `writes_memory` and `provides` to close the gaps it reports.
 

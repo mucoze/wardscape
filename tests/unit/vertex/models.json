@@ -1,0 +1,43 @@
+{
+  "models": [
+    {
+      "name": "projects/fleet-demo-123456/locations/europe-west4/models/8888888888",
+      "displayName": "ticket-classifier",
+      "versionId": "1",
+      "containerSpec": {
+        "imageUri": "europe-west4-docker.pkg.dev/CANARY-9c2d/serve:1",
+        "env": [
+          {
+            "name": "K",
+            "value": "CANARY-9c2d-env"
+          }
+        ]
+      },
+      "artifactUri": "gs://CANARY-9c2d-bucket/model",
+      "deployedModels": [
+        {
+          "endpoint": "projects/123456789012/locations/europe-west4/endpoints/5555555555",
+          "deployedModelId": "7777777777"
+        }
+      ]
+    },
+    {
+      "name": "projects/fleet-demo-123456/locations/europe-west4/models/1212121212",
+      "displayName": "churn-forecaster",
+      "description": "CANARY-9c2d forecaster description",
+      "versionId": "3",
+      "versionAliases": [
+        "default"
+      ],
+      "modelSourceInfo": {
+        "sourceType": "CUSTOM"
+      },
+      "artifactUri": "gs://CANARY-9c2d-bucket/churn",
+      "labels": {
+        "owner": "CANARY-9c2d"
+      },
+      "createTime": "2026-05-04T08:00:00.000000Z",
+      "updateTime": "2026-05-04T08:00:00.000000Z"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "name": "projects/fleet-demo-123456/roles/servingReader",
+  "title": "Serving reader",
+  "description": "CANARY-9c2d custom role",
+  "includedPermissions": [
+    "aiplatform.endpoints.get",
+    "aiplatform.endpoints.predict",
+    "logging.logEntries.create"
+  ],
+  "stage": "GA",
+  "etag": "BwCANARY"
+}

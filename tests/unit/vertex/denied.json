@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": 403,
+    "message": "CANARY-9c2d Permission denied on resource",
+    "status": "PERMISSION_DENIED"
+  }
+}

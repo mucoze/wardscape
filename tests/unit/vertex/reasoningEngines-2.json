@@ -1,0 +1,17 @@
+{
+  "reasoningEngines": [
+    {
+      "name": "projects/fleet-demo-123456/locations/europe-west4/reasoningEngines/3333333333333333333",
+      "displayName": "Isolated Agent",
+      "spec": {
+        "identityType": "AGENT_IDENTITY",
+        "effectiveIdentity": "agents.global.org-1234.system.id.goog/resources/aiplatform/projects/123456789012/locations/europe-west4/reasoningEngines/3333333333333333333",
+        "agentFramework": "custom"
+      }
+    },
+    {
+      "name": "projects/fleet-demo-123456/locations/europe-west4/reasoningEngines/4444444444444444444",
+      "displayName": "No Identity Stated"
+    }
+  ]
+}

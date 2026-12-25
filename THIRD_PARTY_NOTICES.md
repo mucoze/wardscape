@@ -24,5 +24,19 @@ Ehmke and released under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0
 (read on 22 December 2026). The only change is the contact method in the Enforcement section, which
 names the maintainer's GitHub profile instead of an email address.
 
+The test fixtures `tests/unit/vertex/floorSetting.json` and `floorSetting-block.json` adapt the
+request bodies of code samples in Google Cloud's Model Armor guides
+[Model Armor integration with Vertex AI](https://docs.cloud.google.com/model-armor/model-armor-vertex-integration)
+and [Configure floor settings](https://docs.cloud.google.com/model-armor/configure-floor-settings).
+Google licenses the code samples of those pages under the Apache License 2.0 and their text under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (read on 24 December 2026). The changes
+add the response fields `name`, `createTime` and `updateTime`, a project id, and canary values in
+fields that the collector drops. The role names, titles, descriptions and permission lists in
+`tests/unit/vertex/aiplatform.user.json`, `aiplatform.viewer.json` and
+`aiplatform.reasoningEngineServiceAgent.json` are those that
+[Google's IAM reference](https://docs.cloud.google.com/iam/docs/roles-permissions/aiplatform) gives,
+released under CC BY 4.0 (read on 24 December 2026). The changes put a canary value in front of
+each description and add the fields `stage` and `etag`. Copyright Google LLC.
+
 Record any future material here as described in
 [ADR 0004](docs/adr/0004-third-party-material.md). Installed dependencies keep their own licenses.

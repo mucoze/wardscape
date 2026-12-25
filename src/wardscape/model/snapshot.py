@@ -10,6 +10,12 @@ from wardscape.model.nodes import Node
 _APPROVAL_KINDS = frozenset({EdgeKind.CAN_INVOKE, EdgeKind.DELEGATES_TO})
 
 
+# A gap `<server>.tool_effects` says that what every tool provided by the server reads, writes and
+# sends is not listed; the graph reads it as the gaps `reads`, `writes` and `sends_to` of each tool,
+# so that a server of 300 tools gives one gap in the report.
+TOOL_EFFECTS_FIELD = "tool_effects"
+
+
 class CollectionGap(BaseModel):
     """Something a collector tried to read and could not."""
 

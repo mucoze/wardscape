@@ -297,6 +297,50 @@ With the [example manifest](examples/bedrock-assistant/wardscape.yaml) the snaps
 and the report shows two critical paths to the credit API: from customer email, and from the web
 pages that the knowledge base crawls.
 
+## Read Google Vertex AI agents from a project
+
+Install the optional Google Cloud support, then collect one or more locations with read-only calls:
+
+```console
+$ pip install 'wardscape[gcp] @ git+https://github.com/mucoze/wardscape.git'
+$ wardscape collect vertex --project my-project-123 --location europe-west4 -o snapshot.json
+$ wardscape scan snapshot.json
+```
+
+Credentials are the Application Default Credentials; wardscape never stores or prints them. Give
+the identity a custom role with these seven permissions, which only read:
+
+```text
+aiplatform.reasoningEngines.list
+aiplatform.endpoints.list
+aiplatform.models.list
+modelarmor.floorSettings.get
+agentregistry.mcpServers.list
+cloudasset.assets.listIamPolicy
+iam.roles.get
+```
+
+`roles/aiplatform.viewer` lacks the last four and can also query engines and RAG corpora. A
+permission that is missing becomes a gap, never a pass.
+
+The collector sends only `GET` requests. In each location it lists Agent Engine reasoning engines,
+endpoints, models and the MCP servers of Agent Registry. Once per run it reads the Model Armor floor
+setting and the allow policy of the project, with the permissions of each role that the policy
+
+- An engine becomes an agent that runs as its service account or agent identity, and a memory bank
+  becomes agent memory.
+- A deployed model of an endpoint becomes a model deployment. When the floor setting does not block
+  prompt attacks, its prompt attack filter is off. Model Armor screens only Gemini calls, so a
+  floor setting that blocks leaves it unknown.
+- A model that no endpoint serves becomes a model deployment too.
+- A registry MCP server becomes a remote MCP server whose tools are declared, with the effect that
+  their MCP annotations claim.
+- Each identity gets its level (read, write or admin) on the model deployments from the roles that
+  the project grants it. Grants from a folder or the organization, through a group or with a
+  condition are not read, so they leave the identity's roles a gap.
+
+The tools, sub-agents, knowledge and model of an engine are chosen in its code, which is not read,
+
 ## Read Amazon Bedrock agents from an AWS account
 
 Install the optional AWS support, then collect one or more regions with read-only calls:
