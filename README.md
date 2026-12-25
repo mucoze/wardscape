@@ -230,6 +230,8 @@ $ uv run wardscape scan snapshot.json
 
 It reads `.mcp.json`, `mcp.json` and `claude_desktop_config.json` (the entries of `mcpServers` or
 sessions (`SQLiteSession`, `RedisSession`, `EncryptedSession` and the others), which a `Runner` call
+with `session=` gives to the starting agent and the agents it hands off to, and Strands session and
+memory managers and `MCPClient` servers; a session id, path or URL
 transport of a server and whether its version is pinned. It cannot read who runs a server or what
 a tool does, so those stay `unknown` with a gap that a `--manifest` can close.
 The specification is [mcp-framework-collector.md](docs/specs/mcp-framework-collector.md).

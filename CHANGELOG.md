@@ -23,6 +23,18 @@ for each interface is in [docs/versioning.md](docs/versioning.md).
   chain keeps the memory gaps of every agent. A name that a file assigns more than once, takes as a
   parameter or also imports is not followed, so a `tools`, `handoffs` or crew `agents` list or a
   server `params` held in such a name is now a gap, and `--fail-on-unknown` can fail where it passed.
+- `wardscape collect project` reads Strands Agents. `Agent(...)` is an agent named by `name`,
+  `agent_id` or its variable. `@tool` functions are application tools, names imported from
+  `strands_tools` or another package are tools of unknown origin, and strings and
+  `load_tools_from_directory` are a `tools` gap. An agent or `x.as_tool()` in `tools` is delegation, a
+  `Swarm` lets every member delegate to every other, and a `GraphBuilder` with literal `add_node` and
+  `add_edge` calls gives one edge per edge; anything else is a `delegates_to` gap.
+  `session_manager=` (`FileSessionManager`, `S3SessionManager`, `RepositorySessionManager`,
+  `AgentCoreMemorySessionManager`) is agent memory with the scope rule of the Agents SDK sessions, and
+  `memory_manager=` is agent memory with a scope gap. `MCPClient` is an MCP server, local with the
+  version pin read from its launcher or remote; an agent with one keeps its `tools` gap. Strands
+  files no longer give the `frameworks` gap. No prompt, id, URL, command or path is kept. See
+  [the specification](docs/specs/agent-framework-readers.md).
 - `wardscape collect project` gives the gap `app/<name>.frameworks`, naming the framework and the
   which are not read yet. A project of those frameworks no longer scans with no gap, so
   `--fail-on-unknown` can now fail on it. See [the specification](docs/specs/agent-framework-readers.md).

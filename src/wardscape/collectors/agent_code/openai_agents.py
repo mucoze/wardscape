@@ -7,7 +7,12 @@ starting agent and every agent it hands off to read and write `s`.
 import ast
 from dataclasses import dataclass
 
-from wardscape.collectors.agent_code.base import SourceReader, literal
+from wardscape.collectors.agent_code.base import (
+    SourceReader,
+    calls_in_functions,
+    is_none,
+    literal,
+)
 from wardscape.collectors.agent_code.facts import AgentFact, MemoryFact
 from wardscape.model.nodes import MemoryScope
 
@@ -47,7 +52,7 @@ class OpenAIAgentsReader(SourceReader):
     label_argument = "name"
 
     def read_framework(self, calls: list[ast.Call]) -> None:
-        in_function = _calls_in_functions(self.tree)
+        in_function = calls_in_functions(self.tree)
         self.sessions: dict[int, MemoryFact] = {}
         for call in calls:
             kind = self._session_class(call.func)
@@ -78,22 +83,9 @@ class OpenAIAgentsReader(SourceReader):
         self.sessions[id(call)] = fact
         self.facts.memories.append(fact)
 
-    def _argument(self, call: ast.Call, name: str, index: int | None = None) -> ast.expr | None:
-        for item in call.keywords:
-            if item.arg == name:
-                return item.value
-        if index is not None and not any(isinstance(arg, ast.Starred) for arg in call.args):
-            return call.args[index] if index < len(call.args) else None
-        return None
-
-    def _text_of(self, node: ast.expr | None) -> str | None:
-        """A string that the source writes out. It is read to decide, never kept."""
-        value = literal(self.deref(node)) if node is not None else None
-        return value if isinstance(value, str) else None
-
     def _underlying(self, kind: str, call: ast.Call) -> tuple[str, ast.Call] | None:
         index = 1 if kind == "EncryptedSession" else None
-        node = self._argument(call, "underlying_session", index)
+        node = self.argument(call, "underlying_session", index)
         if node is None:
             return None
         node = self.deref(node)
@@ -109,20 +101,20 @@ class OpenAIAgentsReader(SourceReader):
             case "stored":
                 return "stored"
             case "sqlite":
-                node = self._argument(call, "db_path", 1)
+                node = self.argument(call, "db_path", 1)
                 if node is None:
                     return "memory"
-                path = self._text_of(node)
+                path = self.text_of(node)
                 if path is None:
                     return "unknown"
                 return "memory" if ":memory:" in path or not path else "stored"
             case "sql":
-                url = self._argument(call, "url")
+                url = self.argument(call, "url")
                 if url is None:
-                    engine = self._argument(call, "engine")
+                    engine = self.argument(call, "engine")
                     engine = self.deref(engine) if engine is not None else None
                     url = engine.args[0] if isinstance(engine, ast.Call) and engine.args else None
-                text = self._text_of(url)
+                text = self.text_of(url)
                 return "unknown" if text is None else _url_backend(text)
             case _:
                 inner = self._underlying(kind, call)
@@ -132,7 +124,7 @@ class OpenAIAgentsReader(SourceReader):
 
     def _has_literal_id(self, kind: str, call: ast.Call, depth: int = 0) -> bool:
         spec = _SESSIONS[kind]
-        text = self._text_of(self._argument(call, spec.id_name, spec.id_index))
+        text = self.text_of(self.argument(call, spec.id_name, spec.id_index))
         if text:
             return True
         if spec.backend == "wrapper" and depth < _MAX_WRAPPING:
@@ -153,7 +145,7 @@ class OpenAIAgentsReader(SourceReader):
     def _retention(self, kind: str, call: ast.Call, depth: int = 0) -> bool | None:
         if kind == "EncryptedSession":
             return True
-        ttl = literal(self.deref(node)) if (node := self._argument(call, "ttl")) else None
+        ttl = literal(self.deref(node)) if (node := self.argument(call, "ttl")) else None
         if isinstance(ttl, int | float) and not isinstance(ttl, bool) and ttl > 0:
             return True
         if _SESSIONS[kind].backend == "wrapper" and depth < _MAX_WRAPPING:
@@ -170,7 +162,7 @@ class OpenAIAgentsReader(SourceReader):
             return
         start: AgentFact | None
         if func.attr in _RUN_METHODS and self._callee(func.value) == "Runner":
-            node = call.args[0] if call.args else self._argument(call, "starting_agent")
+            node = call.args[0] if call.args else self.argument(call, "starting_agent")
             start = self.agent_of(node) if node is not None else None
             unread = any(isinstance(arg, ast.Starred) for arg in call.args[1:])
         elif func.attr == "as_tool":
@@ -182,12 +174,10 @@ class OpenAIAgentsReader(SourceReader):
         unread = unread or any(item.arg is None for item in call.keywords)
         memory: MemoryFact | None = None
         session = keywords.get("session")
-        if session is not None and not _is_none(session):
+        if session is not None and not is_none(session):
             memory = self._session_of(session)
             unread = unread or memory is None
-        unread = unread or any(
-            name in keywords and not _is_none(keywords[name]) for name in _CHAINS
-        )
+        unread = unread or any(name in keywords and not is_none(keywords[name]) for name in _CHAINS)
         if start is None:
             # Any agent of the project could be the one that this run gives a session or a chain.
             if memory is not None or unread:
@@ -221,10 +211,6 @@ def _reach(start: AgentFact | None) -> list[AgentFact]:
     return reached
 
 
-def _is_none(node: ast.expr) -> bool:
-    return isinstance(node, ast.Constant) and node.value is None
-
-
 def _url_backend(url: str) -> str:
     """Whether the URL of a database names one that lives and dies with the process."""
     scheme, separator, rest = url.partition("://")
@@ -233,18 +219,3 @@ def _url_backend(url: str) -> str:
     if scheme.split("+")[0] == "sqlite":
         return "memory" if rest.strip("/") in {"", ":memory:"} else "stored"
     return "stored"
-
-
-def _calls_in_functions(tree: ast.Module) -> set[int]:
-    """The calls that run inside a function, where a value lives only as long as one call."""
-    inside: set[int] = set()
-    pending: list[tuple[ast.AST, bool]] = [(tree, False)]
-    while pending:
-        node, in_function = pending.pop()
-        if in_function and isinstance(node, ast.Call):
-            inside.add(id(node))
-        nested = in_function or isinstance(
-            node, ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda
-        )
-        pending.extend((child, nested) for child in ast.iter_child_nodes(node))
-    return inside

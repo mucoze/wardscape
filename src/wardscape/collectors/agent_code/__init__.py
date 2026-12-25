@@ -18,6 +18,7 @@ from wardscape.collectors.agent_code.facts import (
 )
 from wardscape.collectors.agent_code.frameworks import unread_frameworks
 from wardscape.collectors.agent_code.openai_agents import OpenAIAgentsReader
+from wardscape.collectors.agent_code.strands import StrandsReader
 from wardscape.collectors.base import CollectionError
 
 __all__ = [
@@ -31,7 +32,11 @@ __all__ = [
     "read_source",
 ]
 
-_READERS: tuple[type[SourceReader], ...] = (OpenAIAgentsReader, CrewAIReader)
+_READERS: tuple[type[SourceReader], ...] = (
+    OpenAIAgentsReader,
+    CrewAIReader,
+    StrandsReader,
+)
 
 
 def read_source(content: bytes, file: str = "", resolve: Resolver | None = None) -> Facts | None:

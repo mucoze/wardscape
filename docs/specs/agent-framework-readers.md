@@ -83,6 +83,45 @@ the session it wraps are two constructions and two nodes.
   assigns it or a parameter has its name.
 - Session ids, paths, URLs, keys and `ttl` values are read to decide and never kept.
 
+## Part 4: Strands Agents
+
+The reader is `agent_code/strands.py`. Class and argument names are those of strands-agents 1.71.0
+and, for the AgentCore session manager, bedrock-agentcore 1.x; an unknown name is read as no
+relationship and never guessed. Files that import `strands` leave the list of unread frameworks.
+
+| In the file | In the snapshot |
+|---|---|
+| `Agent(...)` of `strands` | `agent`, named by `name`, else `agent_id`, else its variable |
+| `@tool` function in `tools` | `tool`, origin `application` |
+| a name or module from `strands_tools` or another package in `tools` | `tool`, origin unknown |
+| a string, a dict or a list that is not written out in `tools`; `load_tools_from_directory` other than `False`; `agent.tool_registry` | gap `tools` |
+| an `Agent`, or `x.as_tool(...)`, in `tools` | `delegates_to` |
+| `Swarm([a, b, ...])` or `Swarm(nodes=[...])` | each member `delegates_to` every other member; a list that is not written out, or a member that is not read, adds the gap `delegates_to` to the members that are |
+| `GraphBuilder`, `add_node(agent, "id")`, `add_edge("id", "id")` | one `delegates_to` per edge; a node is named by its literal id or by the value `add_node` returned; a node or edge that is not understood adds the gap `delegates_to` to every agent of that builder |
+| `session_manager=` of an `Agent` | `agent_memory` read and written by the agent |
+| `session_manager=` of a `Swarm`, or `set_session_manager` of a `GraphBuilder` | `agent_memory` read and written by every member |
+| `memory_manager=` | `agent_memory` with scope unknown and the gap `scope` |
+| `MCPClient(lambda: stdio_client(StdioServerParameters(command=..., args=[...])))` | `mcp_server`, `local_process`, `version_pinned` from the launcher as for a manifest |
+| `streamablehttp_client`, `streamable_http_client`, `sse_client` in the lambda, or `MCPClient(url=...)` | `mcp_server`, `remote` |
+| an `MCPClient` in `tools` | the server is linked; the agent keeps the gap `tools` |
+
+- *Session scope.* The rule of the Agents SDK sessions, with no in-memory backend: `shared` for a
+  literal `session_id` of `FileSessionManager` and `S3SessionManager`, and for a literal
+  `session_id` and `actor_id` of the `AgentCoreMemoryConfig` given to `AgentCoreMemorySessionManager`;
+  `shared` for a `RepositorySessionManager`, whose repository is not read, only when it is made at
+  module level; otherwise unknown with the gap `scope`. Retention is unknown.
+- *Gaps of an agent.* An agent states its memory, including that it has none, when its call has no
+  positional or unpacked arguments, no `plugins` (a plugin such as `MemoryManager` can add memory)
+  and a `session_manager` that is read. Assigning `session_manager` or `memory_manager` to the agent
+  later, or a session manager that is not read, keeps the gaps `reads_memory` and `writes_memory`.
+  Other session managers, such as `SnapshotSessionManager`, are not read.
+- *MCP.* The gap `tools` stays even when `--mcp-tools` has a list for the server, because
+  `prefix`, `tool_filters` and reloading change the names an agent sees. The list is still read,
+  so the server's tools and their effects are judged. `tools=client.list_tools_sync()` is a list
+  that is not written out, so it is a gap too.
+- Session ids, bucket names, prefixes, paths, URLs, headers, commands and arguments are read to
+  decide and never kept.
+
 ## Acceptance criteria
 
 - [x] The tests of `collect project` pass without a change to a test that does not concern the
@@ -95,3 +134,7 @@ the session it wraps are two constructions and two nodes.
   canary in an id, path, URL or key is not in the snapshot.
 - [x] The example project's `Triage` and `Billing` read and write the session of `triage.py` and no
   longer have a memory gap.
+- [x] Part 4: a file of Strands Agents gives agents, tools, delegation, memory and MCP servers as
+  the table above states, and none of the canary values of its prompts, ids, URLs, commands and
+  paths is in the snapshot; `examples/support-agents/desk.py` has a passing, a failing and an
+  unknown case.

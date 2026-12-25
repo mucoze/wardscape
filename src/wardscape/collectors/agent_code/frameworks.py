@@ -8,7 +8,6 @@ UNREAD = {
     "langgraph": ("langgraph",),
     "langchain": ("langchain",),
     "google.adk": ("google.adk",),
-    "strands": ("strands",),
     "pydantic_ai": ("pydantic_ai",),
     "claude_agent_sdk": ("claude_agent_sdk",),
     "llama_index": ("llama_index",),

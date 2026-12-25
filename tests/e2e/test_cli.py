@@ -402,7 +402,8 @@ def test_collected_project_can_be_scanned_and_reports_what_it_could_not_read(
     result = runner.invoke(app, ["scan", str(snapshot), "-f", "json", "--fail-on-unknown"])
     assert result.exit_code == 1
     report = json.loads(result.stdout)
-    assert len(report["path_unjudged_agents"]) == 4
+    # Triage, Billing, Researcher and Writer, and the Concierge, Refunds and Escalations of desk.py.
+    assert len(report["path_unjudged_agents"]) == 7
     # The session of triage.py gives Triage and Billing a memory that the rules can judge.
     assert report["memory_unjudged_agents"] == []
     assert any(gap["scope"].endswith("tickets.provides") for gap in report["gaps"])
@@ -439,6 +440,10 @@ def test_saved_tool_lists_let_the_rules_judge_the_servers_of_the_example(tmp_pat
     assert statuses("mcp_server_not_pinned") == {
         "mcp/support-agents/tickets": "pass",
         "mcp/support-agents/web-search": "fail",
+        # desk.py: a pinned launcher, an unpinned one and a remote server.
+        "mcp/support-agents/orders": "pass",
+        "mcp/support-agents/scraper": "fail",
+        "mcp/support-agents/partner": "unknown",
     }
     unapproved = statuses("irreversible_tool_without_approval")
     mcp = {key: value for key, value in unapproved.items() if "/tickets/" in key}

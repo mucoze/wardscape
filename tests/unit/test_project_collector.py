@@ -59,6 +59,13 @@ def test_example_project_states_servers_delegation_tools_and_memory() -> None:
     assert edges(snapshot, EdgeKind.DELEGATES_TO) == {
         (agent + "Triage", agent + "Billing"),
         (agent + "Researcher", agent + "Writer"),
+        # The swarm of desk.py: every member can hand over to every other member.
+        *(
+            (agent + first, agent + second)
+            for first in ("Concierge", "Refunds", "Escalations")
+            for second in ("Concierge", "Refunds", "Escalations")
+            if first != second
+        ),
     }
     tool = f"tool/{scope}/"
     assert edges(snapshot, EdgeKind.CAN_INVOKE) == {
@@ -66,17 +73,20 @@ def test_example_project_states_servers_delegation_tools_and_memory() -> None:
         (agent + "Billing", tool + "issue_refund"),
         (agent + "Triage", tool + "lookup_customer"),
         (agent + "Triage", tool + "WebSearchTool"),
+        (agent + "Concierge", tool + "check_order"),
+        (agent + "Concierge", tool + "calculator"),
     }
     assert nodes[tool + "WebSearchTool"].model_dump()["origin"] == ToolOrigin.PLATFORM
     memory = nodes[f"memory/{scope}/crew"]
     assert isinstance(memory, AgentMemory) and memory.scope == "shared"
     members = {agent + "Researcher", agent + "Writer"}
+    desk = {agent + "Concierge", agent + "Refunds"}
     session = nodes[f"memory/{scope}/session"]
     assert isinstance(session, AgentMemory) and session.scope == "shared"
     both = {agent + "Triage", agent + "Billing"}
     assert {s for s, t in edges(snapshot, EdgeKind.READS_MEMORY) if t == session.id} == both
-    assert {s for s, _ in edges(snapshot, EdgeKind.READS_MEMORY)} == members | both
-    assert {s for s, _ in edges(snapshot, EdgeKind.WRITES_MEMORY)} == members | both
+    assert {s for s, _ in edges(snapshot, EdgeKind.READS_MEMORY)} == members | both | desk
+    assert {s for s, _ in edges(snapshot, EdgeKind.WRITES_MEMORY)} == members | both | desk
 
 
 def test_example_project_reports_what_it_cannot_state() -> None:

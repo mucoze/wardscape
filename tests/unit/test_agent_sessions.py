@@ -52,7 +52,6 @@ def only_memory(directory: Path, source: str) -> tuple[Snapshot, AgentMemory]:
         ("import langchain.agents", "langchain"),
         ("from google.adk.agents import Agent", "google.adk"),
         ("from google import adk", "google.adk"),
-        ("from strands import Agent", "strands"),
         ("from pydantic_ai import Agent", "pydantic_ai"),
         ("from claude_agent_sdk import query", "claude_agent_sdk"),
         ("from llama_index.core.agent import ReActAgent", "llama_index"),
@@ -81,9 +80,9 @@ def test_a_framework_that_is_read_and_a_file_without_one_give_no_framework_gap(
 
 def test_each_file_of_one_unread_framework_is_named(tmp_path: Path) -> None:
     write(tmp_path, "import langgraph\n", "a.py")
-    write(tmp_path, "from strands import Agent\n", "b.py")
+    write(tmp_path, "from pydantic_ai import Agent\n", "b.py")
     reason = gap_reasons(collect(tmp_path))[f"app/{tmp_path.name}.frameworks"]
-    assert "a.py: imports langgraph" in reason and "b.py: imports strands" in reason
+    assert "a.py: imports langgraph" in reason and "b.py: imports pydantic_ai" in reason
 
 
 STARTING = """

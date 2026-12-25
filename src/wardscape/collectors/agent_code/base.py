@@ -39,6 +39,12 @@ class SourceReader:
     framework = ""
     roots: frozenset[str] = frozenset()
     label_argument = "name"
+    # A second argument that names an agent when the first is absent.
+    fallback_label_argument = ""
+    # Whether a name imported from another package is a tool of unknown origin, and whether an MCP
+    # server or an agent held in an imported name may sit in the `tools` list.
+    imported_tools = False
+    servers_in_tools = False
 
     def __init__(self, tree: ast.Module, file: str, resolve: Resolver | None) -> None:
         self.tree = tree
@@ -105,10 +111,7 @@ class SourceReader:
             (node for node in ast.walk(self.tree) if isinstance(node, ast.Call)),
             key=lambda node: (node.lineno, node.col_offset),
         )
-        for call in calls:
-            kind = self._callee(call.func)
-            if kind in SERVERS:
-                self._server(call, kind)
+        self.read_servers(calls)
         for call in calls:
             if self._callee(call.func) == "Agent":
                 self._agent(call)
@@ -118,6 +121,13 @@ class SourceReader:
         self.read_framework(calls)
         self._export()
         return self.facts
+
+    def read_servers(self, calls: list[ast.Call]) -> None:
+        """The MCP servers that a file constructs. They are read before the agents that use them."""
+        for call in calls:
+            kind = self._callee(call.func)
+            if kind in SERVERS:
+                self._server(call, kind)
 
     def read_framework(self, calls: list[ast.Call]) -> None:
         """What a framework reads beyond agents, tools, handoffs and servers."""
@@ -210,6 +220,7 @@ class SourceReader:
     def _agent(self, call: ast.Call) -> None:
         arguments = {item.arg: item.value for item in call.keywords if item.arg}
         label = _text(arguments.get(self.label_argument))
+        label = label or _text(arguments.get(self.fallback_label_argument))
         label = label or self._binding(call) or f"agent-{call.lineno}"
         agent = AgentFact(label, call.lineno, self.framework)
         self.agents[id(call)] = agent
@@ -260,6 +271,19 @@ class SourceReader:
         ):
             return list(node.elts)
         return None
+
+    def argument(self, call: ast.Call, name: str, index: int | None = None) -> ast.expr | None:
+        for item in call.keywords:
+            if item.arg == name:
+                return item.value
+        if index is not None and not any(isinstance(arg, ast.Starred) for arg in call.args):
+            return call.args[index] if index < len(call.args) else None
+        return None
+
+    def text_of(self, node: ast.expr | None) -> str | None:
+        """A string that the source writes out. It is read to decide, never kept."""
+        value = literal(self.deref(node)) if node is not None else None
+        return value if isinstance(value, str) else None
 
     def imported_fact(self, name: str) -> Exported | None:
         """What another file binds to an imported name, unless this file also assigns the name or
@@ -313,8 +337,12 @@ class SourceReader:
             if isinstance(found, ToolFact):
                 agent.tools.append(found)
                 return
+        if self.servers_in_tools and (server := self._server_of(node)) is not None:
+            agent.servers.append(server)
+            return
         delegate = self.agent_of(node)
-        if delegate is not None and isinstance(node, ast.Call):
+        imported_agent = self.servers_in_tools and isinstance(node, ast.Name)
+        if delegate is not None and (isinstance(node, ast.Call) or imported_agent):
             if delegate not in agent.delegates:
                 agent.delegates.append(delegate)
             return
@@ -330,7 +358,26 @@ class SourceReader:
             if name is not None and name in self.other_imports and name.endswith("Tool"):
                 agent.tools.append(self._shared_tool(name, None))
                 return
+        if self.imported_tools and (name := self._imported_tool_name(node)) is not None:
+            agent.tools.append(self._shared_tool(name, None))
+            return
         agent.gaps.add("tools")
+
+    def _imported_tool_name(self, node: ast.expr) -> str | None:
+        """The name of a tool that another package provides, as a name or a module of it."""
+        if isinstance(node, ast.Attribute):
+            root = node.value
+            while isinstance(root, ast.Attribute):
+                root = root.value
+            return (
+                node.attr if isinstance(root, ast.Name) and root.id in self.other_imports else None
+            )
+        shadowed = isinstance(node, ast.Name) and (
+            node.id in self.parameters or bool(self.stores.get(node.id))
+        )
+        if isinstance(node, ast.Name) and node.id in self.other_imports and not shadowed:
+            return node.id
+        return None
 
     def _shared_tool(self, name: str, origin: ToolOrigin | None) -> ToolFact:
         file = self.file if origin is ToolOrigin.APPLICATION else ""
@@ -385,3 +432,22 @@ def literal(node: ast.expr) -> Any:
         return ast.literal_eval(node)
     except (ValueError, TypeError, SyntaxError, MemoryError, RecursionError):
         return None
+
+
+def is_none(node: ast.expr) -> bool:
+    return isinstance(node, ast.Constant) and node.value is None
+
+
+def calls_in_functions(tree: ast.Module) -> set[int]:
+    """The calls that run inside a function, where a value lives only as long as one call."""
+    inside: set[int] = set()
+    pending: list[tuple[ast.AST, bool]] = [(tree, False)]
+    while pending:
+        node, in_function = pending.pop()
+        if in_function and isinstance(node, ast.Call):
+            inside.add(id(node))
+        nested = in_function or isinstance(
+            node, ast.FunctionDef | ast.AsyncFunctionDef | ast.Lambda
+        )
+        pending.extend((child, nested) for child in ast.iter_child_nodes(node))
+    return inside
