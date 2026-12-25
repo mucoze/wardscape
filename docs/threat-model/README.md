@@ -70,4 +70,5 @@ an attacker, for example through the name of a cloud resource.
 | Errors expose sensitive values | Validation errors give the location and reason without the input value | File paths and node ids can appear in errors |
 | A snapshot or report is leaked | Metadata only | The tool does not encrypt files; users must protect them |
 | A very large snapshot exhausts memory | None | Run untrusted files with resource limits |
+| A release is tampered with | `release.yml` runs only on a version tag, checks that the tag names the package version, runs the gate, and builds once. Every action is pinned to a commit | Only the repository admin role can create a `v*` tag, since the `Only admins tag releases` ruleset refuses creation for everyone else; `Release tags stay put` refuses updates, force pushes and deletion of `v*` tags, and `main` refuses deletion and force pushes. A compromised pinned action is not detected until it is updated |
 | A dependency is compromised | Locked versions with hashes, vulnerability audit, actions pinned to commits | New, unpublished compromises are not detected |
