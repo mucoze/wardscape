@@ -10,8 +10,9 @@ wardscape models agents, tools, knowledge sources and the systems behind them as
 then reports the routes that untrusted content can take, and what would break them.
 
 > **Status: alpha (0.2).** wardscape analyzes descriptions of an application that you write
-> yourself, Amazon Bedrock resources in CloudFormation templates, and Amazon Bedrock and AgentCore
-> resources in an AWS account. The account collector has been checked against one sandbox account in one region, not
+> yourself: agent code and MCP configuration in files; Amazon Bedrock resources in CloudFormation
+> templates; Amazon Bedrock and AgentCore resources in an AWS account; Google Vertex AI and Azure AI
+> Foundry resources through their APIs; and saved MCP tool lists. The account collector has been checked against one sandbox account in one region, not
 > against large or varied accounts, and the example applications are fictional. The command line,
 > the snapshot and the report can change in a minor release; see the
 > [versioning policy](docs/versioning.md) and the [changelog](CHANGELOG.md). Treat a result as a
@@ -828,9 +829,8 @@ agentic risks. A mapping shows which risk a finding relates to. It does not esta
   `unknown`, but elsewhere an incomplete snapshot can make needed access look unused, such as a
   bucket that the code of a runtime reads.
 - Access comes from identity policies only. A role in a snapshot with an S3 data store or a Lambda
-  function is `unknown` until its roles are stated in a manifest, because bucket and function
-  policies are not read.
-- Delegation between agents is not modeled.
+  function is `unknown` until its roles are stated in a manifest, because bucket policies are not
+  read, and neither are function policies of another account or region.
 - Content returned by the application's own tools, such as a tool that fetches web pages, or
   written to a data store and read again later, is not yet treated as a source of untrusted input.
 - Non-public data is recognized only in data stores, not in indexed documents or user messages.
