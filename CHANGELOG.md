@@ -9,6 +9,23 @@ for each interface is in [docs/versioning.md](docs/versioning.md).
 ### Added
 
 - `wardscape mcp-tools --name NAME [--output DIR|FILE] -- COMMAND [ARGS...]` starts the one local MCP server that you type, asks it for its tool list over stdio and writes the file that `collect project --mcp-tools` reads, holding only tool names, `readOnlyHint` and `destructiveHint`. It never sends `tools/call` and stops the server's whole process group when it ends. `collect` and `scan` still start nothing. It needs Linux or macOS and refuses to run elsewhere. See [ADR 0014](docs/adr/0014-listing-tools-by-starting-a-server.md).
+- `wardscape collect project` reads the sessions of the OpenAI Agents SDK as agent memory. Each
+  session (`SQLiteSession`, `SQLAlchemySession`, `RedisSession`, `EncryptedSession` and the others)
+  is an `agent_memory`; `Runner.run`, `run_sync`, `run_streamed` and `as_tool` with `session=` make
+  the starting agent and every agent it hands off to read and write it. Its scope is `shared` for a
+  literal session id on a stored backend or an in-memory database made at module level, `session`
+  for an in-memory database made inside a function (also `shared` for a literal id when the backend is
+  unknown but the session is made at module level), and otherwise unknown with a gap; the retention
+  is limited for a literal `ttl` and for `EncryptedSession`. An agent keeps its memory gaps when a
+  run of it sets a session, `conversation_id` or `previous_response_id` that is not understood. No
+  session id, path, URL or key is kept. A name imported from another file of the run is resolved by
+  its dotted path under the given directory. A run whose starting agent is not read, such as a generic helper, and that sets a session or a
+  chain keeps the memory gaps of every agent. A name that a file assigns more than once, takes as a
+  parameter or also imports is not followed, so a `tools`, `handoffs` or crew `agents` list or a
+  server `params` held in such a name is now a gap, and `--fail-on-unknown` can fail where it passed.
+- `wardscape collect project` gives the gap `app/<name>.frameworks`, naming the framework and the
+  which are not read yet. A project of those frameworks no longer scans with no gap, so
+  `--fail-on-unknown` can now fail on it. See [the specification](docs/specs/agent-framework-readers.md).
 - `wardscape collect project --mcp-tools DIR` reads the tools of MCP servers from saved `tools/list` answers (`DIR/<server name>.json`) without starting anything. It keeps each tool's name and its `readOnlyHint` and `destructiveHint`, which set the tool's effect, and drops descriptions, schemas and the rest. A server with a list gets `tool` nodes and a `tool_effects` gap in place of its `provides` gap; a remote server keeps a `provides` gap, because its list can depend on the caller. An OpenAI Agents SDK agent can invoke the tools of its `mcp_servers`, and its `tools` gap closes when each server has a list and none passes `tool_filter`. With the lists in `examples/support-agents`, `mcp_server_not_pinned` judges its servers. See [the specification](docs/specs/mcp-server-tools.md).
 - `wardscape collect azure` also reads the network settings, Azure Monitor diagnostic settings and
   Defender for AI settings of each Foundry account. They set three new attributes of its model

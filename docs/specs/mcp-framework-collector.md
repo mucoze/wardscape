@@ -17,6 +17,8 @@ a collector, those teams write the whole manifest by hand.
 - **MCP configuration files**: `.mcp.json`, `mcp.json` and `claude_desktop_config.json`. The servers
   are the entries of `mcpServers`, or of `servers` as VS Code writes it.
 - **Agent framework code**: Python files that import the OpenAI Agents SDK (`agents`) or CrewAI
+  (`crewai`). Files that import neither are ignored, except that a file of another known agent
+  framework is a gap (see [agent-framework-readers.md](agent-framework-readers.md)).
 - A directory is searched without following symbolic links, skipping `.git`, `node_modules`,
   virtual environments and `__pycache__`, up to 2,000 files; more become a gap. A JSON file over
   5 MB and a Python file over 1 MB are not read and become a gap.
@@ -24,10 +26,15 @@ a collector, those teams write the whole manifest by hand.
 ## Out of scope
 
 - Running or importing any code. Python files are parsed to a syntax tree and nothing else.
+- Frameworks other than the two above, other languages, and values computed at run time. The
+  [agent framework readers](agent-framework-readers.md) specify the frameworks that follow, and
+  give a gap to a file of a framework that is not read.
 - Which tools an MCP server provides (`provides`) unless a saved list is given with `--mcp-tools`
   ([mcp-server-tools.md](mcp-server-tools.md)). Without one it needs a running server and stays a gap.
 - Which agent uses which MCP server: the model has no such relationship. An agent that uses a
   server keeps a `tools` gap.
+- Memory of any other store than CrewAI crew memory and the sessions of the OpenAI Agents SDK; the
+  [agent framework readers](agent-framework-readers.md) specify the sessions.
 
 ## Design
 
@@ -58,6 +65,7 @@ things that would get one id get `-2`, `-3` in file and line order.
 | Agent | `Agent(...)`, named by `name` or its variable | `Agent(...)`, named by `role` or its variable |
 | Tools | `tools=[...]`: functions with `@function_tool`, hosted tool classes such as `WebSearchTool` | `tools=[...]`: functions with `@tool`, tool classes |
 | Delegation | `handoffs=[...]`, `handoff(x)` and `x.as_tool()` in `tools` | `allow_delegation=True`: to the other agents of its `Crew(agents=[...])` |
+| Memory | sessions, see [agent-framework-readers.md](agent-framework-readers.md) | `Crew(memory=True)`: one `agent_memory` of scope `shared`, read and written by the agents of the crew |
 
 Tool origin is `application` for a function or class defined in the project, `platform` for the
 hosted tools of the OpenAI Agents SDK, and unknown for a class imported from elsewhere. A tool's
@@ -69,6 +77,7 @@ models and descriptions are never read, and string values other than names are d
 manifest can close it:
 
 - Every agent: `users`, `inputs`, `identity`, `models` and `knowledge`; `reads_memory` and
+  `writes_memory` unless CrewAI memory or an Agents SDK session was read.
 - Every tool: `reads`, `writes` and `sends_to`.
 - `tools` of an agent that uses an MCP server without a saved list (see
   [mcp-server-tools.md](mcp-server-tools.md)), that has an element in `tools` that is not

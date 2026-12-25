@@ -1,7 +1,7 @@
 """Read MCP configuration files and agent framework source from local paths.
 
-Nothing is imported or run, and no value other than a name is kept from a file. The specification is
-docs/specs/mcp-framework-collector.md.
+Nothing is imported or run, and no value other than a name is kept from a file. The specifications
+are docs/specs/mcp-framework-collector.md and docs/specs/agent-framework-readers.md.
 """
 
 import os
@@ -13,7 +13,14 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from wardscape.collectors import safe_json
-from wardscape.collectors.agent_code import AgentFact, Facts, ServerFact, ToolFact, read_source
+from wardscape.collectors.agent_code import (
+    AgentFact,
+    Exported,
+    Facts,
+    ServerFact,
+    ToolFact,
+    read_source,
+)
 from wardscape.collectors.base import CollectionError, describe_errors
 from wardscape.collectors.mcp_config import CONFIG_NAMES, Server, read_servers
 from wardscape.collectors.mcp_tools import ListedTool, read_tools
@@ -24,7 +31,6 @@ from wardscape.model.nodes import (
     AIApplication,
     McpServer,
     McpTransport,
-    MemoryScope,
     Node,
     Provenance,
     Tool,
@@ -35,6 +41,8 @@ from wardscape.model.snapshot import TOOL_EFFECTS_FIELD, CollectionGap, Snapshot
 MAX_FILES = 2000
 MAX_JSON_BYTES = 5 * 1024 * 1024
 MAX_PYTHON_BYTES = 1024 * 1024
+# Files read at once while one file's imports are followed.
+MAX_IMPORT_DEPTH = 32
 _SKIPPED_DIRECTORIES = frozenset(
     {".git", "node_modules", ".venv", "venv", "env", "__pycache__", "site-packages", ".tox"}
 )
@@ -55,7 +63,12 @@ TOOL_EFFECTS = "what the tool reads, writes and sends is not read from source"
 DISAGREE = "the files state different values"
 MISSING = "could not be read"
 TOO_MANY = f"more than {MAX_FILES} files; the rest are not read"
+UNREAD = "which wardscape does not read, so its agents, tools and memory are not collected"
 NO_SERVERS = "no mcpServers or servers entry"
+SCOPE = (
+    "the session id or the store is chosen at run time or outside the file, which decides whose "
+    "runs share the session"
+)
 
 
 def slug(text: str) -> str:
@@ -81,7 +94,9 @@ class ProjectCollector:
         first = self._paths[0]
         name = (first.resolve().stem if first.is_file() else first.resolve().name) or "project"
         build = _Build(slug(name), name, self._mcp_tools)
-        for relative, path in _discover(self._paths, build):
+        files = list(_discover(self._paths, build))
+        build.index(files)
+        for relative, path in files:
             build.read(relative, path)
         build.finish()
         try:
@@ -135,11 +150,90 @@ class _Build:
         self.gaps: dict[str, CollectionGap] = {}
         self.app = f"app/{scope}"
         self.nodes[self.app] = AIApplication(id=self.app, name=name, provenance=Provenance.DECLARED)
-        self.facts: list[tuple[str, Facts]] = []
+        self.facts: list[Facts] = []
         self.servers: dict[str, McpServer] = {}
         # Servers by node id whose saved list was read, with their tools in list order.
         self.listed: dict[str, list[ListedTool]] = {}
         self.tool_nodes: dict[str, list[str]] = {}
+        # Python files are keyed by their resolved path: two given directories can each hold a file
+        # with the same relative name, and each is read.
+        self.sources: dict[str, Path] = {}
+        self.labels: dict[str, str] = {}
+        # Dotted module paths of the Python files of the run, None where two files have one.
+        self.modules: dict[str, str | None] = {}
+        self.parsed: dict[str, tuple[Facts | None, str | None]] = {}
+        self.reading: set[str] = set()
+
+    def index(self, files: list[tuple[str, Path]]) -> None:
+        """Map the dotted path of each Python file to it. Only files already found are listed, so
+        a path outside the given directories or behind a link is never resolved."""
+        for relative, path in files:
+            if path.suffix.lower() != ".py":
+                continue
+            key = str(path)
+            self.sources[key] = path
+            self.labels[key] = relative
+            parts = _dotted(relative)
+            if parts is not None:
+                name = ".".join(parts)
+                self.modules[name] = None if name in self.modules else key
+
+    def resolve(self, importer: str, module: str, level: int, name: str) -> Exported | None:
+        """What a module-level name of another file of the run is bound to."""
+        parts = module.split(".") if module else []
+        if level:
+            label = self.labels[importer]
+            here = _dotted(label)
+            if here is None:
+                return None
+            package = here[:-1] if not label.endswith("__init__.py") else here
+            if level - 1 > len(package):
+                return None
+            parts = package[: len(package) - (level - 1)] + parts
+        if not parts or not all(part.isidentifier() for part in parts):
+            return None
+        target = self.modules.get(".".join(parts))
+        if target is None or target == importer:
+            return None
+        if len(self.reading) >= MAX_IMPORT_DEPTH:
+            # A chain of files that import each other would otherwise recurse without a limit.
+            return None
+        facts, _ = self.python(target)
+        return facts.exports.get(name) if facts is not None else None
+
+    def python(self, key: str) -> tuple[Facts | None, str | None]:
+        """The facts of a file, or the reason it is not read. A file is read once."""
+        if key in self.parsed:
+            return self.parsed[key]
+        if key in self.reading:
+            # Files that import each other: the second to be read sees no names of the first.
+            return None, None
+        self.reading.add(key)
+        try:
+            result = self._parse(key)
+        finally:
+            self.reading.discard(key)
+        self.parsed[key] = result
+        return result
+
+    def _parse(self, key: str) -> tuple[Facts | None, str | None]:
+        path = self.sources[key]
+        relative = self.labels[key]
+        try:
+            if path.stat().st_size > MAX_PYTHON_BYTES:
+                return None, f"{relative}: too large to read"
+            content = path.read_bytes()
+        except OSError:
+            return None, f"{relative}: {MISSING}"
+        try:
+            facts = read_source(
+                content,
+                key,
+                lambda module, level, name: self.resolve(key, module, level, name),
+            )
+        except CollectionError as error:
+            return None, f"{relative}: {error}"
+        return facts, None
 
     def gap(self, node_id: str, field: str, reason: str) -> None:
         scope = f"{node_id}.{field}"
@@ -159,9 +253,17 @@ class _Build:
     def read(self, relative: str, path: Path) -> None:
         # The path names the file in a gap; it is shown as a name and never read as data.
         label = f"app/{self.scope}"
-        is_json = path.suffix.lower() == ".json"
+        if path.suffix.lower() != ".json":
+            facts, problem = self.python(str(path))
+            if problem is not None:
+                self.gap(label, "files", problem)
+            if facts is not None:
+                self.facts.append(facts)
+                for framework in facts.unread:
+                    self.gap(label, "frameworks", f"{relative}: imports {framework}, {UNREAD}")
+            return
         try:
-            if path.stat().st_size > (MAX_JSON_BYTES if is_json else MAX_PYTHON_BYTES):
+            if path.stat().st_size > MAX_JSON_BYTES:
                 self.gap(label, "files", f"{relative}: too large to read")
                 return
             content = path.read_bytes()
@@ -169,16 +271,11 @@ class _Build:
             self.gap(label, "files", f"{relative}: {MISSING}")
             return
         try:
-            if is_json:
-                servers = read_servers(safe_json.load(content))
-                if servers is None:
-                    self.gap(label, "files", f"{relative}: {NO_SERVERS}")
-                for server in servers or []:
-                    self.add_server(server.name, server)
-            else:
-                facts = read_source(content)
-                if facts is not None:
-                    self.facts.append((relative, facts))
+            servers = read_servers(safe_json.load(content))
+            if servers is None:
+                self.gap(label, "files", f"{relative}: {NO_SERVERS}")
+            for server in servers or []:
+                self.add_server(server.name, server)
         except CollectionError as error:
             self.gap(label, "files", f"{relative}: {error}")
 
@@ -221,7 +318,7 @@ class _Build:
             taken.add(candidate)
             return candidate
 
-        for _, facts in self.facts:
+        for facts in self.facts:
             for server in facts.servers:
                 server_ids[id(server)] = self.add_server(server.name, server)
             for agent in facts.agents:
@@ -232,17 +329,20 @@ class _Build:
                 )
                 self.link(self.app, agent_id, EdgeKind.CONTAINS)
         self.read_tool_lists()
-        for relative, facts in self.facts:
+        for facts in self.facts:
             for agent in facts.agents:
-                self.agent(agent, relative, agent_ids, tool_ids, server_ids)
+                self.agent(agent, agent_ids, tool_ids, server_ids)
             for memory in facts.memories:
                 memory_id = unique("memory", memory.name)
                 self.nodes[memory_id] = AgentMemory(
                     id=memory_id,
                     name=memory.name,
                     provenance=Provenance.DECLARED,
-                    scope=MemoryScope.SHARED,
+                    scope=memory.scope,
+                    retention_limited=memory.retention_limited,
                 )
+                if memory.scope is None:
+                    self.gap(memory_id, "scope", SCOPE)
                 for member in memory.agents:
                     self.link(agent_ids[id(member)], memory_id, EdgeKind.READS_MEMORY)
                     self.link(agent_ids[id(member)], memory_id, EdgeKind.WRITES_MEMORY)
@@ -312,16 +412,16 @@ class _Build:
     def agent(
         self,
         agent: AgentFact,
-        relative: str,
         agent_ids: dict[int, str],
         tool_ids: dict[str, str],
         server_ids: dict[int, str],
     ) -> None:
         agent_id = agent_ids[id(agent)]
+        cleared = not agent.unclear_run and not any(f.unknown_run for f in self.facts)
         for field in ("users", "inputs", "identity", "models", "knowledge"):
             self.gap(agent_id, field, NOT_IN_FILES)
         for tool in agent.tools:
-            self.link(agent_id, self.tool(tool, relative, tool_ids), EdgeKind.CAN_INVOKE)
+            self.link(agent_id, self.tool(tool, tool_ids), EdgeKind.CAN_INVOKE)
         for target in agent.delegates:
             self.link(agent_id, agent_ids[id(target)], EdgeKind.DELEGATES_TO)
         unlisted = False
@@ -335,13 +435,13 @@ class _Build:
             self.gap(agent_id, "tools", SERVER_TOOLS_OF_AGENT)
         if "delegates_to" in agent.gaps:
             self.gap(agent_id, "delegates_to", DELEGATION)
-        if not agent.memory_known:
+        if not (agent.memory_known or (agent.session_linked and cleared)):
             self.gap(agent_id, "reads_memory", MEMORY)
             self.gap(agent_id, "writes_memory", MEMORY)
 
-    def tool(self, tool: ToolFact, relative: str, tool_ids: dict[str, str]) -> str:
+    def tool(self, tool: ToolFact, tool_ids: dict[str, str]) -> str:
         # Code of the project is told apart by file; a tool of a library is one tool by its name.
-        key = f"{relative}|{tool.key}" if tool.origin is ToolOrigin.APPLICATION else tool.key
+        key = f"{tool.file}|{tool.key}" if tool.origin is ToolOrigin.APPLICATION else tool.key
         known = tool_ids.get(key)
         if known is not None:
             return known
@@ -357,3 +457,13 @@ class _Build:
         for field in ("reads", "writes", "sends_to"):
             self.gap(tool_id, field, TOOL_EFFECTS)
         return tool_id
+
+
+def _dotted(relative: str) -> list[str] | None:
+    """The module path that a file of the run answers to, from its path under the directory."""
+    parts = relative.split("/")
+    if not parts[-1].endswith(".py"):
+        return None
+    last = parts[-1].removesuffix(".py")
+    parts = parts[:-1] + ([] if last == "__init__" else [last])
+    return parts if parts and all(part.isidentifier() for part in parts) else None

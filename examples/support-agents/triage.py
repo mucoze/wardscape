@@ -1,6 +1,6 @@
 """A support triage application built with the OpenAI Agents SDK."""
 
-from agents import Agent, WebSearchTool, function_tool, handoff
+from agents import Agent, Runner, SQLiteSession, WebSearchTool, function_tool, handoff
 from agents.mcp import MCPServerStdio
 
 
@@ -34,3 +34,11 @@ triage = Agent(
     handoffs=[handoff(billing)],
     mcp_servers=[tickets],
 )
+
+# One conversation history in a file, for every customer: a shared memory that both agents read and
+# write, because Billing takes over a run that Triage started.
+session = SQLiteSession("support", "support.db")
+
+
+def answer(question: str) -> object:
+    return Runner.run_sync(triage, question, session=session)

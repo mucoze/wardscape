@@ -71,8 +71,12 @@ def test_example_project_states_servers_delegation_tools_and_memory() -> None:
     memory = nodes[f"memory/{scope}/crew"]
     assert isinstance(memory, AgentMemory) and memory.scope == "shared"
     members = {agent + "Researcher", agent + "Writer"}
-    assert {s for s, _ in edges(snapshot, EdgeKind.READS_MEMORY)} == members
-    assert {s for s, _ in edges(snapshot, EdgeKind.WRITES_MEMORY)} == members
+    session = nodes[f"memory/{scope}/session"]
+    assert isinstance(session, AgentMemory) and session.scope == "shared"
+    both = {agent + "Triage", agent + "Billing"}
+    assert {s for s, t in edges(snapshot, EdgeKind.READS_MEMORY) if t == session.id} == both
+    assert {s for s, _ in edges(snapshot, EdgeKind.READS_MEMORY)} == members | both
+    assert {s for s, _ in edges(snapshot, EdgeKind.WRITES_MEMORY)} == members | both
 
 
 def test_example_project_reports_what_it_cannot_state() -> None:
@@ -82,7 +86,9 @@ def test_example_project_reports_what_it_cannot_state() -> None:
     # Triage uses an MCP server, whose tools are not read.
     assert f"agent/{scope}/Triage.tools" in reported
     assert f"agent/{scope}/Billing.tools" not in reported
-    assert f"agent/{scope}/Billing.reads_memory" in reported
+    # The session of triage.py is read and written by Triage and by Billing, which it hands off to.
+    assert f"agent/{scope}/Billing.reads_memory" not in reported
+    assert f"agent/{scope}/Triage.writes_memory" not in reported
     assert f"agent/{scope}/Writer.reads_memory" not in reported
     assert f"agent/{scope}/Billing.inputs" in reported
     assert f"tool/{scope}/issue_refund.writes" in reported
