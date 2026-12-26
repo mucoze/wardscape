@@ -109,7 +109,7 @@ $ uv run wardscape scan wardscape.yaml --format json --fail-on high --fail-on-un
 | `html` | Sharing a report that opens offline |
 
 ```yaml
-- uses: mucoze/wardscape@v0.2.0
+- uses: mucoze/wardscape@v0.2.1
   with:
     paths: wardscape.yaml
     format: sarif

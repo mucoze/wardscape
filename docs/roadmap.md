@@ -5,13 +5,15 @@ can change. The direction is in the [vision](vision.md); each phase lists its op
 
 ## Where it stands
 
-Version 0.2.0 can describe an application in a manifest, or read agents from templates, AWS,
+Version 0.2.1 can describe an application in a manifest, or read agents from templates, AWS,
 Google Vertex AI, Azure AI Foundry, MCP configurations, saved MCP tool lists and agent framework
-code. It finds attack paths and weak settings with twenty rules, ranks fixes, compares versions in
-CI, reports as text, JSON, SARIF or HTML, and writes a CycloneDX bill of materials.
+code of twelve frameworks: OpenAI Agents SDK, CrewAI, LangChain, LangGraph, Claude Agent SDK,
+Strands Agents, Google ADK, Pydantic AI, Microsoft Agent Framework, smolagents, LlamaIndex and
+Semantic Kernel. It finds attack paths and weak settings with twenty rules, ranks fixes, compares
+versions in CI, reports as text, JSON, SARIF or HTML, and writes a CycloneDX bill of materials.
 
-What is missing is breadth and continuity: no history, no continuous scan, and collection covers
-Bedrock, AgentCore, Vertex AI, Azure AI Foundry and agent framework code only.
+What is missing is breadth and continuity: no history and no continuous scan. Phase 2 is closed, and
+phase 3 is next.
 
 ## 1. Alpha 0.2 release
 
@@ -37,7 +39,7 @@ prerelease, titled "wardscape 0.2.0 - alpha".
 
 ## 2. Agents everywhere
 
-Shipped in release 0.2.0.
+Shipped in releases 0.2.0 and 0.2.1.
 
 Work:
 
@@ -58,13 +60,13 @@ project and an Azure AI Foundry account; the Azure test found that
 projects named `account/project` were skipped and that an account without `disableLocalAuth` left
 key access unknown, both fixed. Also done: readers for LangGraph and LangChain, Claude Agent SDK,
 Strands Agents and Google ADK code, and `wardscape mcp-tools`, which saves one local MCP server's
-tool list.
+tool list. Released in 0.2.1: readers for Pydantic AI, Microsoft Agent Framework, smolagents,
+LlamaIndex and Semantic Kernel code. Phase 2 closes with 0.2.1.
 
-Open:
+Open: none.
 
-- Read VPC Service Controls and Cloud Audit Logs for Vertex AI, which need folder and organization
-  reads (out of scope for now)
-- Read more agent frameworks: AutoGen
+Kept gap: AutoGen. Microsoft has archived it, and the project left it as a gap; a file that imports
+it gives the gap `frameworks`.
 
 ## 3. Continuous posture
 
@@ -76,6 +78,8 @@ Work:
 - An organization policy file and a stable API for custom rules
 - OCSF output for SIEMs
 - More attack variants through garak or PyRIT, and a reference application that runs in containers
+- Read VPC Service Controls and Cloud Audit Logs for Vertex AI, which need folder and organization
+  reads and so a Google Cloud organization (moved from phase 2)
 
 Done: a local lab for two attack paths, with and without protection.
 

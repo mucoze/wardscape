@@ -4,44 +4,16 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 and the package follows [Semantic Versioning](https://semver.org/). What a version change promises
 for each interface is in [docs/versioning.md](docs/versioning.md).
 
-## 0.2.0 - alpha
+## 0.2.1 - alpha
 
-The first release. It is an alpha: the command line, the snapshot and the report can still change
-in a minor release, after a deprecation as described in the versioning policy. The format versions
-are snapshot `schema_version` `0.8` and `report_version` `0.5`.
+Still an alpha. The command line, `schema_version` `0.8` and `report_version` `0.5` are unchanged, and
+the output and fingerprints for projects that no framework file in them touches are unchanged. The
+files of the five frameworks below now give agents and findings, so `--fail-on` and
+`--fail-on-unknown` can fail where 0.2.0 passed. This release closes phase 2 of the
+[roadmap](docs/roadmap.md).
 
 ### Added
 
-- A GitHub composite action (`action.yml`) installs wardscape from its own checkout with hash-pinned dependencies and runs `wardscape scan` on the listed files, with the usual scan options and optional SARIF output. See the README. It installs wardscape from the checkout of the tag you name in `uses:`, never from a package index, so there is no `version` input.
-- `wardscape mcp-tools --name NAME [--output DIR|FILE] -- COMMAND [ARGS...]` starts the one local MCP server that you type, asks it for its tool list over stdio and writes the file that `collect project --mcp-tools` reads, holding only tool names, `readOnlyHint` and `destructiveHint`. It never sends `tools/call` and stops the server's whole process group when it ends. `collect` and `scan` still start nothing. It needs Linux or macOS and refuses to run elsewhere. See [ADR 0014](docs/adr/0014-listing-tools-by-starting-a-server.md).
-- `wardscape collect project` reads LangChain and LangGraph. `create_agent` and `create_react_agent`
-  give agents named by `name` or by the variable they are bound to. Their tools are `@tool` and plain
-  functions and classes of the file (`application`), dicts of a model provider such as
-  `{"type": "web_search_preview"}` (`platform`) and imported classes (unknown origin); a tool list
-  that is not written out, such as `ToolNode(...)`, `await client.get_tools()` or a `middleware`
-  list, is a `tools` gap. `create_supervisor(agents=[...])` gives a supervisor agent that delegates
-  to each listed agent, and `create_handoff_tool(agent_name=...)` in the tools of an agent of a
-  `create_swarm` gives delegation to the agent of that name; an agent that a hand-built `StateGraph`
-  runs as a node keeps a `delegates_to` gap, and the file gives the gap `frameworks`. A `checkpointer=`
-  or `store=` of an agent or of `compile()` is an `agent_memory` that the agents of the graph read and
-  write; its scope is unknown with a gap, because the `thread_id` and the namespace of the store are
-  chosen when the graph is invoked. A `MultiServerMCPClient({...})` with literal connections gives one
-  `mcp_server` per key, with transport and `version_pinned` as for `.mcp.json`. `langgraph` and
-  `langchain` leave the list of frameworks that are not read, so a file that only imports them no
-  longer gives the gap `frameworks`. A run of an unknown agent now keeps the memory gaps only of the
-  agents of its own framework. See [the specification](docs/specs/agent-framework-readers.md). The
-  example `examples/support-agents/refund_desk.py` has passing, failing and unknown cases.
-- `wardscape collect project` reads the Claude Agent SDK. Each `ClaudeAgentOptions(...)` is an agent
-  named by its binding. Names in `tools` and `allowed_tools` are platform tools (`Read`, `Bash`,
-  `WebFetch` and the others) and a preset or no literal `tools` list keeps the gap `tools`;
-  `mcp__<server>__<tool>` names a tool of that server. A literal `mcp_servers` dict is read like
-  `.mcp.json`, and `create_sdk_mcp_server(name=..., tools=[...])` is an in-process server of origin
-  `application` that provides its `@tool` functions, so it has no `provides` gap. Subagents in
-  `agents={...}` are delegates with their own tools. `resume=`, `session_id=` and
-  `continue_conversation=True` give the agent a stored conversation as `agent_memory`, shared for a
-  literal id or `continue_conversation`, otherwise unknown with a gap. A file that imports
-  `claude_agent_sdk` no longer gives the gap `frameworks`. Only names are kept. See [the
-  specification](docs/specs/agent-framework-readers.md).
 - `wardscape collect project` reads Pydantic AI. Each `Agent(...)`, with or without type arguments such as `Agent[Deps, str]`, is an
   agent named by `name` or its variable. Functions in `tools`, `Tool(function)`, `@agent.tool`,
   `@agent.tool_plain` and the tools of a `FunctionToolset` are tools of origin `application`; the
@@ -106,6 +78,45 @@ are snapshot `schema_version` `0.8` and `report_version` `0.5`.
   Memory is not read, so the memory gaps stay. A file of Semantic Kernel no longer gives the gap
   `frameworks`, so `--fail-on-unknown` can now fail on its agents. Only names are kept. See
   [the specification](docs/specs/agent-framework-readers.md).
+
+## 0.2.0 - alpha
+
+The first release. It is an alpha: the command line, the snapshot and the report can still change
+in a minor release, after a deprecation as described in the versioning policy. The format versions
+are snapshot `schema_version` `0.8` and `report_version` `0.5`.
+
+### Added
+
+- A GitHub composite action (`action.yml`) installs wardscape from its own checkout with hash-pinned dependencies and runs `wardscape scan` on the listed files, with the usual scan options and optional SARIF output. See the README. It installs wardscape from the checkout of the tag you name in `uses:`, never from a package index, so there is no `version` input.
+- `wardscape mcp-tools --name NAME [--output DIR|FILE] -- COMMAND [ARGS...]` starts the one local MCP server that you type, asks it for its tool list over stdio and writes the file that `collect project --mcp-tools` reads, holding only tool names, `readOnlyHint` and `destructiveHint`. It never sends `tools/call` and stops the server's whole process group when it ends. `collect` and `scan` still start nothing. It needs Linux or macOS and refuses to run elsewhere. See [ADR 0014](docs/adr/0014-listing-tools-by-starting-a-server.md).
+- `wardscape collect project` reads LangChain and LangGraph. `create_agent` and `create_react_agent`
+  give agents named by `name` or by the variable they are bound to. Their tools are `@tool` and plain
+  functions and classes of the file (`application`), dicts of a model provider such as
+  `{"type": "web_search_preview"}` (`platform`) and imported classes (unknown origin); a tool list
+  that is not written out, such as `ToolNode(...)`, `await client.get_tools()` or a `middleware`
+  list, is a `tools` gap. `create_supervisor(agents=[...])` gives a supervisor agent that delegates
+  to each listed agent, and `create_handoff_tool(agent_name=...)` in the tools of an agent of a
+  `create_swarm` gives delegation to the agent of that name; an agent that a hand-built `StateGraph`
+  runs as a node keeps a `delegates_to` gap, and the file gives the gap `frameworks`. A `checkpointer=`
+  or `store=` of an agent or of `compile()` is an `agent_memory` that the agents of the graph read and
+  write; its scope is unknown with a gap, because the `thread_id` and the namespace of the store are
+  chosen when the graph is invoked. A `MultiServerMCPClient({...})` with literal connections gives one
+  `mcp_server` per key, with transport and `version_pinned` as for `.mcp.json`. `langgraph` and
+  `langchain` leave the list of frameworks that are not read, so a file that only imports them no
+  longer gives the gap `frameworks`. A run of an unknown agent now keeps the memory gaps only of the
+  agents of its own framework. See [the specification](docs/specs/agent-framework-readers.md). The
+  example `examples/support-agents/refund_desk.py` has passing, failing and unknown cases.
+- `wardscape collect project` reads the Claude Agent SDK. Each `ClaudeAgentOptions(...)` is an agent
+  named by its binding. Names in `tools` and `allowed_tools` are platform tools (`Read`, `Bash`,
+  `WebFetch` and the others) and a preset or no literal `tools` list keeps the gap `tools`;
+  `mcp__<server>__<tool>` names a tool of that server. A literal `mcp_servers` dict is read like
+  `.mcp.json`, and `create_sdk_mcp_server(name=..., tools=[...])` is an in-process server of origin
+  `application` that provides its `@tool` functions, so it has no `provides` gap. Subagents in
+  `agents={...}` are delegates with their own tools. `resume=`, `session_id=` and
+  `continue_conversation=True` give the agent a stored conversation as `agent_memory`, shared for a
+  literal id or `continue_conversation`, otherwise unknown with a gap. A file that imports
+  `claude_agent_sdk` no longer gives the gap `frameworks`. Only names are kept. See [the
+  specification](docs/specs/agent-framework-readers.md).
 - `wardscape collect project` reads Google ADK. `Agent`, `LlmAgent`, `SequentialAgent`,
   `ParallelAgent` and `LoopAgent` are agents; functions, `FunctionTool(func=f)` and classes of the
   project are tools of origin `application`, tools of the library such as `google_search`,

@@ -10,7 +10,7 @@ taken from it. It needs a Linux or macOS runner with Python 3.12 or newer (`ubun
 otherwise run `actions/setup-python` first).
 
 ```yaml
-- uses: mucoze/wardscape@v0.2.0
+- uses: mucoze/wardscape@v0.2.1
   with:
     paths: wardscape.yaml
     format: sarif

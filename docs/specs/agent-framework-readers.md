@@ -451,6 +451,11 @@ Memory (chat threads, memory plugins) is not read, so the memory gaps stay, and 
   `tests/unit/test_smolagents_reader.py`, and `examples/support-agents/ledger_desk.py` has a passing,
   a failing and an unknown case of `mcp_server_not_pinned` and a failing case of
   `unconfined_code_execution`.
+- [x] Part 9: a file of LlamaIndex gives agents, tools, handoffs, MCP servers and the knowledge
+  sources of retrieval tools as the table above states, and a canary in a prompt, a description, a
+  document path and an MCP launcher argument is not in the snapshot; the tests are in
+  `tests/unit/test_llama_index_reader.py`, and `examples/support-agents/policy_desk.py` has a
+  passing, a failing and an unknown case of `mcp_server_not_pinned`.
 - [x] Part 10: a file of Semantic Kernel gives agents, plugins, MCP plugins and delegation as the
   table above states, and a canary in an MCP launcher argument and an instruction is not in the
   snapshot; the tests are in `tests/unit/test_semantic_kernel_reader.py`, and

@@ -248,7 +248,11 @@ def collect_project(
     output: _Output = None,
     manifest: _Manifest = None,
 ) -> None:
-    """Read MCP servers and OpenAI Agents SDK or CrewAI agents from files. Nothing is run.
+    """Read MCP servers and agents from framework files. Nothing is run.
+
+    Reads OpenAI Agents SDK, CrewAI, LangChain, LangGraph, Claude Agent SDK, Strands
+    Agents, Google ADK, Pydantic AI, Microsoft Agent Framework, smolagents, LlamaIndex
+    and Semantic Kernel code. AutoGen is not read; a file that imports it is a gap.
 
     Exits with 2 if a path or the --mcp-tools directory cannot be read. A file that cannot be
     understood becomes a gap.
