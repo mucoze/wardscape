@@ -1,6 +1,6 @@
 # Specification: read more agent frameworks and Agents SDK sessions
 
-Status: accepted for parts 1 to 8, all seven framework readers (LangGraph and LangChain, Claude Agent SDK, Strands Agents, Google ADK, Pydantic AI, Microsoft Agent Framework and smolagents) included. A later step of phase 2 of the [roadmap](../roadmap.md) that extends
+Status: accepted for parts 1 to 9, all eight framework readers (LangGraph and LangChain, Claude Agent SDK, Strands Agents, Google ADK, Pydantic AI, Microsoft Agent Framework, smolagents and LlamaIndex) included. A later step of phase 2 of the [roadmap](../roadmap.md) that extends
 [mcp-framework-collector.md](mcp-framework-collector.md). It fills the model of
 [mcp-delegation-memory.md](mcp-delegation-memory.md) and adds no snapshot attribute.
 
@@ -332,6 +332,44 @@ Read by `agent_code/smolagents.py`, checked against smolagents 1.26.0. The impor
 - *Kept.* Only names. Prompts, `instructions`, descriptions, model names, URLs, headers, commands,
   arguments, environment, `executor_kwargs` and the names of authorized imports are read to decide
   and never kept.
+
+## Part 9: LlamaIndex
+
+Read by `agent_code/llama_index.py`, checked against llama-index-core 0.14.26 and
+llama-index-tools-mcp 0.7.0. The import root is `llama_index`. This is the first reader that states
+knowledge: `agent.knowledge_known` removes the gap `knowledge` from its agents, and a retrieval tool
+adds `retrieves_from` to a `knowledge_source`. A subclass of the agent classes is not read.
+
+| Source | Snapshot |
+|---|---|
+| `FunctionAgent(...)`, `ReActAgent(...)`, `CodeActAgent(...)`, `AgentWorkflow.from_tools_or_functions(tools, ...)` | `agent`, named by `name`, else its variable; a positional argument keeps the gaps `tools` and `delegates_to`, except the tools of `from_tools_or_functions` |
+| A function of the file in `tools`, `FunctionTool.from_defaults(fn=f, name="x")` | `tool`, origin `application`; a `name` that differs from the function is a tool of its own; a tool that has no name and no function of the file gives the gap `tools`; `tool_retriever=` gives the gap `tools` |
+| `SomeToolSpec().to_tool_list()` of another package | `tool` named by the spec, origin unknown |
+| `CodeActAgent(code_execute_fn=...)` | `tool` `code_execute`, origin `application`, effect `code_execution`, file and network access unknown because the function is not bounded in the source |
+| `AgentWorkflow(agents=[...])` | for each agent, `delegates_to` and a handoff to the other agents of the list that its `can_handoff_to` names, or to all of them when it states none; `can_handoff_to=[]` is none |
+| A function tool whose body calls `agent.run(...)`, `FunctionTool.from_defaults(async_fn=agent.run)` | `delegates_to` that agent, and the tool stays a tool |
+| `QueryEngineTool` and `RetrieverTool` over `index.as_query_engine()`, `as_retriever()` or `as_chat_engine()` of an index that the file builds (`VectorStoreIndex.from_documents(...)`, `load_index_from_storage(...)` and the other `...Index` classes) | `tool` named by `name` or `metadata=ToolMetadata(name=)`, else `query_engine_tool` or `retriever_tool`, and `retrieves_from` a `knowledge_source` `index/<scope>/<variable>` with the gap `content`, because the documents are not read |
+| `McpToolSpec(BasicMCPClient(command, args=[...]))` | `mcp_server`, `local_process`, `version_pinned` from the launcher as for `.mcp.json`; `allowed_tools=` marks the server as filtered |
+| `McpToolSpec(BasicMCPClient("https://..."))`, `get_tools_from_mcp_url(url)`, `aget_tools_from_mcp_url(url)` | `mcp_server`, `remote`; any other client leaves transport and pin unknown |
+
+- *Servers of an agent.* An agent has the tools of a server when `tools=` is `spec.to_tool_list()`,
+  `await spec.to_tool_list_async()` or the url call, alone, held in a variable, unpacked with `*` in
+  a list or added with `+`. Their names come from `--mcp-tools`; otherwise the agent keeps the gap
+  `tools`.
+- *Knowledge.* A query engine or retriever that is not made from an index of the file (an index that
+  another file defines, a router or sub-question engine) gives the agent the gap `knowledge`. The
+  index gets no property, so the rules about tenants, per-user authorization and untrusted content
+  judge it as unknown.
+- *Handoffs.* A workflow whose `agents` list is not written out, or has an agent that is not read,
+  gives every agent of the file the gap `delegates_to`; so does a `can_handoff_to` that is not a list
+  of strings, or one in a file without a workflow.
+- *Memory.* `Memory`, `ChatMemoryBuffer` and the `Context` of a run are not read, so the gaps
+  `reads_memory` and `writes_memory` stay.
+- *Out of scope.* Subclasses of the agent classes, the
+  indexes of other files and the contents of documents and readers.
+- *Kept.* Only names. Prompts, descriptions, model names, URLs, headers, commands, arguments,
+  environment, paths of document readers and the stores of an index are read to decide and never
+  kept.
 
 ## Acceptance criteria
 

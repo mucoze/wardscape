@@ -91,6 +91,8 @@ def test_example_project_states_servers_delegation_tools_and_memory() -> None:
         (agent + "Inspector", agent + "Refunder"),
         # ledger_desk.py reads smolagents: Bookkeeper manages Auditor.
         (agent + "Bookkeeper", agent + "Auditor"),
+        # policy_desk.py reads LlamaIndex: Appraiser may hand off to Underwriter only.
+        (agent + "Appraiser", agent + "Underwriter"),
     }
     tool = f"tool/{scope}/"
     # ops_assistant.py has its own test in test_claude_sdk.py and in the checks below.
@@ -120,6 +122,11 @@ def test_example_project_states_servers_delegation_tools_and_memory() -> None:
         (agent + "Refunder", tool + "approve_return"),
         (agent + "Bookkeeper", tool + "post_entry"),
         (agent + "Bookkeeper", tool + "python_executor"),
+        (agent + "Underwriter", tool + "policy_search"),
+    }
+    # policy_desk.py: Underwriter retrieves from the index that its query engine tool wraps.
+    assert edges(snapshot, EdgeKind.RETRIEVES_FROM) == {
+        (agent + "Underwriter", f"index/{scope}/policy_index")
     }
     # Bookkeeper authorizes every import locally, so its code reaches any file and host.
     executor = nodes[tool + "python_executor"]

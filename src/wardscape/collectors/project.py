@@ -17,6 +17,7 @@ from wardscape.collectors.agent_code import (
     AgentFact,
     Exported,
     Facts,
+    KnowledgeFact,
     ServerFact,
     ToolFact,
     read_source,
@@ -29,6 +30,7 @@ from wardscape.model.nodes import (
     Agent,
     AgentMemory,
     AIApplication,
+    KnowledgeSource,
     McpServer,
     McpTransport,
     Node,
@@ -57,6 +59,8 @@ REMOTE_TOOLS = (
 NO_SERVER_OF_NAME = "no server of this name"
 TOOL_EFFECTS_OF_SERVER = "what the listed tools read, write and send is not listed"
 SERVER_TOOLS_OF_AGENT = "the agent uses an MCP server or a tool list that is not understood"
+KNOWLEDGE_OF_AGENT = "the agent uses a query engine or retriever whose index is not understood"
+KNOWLEDGE_CONTENT = "the documents that the index holds are not read"
 DELEGATION = "delegation is set in a way that is not understood"
 MEMORY = "memory of this agent is not read"
 TOOL_EFFECTS = "what the tool reads, writes and sends is not read from source"
@@ -157,6 +161,8 @@ class _Build:
         self.tool_nodes: dict[str, list[str]] = {}
         # Servers whose tools the source states, such as in-process servers, with those tool nodes.
         self.provided: dict[str, list[str]] = {}
+        # The node of each knowledge source that the readers state, by the id of its fact.
+        self.index_ids: dict[int, str] = {}
         # Python files are keyed by their resolved path: two given directories can each hold a file
         # with the same relative name, and each is read.
         self.sources: dict[str, Path] = {}
@@ -444,8 +450,14 @@ class _Build:
         cleared = not agent.unclear_run and not any(
             agent.framework in f.unknown_runs for f in self.facts
         )
-        for field in ("users", "inputs", "identity", "models", "knowledge"):
+        for field in ("users", "inputs", "identity", "models"):
             self.gap(agent_id, field, NOT_IN_FILES)
+        if not agent.knowledge_known:
+            self.gap(agent_id, "knowledge", NOT_IN_FILES)
+        elif "knowledge" in agent.gaps or "tools" in agent.gaps:
+            self.gap(agent_id, "knowledge", KNOWLEDGE_OF_AGENT)
+        for source in agent.knowledge:
+            self.link(agent_id, self.source(source), EdgeKind.RETRIEVES_FROM)
         for tool in agent.tools:
             self.link(agent_id, self.tool(tool, tool_ids), EdgeKind.CAN_INVOKE)
         for target in agent.delegates:
@@ -476,6 +488,22 @@ class _Build:
             self.gap(agent_id, "reads_memory", MEMORY)
         if not known or agent.writes_unread:
             self.gap(agent_id, "writes_memory", MEMORY)
+
+    def source(self, source: KnowledgeFact) -> str:
+        known = self.index_ids.get(id(source))
+        if known is not None:
+            return known
+        base = f"index/{self.scope}/{slug(source.name)}"
+        node_id, number = base, 1
+        while node_id in self.nodes:
+            number += 1
+            node_id = f"{base}-{number}"
+        self.index_ids[id(source)] = node_id
+        self.nodes[node_id] = KnowledgeSource(
+            id=node_id, name=source.name, provenance=Provenance.DECLARED
+        )
+        self.gap(node_id, "content", KNOWLEDGE_CONTENT)
+        return node_id
 
     def tool(self, tool: ToolFact, tool_ids: dict[str, str]) -> str:
         # Code of the project is told apart by file; a tool of a library is one tool by its name.

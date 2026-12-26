@@ -405,16 +405,18 @@ def test_collected_project_can_be_scanned_and_reports_what_it_could_not_read(
     # Triage, Billing, Researcher and Writer, the Concierge, Refunds and Escalations of desk.py, the
     # seven agents of refund_desk.py, the four of ops_assistant.py and the four of
     # catalog_assistant.py, the two of claims_desk.py, the two of returns_desk.py and the two of
-    # ledger_desk.py.
-    assert len(report["path_unjudged_agents"]) == 28
+    # ledger_desk.py and the two of policy_desk.py.
+    assert len(report["path_unjudged_agents"]) == 30
     # The helper and the subagent of ops_assistant.py state no memory. Packer of
     # catalog_assistant.py reads memory by a tool that is not from a library, and Pricing runs as a
     # tool with a session of its own. Pydantic AI has no session, so its memory is not read and
     # Claims and Adjuster of claims_desk.py keep the memory gaps, as do Inspector and Refunder of
     # returns_desk.py, because Agent Framework sessions are not read either, and Auditor and
-    # Bookkeeper of ledger_desk.py, because smolagents memory is not read.
+    # Bookkeeper of ledger_desk.py, because smolagents memory is not read, and Appraiser and
+    # Underwriter of policy_desk.py, because LlamaIndex memory is not read.
     assert report["memory_unjudged_agents"] == [
         "agent/support-agents/Adjuster",
+        "agent/support-agents/Appraiser",
         "agent/support-agents/Auditor",
         "agent/support-agents/Bookkeeper",
         "agent/support-agents/Claims",
@@ -422,6 +424,7 @@ def test_collected_project_can_be_scanned_and_reports_what_it_could_not_read(
         "agent/support-agents/Packer",
         "agent/support-agents/Pricing",
         "agent/support-agents/Refunder",
+        "agent/support-agents/Underwriter",
         "agent/support-agents/helper",
         "agent/support-agents/reviewer",
     ]
@@ -479,6 +482,10 @@ def test_saved_tool_lists_let_the_rules_judge_the_servers_of_the_example(tmp_pat
         "mcp/support-agents/ledger_audit": "pass",
         "mcp/support-agents/ledger_reports": "fail",
         "mcp/support-agents/ledger_rates": "unknown",
+        # policy_desk.py (LlamaIndex): a pinned launcher, an unpinned one and a remote server.
+        "mcp/support-agents/policy_audit": "pass",
+        "mcp/support-agents/policy_reports": "fail",
+        "mcp/support-agents/policy_rates": "unknown",
     }
     # ledger_desk.py: Bookkeeper authorizes every import in the local interpreter.
     assert statuses("unconfined_code_execution") == {"tool/support-agents/python_executor": "fail"}

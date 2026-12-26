@@ -15,12 +15,14 @@ from wardscape.collectors.agent_code.facts import (
     AgentFact,
     Exported,
     Facts,
+    KnowledgeFact,
     MemoryFact,
     ServerFact,
     ToolFact,
 )
 from wardscape.collectors.agent_code.frameworks import unread_frameworks
 from wardscape.collectors.agent_code.langgraph import LangGraphReader
+from wardscape.collectors.agent_code.llama_index import LlamaIndexReader
 from wardscape.collectors.agent_code.openai_agents import OpenAIAgentsReader
 from wardscape.collectors.agent_code.pydantic_ai import PydanticAIReader
 from wardscape.collectors.agent_code.smolagents import SmolagentsReader
@@ -31,6 +33,7 @@ __all__ = [
     "AgentFact",
     "Exported",
     "Facts",
+    "KnowledgeFact",
     "MemoryFact",
     "Resolver",
     "ServerFact",
@@ -48,6 +51,7 @@ _READERS: tuple[type[SourceReader], ...] = (
     PydanticAIReader,
     AgentFrameworkReader,
     SmolagentsReader,
+    LlamaIndexReader,
 )
 
 

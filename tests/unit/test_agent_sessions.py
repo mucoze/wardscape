@@ -48,7 +48,6 @@ def only_memory(directory: Path, source: str) -> tuple[Snapshot, AgentMemory]:
 @pytest.mark.parametrize(
     ("statement", "framework"),
     [
-        ("from llama_index.core.agent import ReActAgent", "llama_index"),
         ("from autogen_agentchat.agents import AssistantAgent", "autogen_agentchat"),
         ("import semantic_kernel", "semantic_kernel"),
     ],
@@ -72,9 +71,9 @@ def test_a_framework_that_is_read_and_a_file_without_one_give_no_framework_gap(
 
 def test_each_file_of_one_unread_framework_is_named(tmp_path: Path) -> None:
     write(tmp_path, "import autogen_agentchat\n", "a.py")
-    write(tmp_path, "from llama_index.core.agent import ReActAgent\n", "b.py")
+    write(tmp_path, "import semantic_kernel\n", "b.py")
     reason = gap_reasons(collect(tmp_path))[f"app/{tmp_path.name}.frameworks"]
-    assert "a.py: imports autogen_agentchat" in reason and "b.py: imports llama_index" in reason
+    assert "a.py: imports autogen_agentchat" in reason and "b.py: imports semantic_kernel" in reason
 
 
 STARTING = """

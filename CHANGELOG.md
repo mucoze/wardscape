@@ -84,6 +84,17 @@ are snapshot `schema_version` `0.8` and `report_version` `0.5`.
   memory gaps stay. A file of smolagents no longer gives the gap `frameworks`, so
   `--fail-on-unknown` can now fail on its agents. Only names are kept. See
   [the specification](docs/specs/agent-framework-readers.md).
+- `wardscape collect project` reads LlamaIndex 0.14. `FunctionAgent`, `ReActAgent`, `CodeActAgent` and
+  `AgentWorkflow.from_tools_or_functions` are agents; functions of the project, `FunctionTool` and
+  the tool specs of other packages are tools. `AgentWorkflow(agents=[...])` is delegation by
+  `can_handoff_to`, and a function tool that runs another agent is delegation too. A `CodeActAgent`
+  has a tool with the effect `code_execution` whose access stays unknown. `McpToolSpec` over a
+  `BasicMCPClient` and `get_tools_from_mcp_url` are servers. A `QueryEngineTool` or `RetrieverTool`
+  over an index that the file builds is a `knowledge_source` that its agent `retrieves_from`, with
+  the gap `content`; the agent keeps the gap `knowledge` only where it uses an engine that is not
+  understood. Memory is not read, so the memory gaps stay. A file of LlamaIndex no longer gives the
+  gap `frameworks`, so `--fail-on-unknown` can now fail on its agents. Only names are kept. See
+  [the specification](docs/specs/agent-framework-readers.md).
 - `wardscape collect project` reads Google ADK. `Agent`, `LlmAgent`, `SequentialAgent`,
   `ParallelAgent` and `LoopAgent` are agents; functions, `FunctionTool(func=f)` and classes of the
   project are tools of origin `application`, tools of the library such as `google_search`,

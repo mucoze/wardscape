@@ -27,6 +27,14 @@ class ToolFact:
 
 
 @dataclass(eq=False)
+class KnowledgeFact:
+    """An index or store that a tool of an agent retrieves from. One fact is one source."""
+
+    name: str
+    line: int
+
+
+@dataclass(eq=False)
 class ServerFact:
     name: str
     transport: McpTransport | None
@@ -68,6 +76,11 @@ class AgentFact:
     # Names of MCP servers that the agent uses and that this file does not define; the run resolves
     # them against the servers of other files.
     server_names: set[str] = field(default_factory=set[str])
+    # The knowledge sources that the agent retrieves from, and whether the reader states them. A
+    # reader that does not leaves the agent's `knowledge` gap; one that does sets `knowledge_known`
+    # and adds "knowledge" to `gaps` for a retrieval tool whose source it could not follow.
+    knowledge: list[KnowledgeFact] = field(default_factory=list[KnowledgeFact])
+    knowledge_known: bool = False
     # Whether the agent has a tool that reads a memory service of the run, such as `load_memory`.
     loads_memory: bool = False
     # Whether the memory that the agent reads or writes is not fully read, such as a memory service
