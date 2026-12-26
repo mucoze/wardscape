@@ -12,6 +12,7 @@ from wardscape.model.acceptance import Acceptance
 from wardscape.model.evidence import AttackTest, Evidence, EvidenceState, application_digest
 from wardscape.model.external import ExternalFinding, ExternalResult
 from wardscape.model.finding import Finding, Severity, Status
+from wardscape.model.history import RunHistory
 from wardscape.model.snapshot import CollectionGap, Snapshot
 
 REPORT_VERSION = "0.5"
@@ -44,6 +45,8 @@ class Report(BaseModel):
     acceptances_read: int = 0
     unmatched_acceptances: tuple[Acceptance, ...] = ()
     expired_acceptances: tuple[Acceptance, ...] = ()
+    # Set by scan --history. Context only: never changes a finding, fingerprint or exit code.
+    history: RunHistory | None = None
 
     @property
     def gap_notices(self) -> tuple[tuple[str, str], ...]:

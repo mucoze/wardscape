@@ -36,6 +36,14 @@ jobs:
           uv run wardscape diff examples/fleet-finance/vulnerable.json examples/fleet-finance/hardened.json -f json --accept examples/fleet-finance/accepted-risks.yaml > diff.json
           uvx check-jsonschema==0.40.0 --schemafile schemas/report.schema.json report.json
           uvx check-jsonschema==0.40.0 --schemafile schemas/diff.schema.json diff.json
+      - name: Validate the history file and the labelled outputs against the schemas
+        run: |
+          uv run wardscape scan examples/service-desk/vulnerable.yaml -f json --history history.json > /dev/null
+          uv run wardscape scan examples/service-desk/hardened.yaml -f json --history history.json > report-history.json
+          uv run wardscape scan examples/service-desk/hardened.yaml -f sarif --history history.json > report-history.sarif
+          uvx check-jsonschema==0.40.0 --schemafile schemas/history.schema.json history.json
+          uvx check-jsonschema==0.40.0 --schemafile schemas/report.schema.json report-history.json
+          uvx check-jsonschema==0.40.0 --schemafile "$(jq -r '.["$schema"]' report-history.sarif)" report-history.sarif
 
   build:
     runs-on: ubuntu-latest

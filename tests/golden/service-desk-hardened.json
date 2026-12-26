@@ -61,6 +61,7 @@
       "fixes": [],
       "evidence": [],
       "acceptance": null,
+      "history": null,
       "fingerprint": "5ab52264b109d7ced6762a68cec3b314"
     },
     {
@@ -118,6 +119,7 @@
       "fixes": [],
       "evidence": [],
       "acceptance": null,
+      "history": null,
       "fingerprint": "699f1ec54d90b6ab99568d615658411c"
     },
     {
@@ -175,6 +177,7 @@
       "fixes": [],
       "evidence": [],
       "acceptance": null,
+      "history": null,
       "fingerprint": "70ab4cbcba16d65d2dc5cee7408adb6d"
     },
     {
@@ -232,6 +235,7 @@
       "fixes": [],
       "evidence": [],
       "acceptance": null,
+      "history": null,
       "fingerprint": "79bc7e42537aaf3151c5ff089abeb868"
     },
     {
@@ -289,6 +293,7 @@
       "fixes": [],
       "evidence": [],
       "acceptance": null,
+      "history": null,
       "fingerprint": "ae570fdc23c63506f42c3b9feed1f203"
     },
     {
@@ -346,6 +351,7 @@
       "fixes": [],
       "evidence": [],
       "acceptance": null,
+      "history": null,
       "fingerprint": "d90c9bf72d7aec1895249f4d25a58d73"
     },
     {
@@ -398,6 +404,7 @@
       "fixes": [],
       "evidence": [],
       "acceptance": null,
+      "history": null,
       "fingerprint": "6ebab6b94080efe09fb2b39862452049"
     },
     {
@@ -432,6 +439,7 @@
       "fixes": [],
       "evidence": [],
       "acceptance": null,
+      "history": null,
       "fingerprint": "8bc5ef28831bbbd05055e81ab9e50e40"
     },
     {
@@ -452,6 +460,7 @@
       "fixes": [],
       "evidence": [],
       "acceptance": null,
+      "history": null,
       "fingerprint": "aa381f98f9b28cb81afa0aaf02ceb5fb"
     },
     {
@@ -472,6 +481,7 @@
       "fixes": [],
       "evidence": [],
       "acceptance": null,
+      "history": null,
       "fingerprint": "c341132100b11baf015c4dbaf2f113da"
     },
     {
@@ -509,6 +519,7 @@
       "fixes": [],
       "evidence": [],
       "acceptance": null,
+      "history": null,
       "fingerprint": "5ff6bea13ada737f8ba828519c95a285"
     },
     {
@@ -546,6 +557,7 @@
       "fixes": [],
       "evidence": [],
       "acceptance": null,
+      "history": null,
       "fingerprint": "d5eb23dedccb1faae06ac845ca36d399"
     },
     {
@@ -565,6 +577,7 @@
       "fixes": [],
       "evidence": [],
       "acceptance": null,
+      "history": null,
       "fingerprint": "ae688376799e8734969e60496534b723"
     },
     {
@@ -609,6 +622,7 @@
       "fixes": [],
       "evidence": [],
       "acceptance": null,
+      "history": null,
       "fingerprint": "6dc100cd1639373a8e453413c12ff575"
     },
     {
@@ -629,6 +643,7 @@
       "fixes": [],
       "evidence": [],
       "acceptance": null,
+      "history": null,
       "fingerprint": "d95fdb0cb44d9d7260f505a0a84cbf7d"
     },
     {
@@ -651,6 +666,7 @@
       "fixes": [],
       "evidence": [],
       "acceptance": null,
+      "history": null,
       "fingerprint": "a5d5bf6f98f088205c9e3db0b706a5e0"
     },
     {
@@ -672,6 +688,7 @@
       "fixes": [],
       "evidence": [],
       "acceptance": null,
+      "history": null,
       "fingerprint": "4a4ed350301332ddccaec5e211a9e815"
     },
     {
@@ -695,6 +712,7 @@
       "fixes": [],
       "evidence": [],
       "acceptance": null,
+      "history": null,
       "fingerprint": "5f6948dac886e4402080b5f13a82181e"
     },
     {
@@ -751,6 +769,7 @@
       "fixes": [],
       "evidence": [],
       "acceptance": null,
+      "history": null,
       "fingerprint": "489ddc1f39811c8348bce4f34b45ca52"
     },
     {
@@ -807,6 +826,7 @@
       "fixes": [],
       "evidence": [],
       "acceptance": null,
+      "history": null,
       "fingerprint": "a5d1b8da388fcd890345742448afcb9d"
     },
     {
@@ -863,6 +883,7 @@
       "fixes": [],
       "evidence": [],
       "acceptance": null,
+      "history": null,
       "fingerprint": "da297171b33d5c3dd875da11d880a671"
     },
     {
@@ -884,6 +905,7 @@
       "fixes": [],
       "evidence": [],
       "acceptance": null,
+      "history": null,
       "fingerprint": "057dfd75812649bd52b596ad4f2d2ba8"
     },
     {
@@ -905,6 +927,7 @@
       "fixes": [],
       "evidence": [],
       "acceptance": null,
+      "history": null,
       "fingerprint": "9ee135ab3462c9215ce95f8b53db86b0"
     },
     {
@@ -926,6 +949,7 @@
       "fixes": [],
       "evidence": [],
       "acceptance": null,
+      "history": null,
       "fingerprint": "bfa41bbfdee07875f9ef8a0538cdf70e"
     },
     {
@@ -946,6 +970,7 @@
       "fixes": [],
       "evidence": [],
       "acceptance": null,
+      "history": null,
       "fingerprint": "6815661c82e3fcd2df6fe80263000973"
     },
     {
@@ -966,6 +991,7 @@
       "fixes": [],
       "evidence": [],
       "acceptance": null,
+      "history": null,
       "fingerprint": "e4cd4a54724344b329ea21984a748570"
     },
     {
@@ -986,6 +1012,7 @@
       "fixes": [],
       "evidence": [],
       "acceptance": null,
+      "history": null,
       "fingerprint": "f5f5fdef9cfbc2d1f27363fcd3c86bb1"
     },
     {
@@ -1008,6 +1035,7 @@
       "fixes": [],
       "evidence": [],
       "acceptance": null,
+      "history": null,
       "fingerprint": "c9b195552a2bb3abdcd7ac581223125f"
     },
     {
@@ -1029,6 +1057,7 @@
       "fixes": [],
       "evidence": [],
       "acceptance": null,
+      "history": null,
       "fingerprint": "e79fe3e4438cbe0c0c387f86d6dae9eb"
     },
     {
@@ -1049,6 +1078,7 @@
       "fixes": [],
       "evidence": [],
       "acceptance": null,
+      "history": null,
       "fingerprint": "10f4fdb7bd905337e3aad485d253c6ae"
     },
     {
@@ -1069,6 +1099,7 @@
       "fixes": [],
       "evidence": [],
       "acceptance": null,
+      "history": null,
       "fingerprint": "d59ff1479cc9b8ecb21232f003d54540"
     },
     {
@@ -1094,6 +1125,7 @@
       "fixes": [],
       "evidence": [],
       "acceptance": null,
+      "history": null,
       "fingerprint": "c567daa9fd31369bee4a53b927732d60"
     },
     {
@@ -1116,6 +1148,7 @@
       "fixes": [],
       "evidence": [],
       "acceptance": null,
+      "history": null,
       "fingerprint": "bebb0309773893a64d409f3aafd76b00"
     },
     {
@@ -1138,6 +1171,7 @@
       "fixes": [],
       "evidence": [],
       "acceptance": null,
+      "history": null,
       "fingerprint": "542502ea3f7bab5b21795c140f193eb1"
     }
   ],
@@ -1150,5 +1184,6 @@
   "external_unmatched": 0,
   "acceptances_read": 0,
   "unmatched_acceptances": [],
-  "expired_acceptances": []
+  "expired_acceptances": [],
+  "history": null
 }

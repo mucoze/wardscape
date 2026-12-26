@@ -37,6 +37,10 @@ inputs:
     description: Accepted risks file (.yaml).
     required: false
     default: ""
+  history-dir:
+    description: Directory that holds one history file per scanned file. Failures are labelled new, returning or unchanged against the previous run, and the run is recorded. Keep the directory between runs, for example with actions/cache.
+    required: false
+    default: ""
 
 outputs:
   results-dir:
@@ -64,4 +68,5 @@ runs:
         INPUT_EVIDENCE: ${{ inputs.evidence }}
         INPUT_PROWLER: ${{ inputs.prowler }}
         INPUT_ACCEPT: ${{ inputs.accept }}
+        INPUT_HISTORY_DIR: ${{ inputs.history-dir }}
       run: bash "$GITHUB_ACTION_PATH/action/scan.sh"

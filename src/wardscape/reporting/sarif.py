@@ -7,8 +7,13 @@ from urllib.parse import quote
 
 from wardscape.checks.base import Rule
 from wardscape.engine import Report
-from wardscape.model.finding import Finding, Severity, Status
-from wardscape.reporting.text import describe_acceptance, describe_test, sanitize
+from wardscape.model.finding import Finding, Label, Severity, Status
+from wardscape.reporting.text import (
+    describe_acceptance,
+    describe_test,
+    history_notes,
+    sanitize,
+)
 
 _SCHEMA = (
     "https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json"
@@ -42,6 +47,7 @@ def render_sarif(report: Report, rules: tuple[Rule, ...], path: Path) -> str:
     notices = [
         *(notice for _, notice in report.gap_notices),
         *report.evidence_issues,
+        *history_notes(report),
         *(
             f"The accepted risk {item.fingerprint} expired on {item.expires.isoformat()}, "
             "so its failure counts again."
@@ -112,6 +118,12 @@ def _result(finding: Finding, rule_index: int, uri: str, suppressions_used: bool
     # SARIF 3.27.23: either every result of a run has `suppressions` or none does.
     if suppressions_used:
         result["suppressions"] = []
+    if finding.history:
+        result["baselineState"] = "unchanged" if finding.history.label is Label.UNCHANGED else "new"
+        result["properties"] = {
+            "history": finding.history.label.value,
+            "firstFailed": finding.history.first_failed.isoformat(),
+        }
     if finding.acceptance:
         accepted = finding.acceptance
         result["suppressions"] = [

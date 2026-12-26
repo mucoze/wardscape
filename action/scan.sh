@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs `wardscape scan` once per listed file. Inputs arrive as environment variables so that
 # their values are never parsed as shell code. Every file is scanned before the step fails, and
-# the worst exit code is returned.
+# the worst exit code is returned. With history-dir, each file has its own history file there.
 set -uo pipefail
 
 venv="${VENV_DIR:?VENV_DIR is not set}"
@@ -27,19 +27,23 @@ while IFS= read -r p; do
   [[ -n "$p" ]] && common+=(--prowler "$p")
 done <<<"${INPUT_PROWLER:-}"
 
+history_dir="${INPUT_HISTORY_DIR:-}"
 [[ -n "$ext" ]] && mkdir -p "$out_dir"
+[[ -n "$history_dir" ]] && mkdir -p "$history_dir"
 
 worst=0
 count=0
 while IFS= read -r path; do
   [[ -z "$path" ]] && continue
   count=$((count + 1))
+  name="${path#./}"
+  name="${name//\//__}"
+  history=()
+  [[ -n "$history_dir" ]] && history=(--history "$history_dir/$name.history.json")
   if [[ -n "$ext" ]]; then
-    name="${path#./}"
-    name="${name//\//__}"
-    "$venv/bin/wardscape" scan "$path" "${common[@]}" >"$out_dir/$name.$ext"
+    "$venv/bin/wardscape" scan "$path" "${common[@]}" ${history[@]+"${history[@]}"} >"$out_dir/$name.$ext"
   else
-    "$venv/bin/wardscape" scan "$path" "${common[@]}"
+    "$venv/bin/wardscape" scan "$path" "${common[@]}" ${history[@]+"${history[@]}"}
   fi
   code=$?
   ((code > worst)) && worst=$code

@@ -51,7 +51,8 @@ The commands, options and exit codes are the interface.
 SARIF output follows SARIF 2.1.0. Its `partialFingerprints` entry `wardscape/v1` holds the finding
 fingerprint and follows the fingerprint rules below.
 
-The accepted-risk file read by `--accept` states its format in `version`, which is `1`. A change to
+The history file written by `--history` states its format in `history_version`; see
+[History file](#history-file). The accepted-risk file read by `--accept` states its format in `version`, which is `1`. A change to
 it follows the rules for the command line.
 
 ## Snapshot
@@ -91,6 +92,20 @@ in `report_version`. The schemas are
   `report_version`.
 - From 1.0, a break raises the major number of `report_version`, and a new key raises the minor
   number.
+
+## History file
+
+`scan --history FILE` reads and writes a JSON file that states its format in `history_version`, which
+is `1`. Its schema is [`schemas/history.schema.json`](../schemas/history.schema.json), printed by
+`wardscape schema history`.
+
+- A release reads every `history_version` up to its own and writes its own. An older release exits
+  with 2 on a newer file, and a file that has a key the release does not know is rejected, so a new
+  key raises `history_version`.
+- The labels the history adds to the report and the diff are new keys only (`history` on a finding
+  and on the report), so `report_version` stays `0.5`. A consumer that ignores them still reads a
+  failure as a failure.
+- Until 1.0, a change to the file follows the rules of the command line.
 
 ## Finding fingerprints
 

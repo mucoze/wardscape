@@ -1,0 +1,197 @@
+{
+  "$defs": {
+    "HistoryFinding": {
+      "additionalProperties": false,
+      "description": "A fingerprint that failed in a kept run, with its state in the latest run.",
+      "properties": {
+        "fingerprint": {
+          "pattern": "^[0-9a-f]{32}$",
+          "title": "Fingerprint",
+          "type": "string"
+        },
+        "rule_id": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "title": "Rule Id",
+          "type": "string"
+        },
+        "resource_id": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "title": "Resource Id",
+          "type": "string"
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "first_failed": {
+          "format": "date-time",
+          "title": "First Failed",
+          "type": "string"
+        },
+        "last_failed": {
+          "format": "date-time",
+          "title": "Last Failed",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/Presence"
+        },
+        "previous_status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Presence"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "label": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Label"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "fingerprint",
+        "rule_id",
+        "resource_id",
+        "severity",
+        "first_failed",
+        "last_failed",
+        "status",
+        "previous_status",
+        "label"
+      ],
+      "title": "HistoryFinding",
+      "type": "object"
+    },
+    "HistoryRun": {
+      "additionalProperties": false,
+      "properties": {
+        "collected_at": {
+          "format": "date-time",
+          "title": "Collected At",
+          "type": "string"
+        },
+        "source": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "title": "Source",
+          "type": "string"
+        },
+        "snapshot_digest": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Snapshot Digest",
+          "type": "string"
+        },
+        "tool_version": {
+          "maxLength": 1000,
+          "minLength": 1,
+          "title": "Tool Version",
+          "type": "string"
+        },
+        "failed": {
+          "maximum": 10000000,
+          "minimum": 0,
+          "title": "Failed",
+          "type": "integer"
+        },
+        "unknown": {
+          "maximum": 10000000,
+          "minimum": 0,
+          "title": "Unknown",
+          "type": "integer"
+        },
+        "gaps": {
+          "maximum": 10000000,
+          "minimum": 0,
+          "title": "Gaps",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "collected_at",
+        "source",
+        "snapshot_digest",
+        "tool_version",
+        "failed",
+        "unknown",
+        "gaps"
+      ],
+      "title": "HistoryRun",
+      "type": "object"
+    },
+    "Label": {
+      "enum": [
+        "new",
+        "returning",
+        "unchanged",
+        "resolved",
+        "no_longer_present",
+        "now_unknown"
+      ],
+      "title": "Label",
+      "type": "string"
+    },
+    "Presence": {
+      "description": "What a run knew about a fingerprint. ``absent`` means that no finding had it.",
+      "enum": [
+        "pass",
+        "fail",
+        "unknown",
+        "absent"
+      ],
+      "title": "Presence",
+      "type": "string"
+    },
+    "Severity": {
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ],
+      "title": "Severity",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "The file of ``scan --history``. It holds only ids, severities, dates and counts.",
+  "properties": {
+    "history_version": {
+      "const": 1,
+      "default": 1,
+      "title": "History Version",
+      "type": "integer"
+    },
+    "runs": {
+      "items": {
+        "$ref": "#/$defs/HistoryRun"
+      },
+      "maxItems": 1000,
+      "title": "Runs",
+      "type": "array"
+    },
+    "findings": {
+      "items": {
+        "$ref": "#/$defs/HistoryFinding"
+      },
+      "maxItems": 100000,
+      "title": "Findings",
+      "type": "array"
+    }
+  },
+  "required": [
+    "runs",
+    "findings"
+  ],
+  "title": "HistoryFile",
+  "type": "object"
+}

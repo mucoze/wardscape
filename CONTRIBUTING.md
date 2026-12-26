@@ -26,6 +26,7 @@ If you change the snapshot, the report or the diff output, regenerate the schema
 $ uv run wardscape schema > schemas/snapshot.schema.json
 $ uv run wardscape schema report > schemas/report.schema.json
 $ uv run wardscape schema diff > schemas/diff.schema.json
+$ uv run wardscape schema history > schemas/history.schema.json
 ```
 
 ## Commits

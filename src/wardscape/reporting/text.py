@@ -1,12 +1,15 @@
 """Human-readable terminal output."""
 
+from datetime import datetime
+
 from wardscape.break_points import BreakPoint
 from wardscape.diff import Diff
 from wardscape.engine import Report
 from wardscape.model.acceptance import Acceptance
 from wardscape.model.evidence import AttackTest, EvidenceState
 from wardscape.model.external import ExternalFinding
-from wardscape.model.finding import Finding, PathStep, Status
+from wardscape.model.finding import Finding, Label, PathStep, Status
+from wardscape.model.history import ListedFailure, RunHistory
 
 
 def sanitize(value: str) -> str:
@@ -23,8 +26,11 @@ def render_text(report: Report) -> str:
     if report.gap_notices:
         lines.extend(f"NOTE     {notice}" for _, notice in report.gap_notices)
         lines.append("")
+    if report.history:
+        notes = history_notes(report)
+        lines.extend([*(f"NOTE     {note}" for note in notes), *([""] if notes else [])])
     for finding in (*failed, *unknown):
-        lines.extend(_render_finding(finding, report.related_external(finding)))
+        lines.extend(_render_finding(finding, report.related_external(finding), report.history))
     shared = [item for item in report.break_points if len(item.resolves) > 1]
     if shared:
         lines.append("Most effective single changes (make them in the application, then here)")
@@ -38,6 +44,8 @@ def render_text(report: Report) -> str:
         lines.extend(f"EVIDENCE {issue}" for issue in report.evidence_issues)
         lines.append("")
     lines.extend(_acceptance_notes(report.unmatched_acceptances, report.expired_acceptances))
+    if report.history:
+        lines.extend(_history_sections(report.history))
     listed = [item for item in report.external_findings if item.is_listed]
     lines.extend(f"PROWLER  {describe_external(item)}" for item in listed)
     if report.external_read:
@@ -49,6 +57,8 @@ def render_text(report: Report) -> str:
         f"Passed: {len(passed)}  Collection gaps: {len(report.gaps)}"
         + (f"  Accepted: {len(report.accepted)}" if report.acceptances_read else "")
     )
+    if report.history:
+        lines.append(history_summary(report))
     return "\n".join(sanitize(line) for line in lines)
 
 
@@ -144,7 +154,9 @@ def describe_test(test: AttackTest) -> str:
     )
 
 
-def _render_finding(finding: Finding, related: tuple[ExternalFinding, ...] = ()) -> list[str]:
+def _render_finding(
+    finding: Finding, related: tuple[ExternalFinding, ...] = (), run: RunHistory | None = None
+) -> list[str]:
     label = finding.severity.upper() if finding.status is Status.FAIL else "UNKNOWN"
     lines = [f"{label:<8} {finding.title}", f"  {finding.message}"]
     if finding.path:
@@ -153,6 +165,8 @@ def _render_finding(finding: Finding, related: tuple[ExternalFinding, ...] = ())
     lines.extend(f"  {describe_test(test)}" for test in finding.evidence)
     if finding.acceptance:
         lines.append(f"  {describe_acceptance(finding.acceptance)}")
+    if finding.history and run:
+        lines.append(f"  History: {describe_history(finding, run)}")
     lines.extend(f"  Prowler: {describe_external(item)}" for item in related)
     lines.append(f"  Fix: {finding.remediation}")
     lines.extend(f"  Maps to: {reference}" for reference in finding.references)
@@ -163,3 +177,92 @@ def _render_finding(finding: Finding, related: tuple[ExternalFinding, ...] = ())
 def _render_step(step: PathStep) -> str:
     text = f"{step.node_name} [{step.node_kind}, {step.node_provenance}]"
     return text if step.link_provenance is None else f"-> {text} (link: {step.link_provenance})"
+
+
+_PREVIOUS = {"pass": "passed in", "unknown": "unknown in", "absent": "not present in"}
+
+
+def _day(value: datetime) -> str:
+    return value.date().isoformat()
+
+
+def describe_history(finding: Finding, run: RunHistory) -> str:
+    """How a failure compares with the earlier runs, for a person."""
+    history = finding.history
+    if history is None:
+        return ""
+    if history.label is Label.NEW:
+        return "new"
+    since = _day(history.first_failed)
+    if history.label is Label.UNCHANGED:
+        return f"failing since {since}"
+    was = _PREVIOUS.get(history.previous_status.value if history.previous_status else "", "")
+    when = (
+        f", {was} the run of {_day(run.previous_collected_at)}" if run.previous_collected_at else ""
+    )
+    return f"returning, first failed {since}{when}"
+
+
+def history_notes(report: Report) -> list[str]:
+    run = report.history
+    if run is None:
+        return []
+    notes: list[str] = []
+    if run.started:
+        notes.append("This is the first run of the history, so every failure is new.")
+    if run.repeated:
+        notes.append(
+            "This snapshot was already recorded by this version, so the labels repeat that run "
+            "and the history file is unchanged."
+        )
+    if run.previous_source is not None and run.previous_source != report.snapshot_source:
+        notes.append(
+            f"The previous run scanned '{run.previous_source}', not '{report.snapshot_source}', "
+            "so the labels compare different scopes."
+        )
+    return notes
+
+
+def history_counts(report: Report) -> dict[str, int]:
+    run = report.history
+    if run is None:
+        return {}
+    failures = [item.history.label for item in report.findings if item.history]
+    return {
+        "New": failures.count(Label.NEW),
+        "Returning": failures.count(Label.RETURNING),
+        "Unchanged": failures.count(Label.UNCHANGED),
+        "Resolved": len(run.resolved),
+        "No longer present": len(run.no_longer_present),
+        "Now unknown": len(run.now_unknown),
+    }
+
+
+def history_summary(report: Report) -> str:
+    return "  ".join(f"{name}: {count}" for name, count in history_counts(report).items())
+
+
+def history_lists(run: RunHistory) -> tuple[tuple[str, tuple[ListedFailure, ...]], ...]:
+    return (
+        ("Resolved", run.resolved),
+        (
+            "No longer present (resource or path is gone, not verified as fixed)",
+            run.no_longer_present,
+        ),
+        ("Now unknown (information is missing)", run.now_unknown),
+    )
+
+
+def describe_listed(item: ListedFailure) -> str:
+    return f"{item.severity.upper():<8} {item.rule_id}  {item.resource_id}  {item.fingerprint}"
+
+
+def _history_sections(run: RunHistory) -> list[str]:
+    if run.previous_collected_at is None or not any(found for _, found in history_lists(run)):
+        return []
+    lines = [f"Since the run of {_day(run.previous_collected_at)}"]
+    for title, found in history_lists(run):
+        if found:
+            lines.append(f"  {title}")
+            lines.extend(f"    {describe_listed(item)}" for item in found)
+    return [*lines, ""]

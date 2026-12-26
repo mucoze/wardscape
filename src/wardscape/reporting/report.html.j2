@@ -20,6 +20,9 @@
   {% if finding.acceptance %}
   <p><strong>Accepted:</strong> {{ finding.acceptance | describe_acceptance }}</p>
   {% endif %}
+  {% if finding.history %}
+  <p><strong>History:</strong> {{ history_lines[finding.fingerprint] }}</p>
+  {% endif %}
   {% for item in related %}
   <p><strong>Prowler:</strong> {{ item | describe_external }}</p>
   {% endfor %}
@@ -78,12 +81,18 @@ code { font-size: .8rem; margin-right: .75rem; }
     <div><dt>Accepted</dt><dd>{{ accepted | length }}</dd></div>
     {% endif %}
     <div><dt>Passed</dt><dd>{{ passed | length }}</dd></div>
+    {% if report.history %}
+    <div><dt>New or returning</dt><dd>{{ history_counts["New"] + history_counts["Returning"] }}</dd></div>
+    {% endif %}
     <div><dt>Collection gaps</dt><dd>{{ report.gaps | length }}</dd></div>
   </dl>
 </header>
 <main>
 {% for heading, notice in gap_notices %}
 <p role="note"><strong>{{ heading }}</strong> {{ notice }}</p>
+{% endfor %}
+{% for note in history_notes %}
+<p role="note"><strong>History.</strong> {{ note }}</p>
 {% endfor %}
 {% if not report.findings %}
 <p>No rule applied to this snapshot. This is not evidence of safety.</p>
@@ -102,6 +111,16 @@ code { font-size: .8rem; margin-right: .75rem; }
 <li>No failing finding has this fingerprint: <code>{{ item.fingerprint }}</code> ({{ item.owner }}, until {{ item.expires.isoformat() }})</li>
 {% endfor %}
 </ul>
+{% endif %}
+{% if report.history and history_lists %}
+<h2>Since the run of {{ report.history.previous_collected_at.strftime("%Y-%m-%d") }}</h2>
+{% for title, found in history_lists %}
+<h3>{{ title }}</h3>
+<ul>{% for item in found %}<li>{{ item | describe_listed }}</li>{% endfor %}</ul>
+{% endfor %}
+<p>{{ history_summary }}</p>
+{% elif report.history %}
+<p>{{ history_summary }}</p>
 {% endif %}
 {% if changes %}
 <h2>Most effective single changes</h2>

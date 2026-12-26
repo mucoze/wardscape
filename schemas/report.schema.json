@@ -276,6 +276,18 @@
           "default": null,
           "description": "Set when a person accepted this failure. The status and severity stay."
         },
+        "history": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FindingHistory"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Set by scan --history on failures. It never changes status or severity."
+        },
         "fingerprint": {
           "description": "Identity that survives wording, status and severity changes.",
           "readOnly": true,
@@ -296,9 +308,46 @@
         "fixes",
         "evidence",
         "acceptance",
+        "history",
         "fingerprint"
       ],
       "title": "Finding",
+      "type": "object"
+    },
+    "FindingHistory": {
+      "description": "How a failing finding compares with the earlier runs.",
+      "properties": {
+        "label": {
+          "enum": [
+            "new",
+            "returning",
+            "unchanged"
+          ],
+          "title": "Label",
+          "type": "string"
+        },
+        "first_failed": {
+          "format": "date-time",
+          "title": "First Failed",
+          "type": "string"
+        },
+        "previous_status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Presence"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "label",
+        "first_failed",
+        "previous_status"
+      ],
+      "title": "FindingHistory",
       "type": "object"
     },
     "Fix": {
@@ -345,6 +394,46 @@
       "title": "Fix",
       "type": "object"
     },
+    "ListedFailure": {
+      "description": "A failure of the previous run that no longer fails.",
+      "properties": {
+        "fingerprint": {
+          "title": "Fingerprint",
+          "type": "string"
+        },
+        "rule_id": {
+          "title": "Rule Id",
+          "type": "string"
+        },
+        "resource_id": {
+          "title": "Resource Id",
+          "type": "string"
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "first_failed": {
+          "format": "date-time",
+          "title": "First Failed",
+          "type": "string"
+        },
+        "last_failed": {
+          "format": "date-time",
+          "title": "Last Failed",
+          "type": "string"
+        }
+      },
+      "required": [
+        "fingerprint",
+        "rule_id",
+        "resource_id",
+        "severity",
+        "first_failed",
+        "last_failed"
+      ],
+      "title": "ListedFailure",
+      "type": "object"
+    },
     "PathStep": {
       "description": "One resource on an attack path.\n\n``link_provenance`` describes the relationship leading to this resource and is\n``None`` for the first step.",
       "properties": {
@@ -385,6 +474,17 @@
       "title": "PathStep",
       "type": "object"
     },
+    "Presence": {
+      "description": "What a run knew about a fingerprint. ``absent`` means that no finding had it.",
+      "enum": [
+        "pass",
+        "fail",
+        "unknown",
+        "absent"
+      ],
+      "title": "Presence",
+      "type": "string"
+    },
     "Provenance": {
       "description": "How a fact was established.",
       "enum": [
@@ -394,6 +494,93 @@
       ],
       "title": "Provenance",
       "type": "string"
+    },
+    "RunHistory": {
+      "description": "What changed since the previous run of a history file.",
+      "properties": {
+        "earlier_runs": {
+          "title": "Earlier Runs",
+          "type": "integer"
+        },
+        "previous_collected_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Previous Collected At"
+        },
+        "previous_source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Previous Source"
+        },
+        "previous_tool_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Previous Tool Version"
+        },
+        "started": {
+          "description": "True when this run is the first one of the history.",
+          "title": "Started",
+          "type": "boolean"
+        },
+        "repeated": {
+          "description": "True when the same snapshot was scanned again with the same version.",
+          "title": "Repeated",
+          "type": "boolean"
+        },
+        "resolved": {
+          "items": {
+            "$ref": "#/$defs/ListedFailure"
+          },
+          "title": "Resolved",
+          "type": "array"
+        },
+        "no_longer_present": {
+          "items": {
+            "$ref": "#/$defs/ListedFailure"
+          },
+          "title": "No Longer Present",
+          "type": "array"
+        },
+        "now_unknown": {
+          "items": {
+            "$ref": "#/$defs/ListedFailure"
+          },
+          "title": "Now Unknown",
+          "type": "array"
+        }
+      },
+      "required": [
+        "earlier_runs",
+        "previous_collected_at",
+        "previous_source",
+        "previous_tool_version",
+        "started",
+        "repeated",
+        "resolved",
+        "no_longer_present",
+        "now_unknown"
+      ],
+      "title": "RunHistory",
+      "type": "object"
     },
     "Severity": {
       "enum": [
@@ -521,6 +708,17 @@
       },
       "title": "Expired Acceptances",
       "type": "array"
+    },
+    "history": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RunHistory"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     }
   },
   "required": [
@@ -540,7 +738,8 @@
     "external_unmatched",
     "acceptances_read",
     "unmatched_acceptances",
-    "expired_acceptances"
+    "expired_acceptances",
+    "history"
   ],
   "title": "Report",
   "type": "object"

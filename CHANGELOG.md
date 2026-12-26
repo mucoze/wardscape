@@ -4,6 +4,27 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 and the package follows [Semantic Versioning](https://semver.org/). What a version change promises
 for each interface is in [docs/versioning.md](docs/versioning.md).
 
+## Unreleased
+
+The command line gains one option and one Action input. `schema_version` `0.8` and `report_version`
+`0.5` are unchanged: the report and the diff only gain keys, and nothing about a scan changes
+without `--history`.
+
+### Added
+
+- `wardscape scan --history FILE` records each run in a small JSON file and labels every failure
+  `new`, `returning` or `unchanged` against the previous run. It lists the failures that stopped as
+  `resolved`, `no_longer_present` or `now_unknown`, as `wardscape diff` does. The labels appear in
+  the text, JSON, SARIF (`baselineState`) and HTML output, in the new `history` keys of the report.
+  History never changes a status, a severity, a fingerprint or the exit code. A missing file starts
+  a history; scanning the same snapshot again with the same version repeats the labels and leaves
+  the file unchanged; the file keeps at most 1,000 runs and only ids, severities, dates and counts.
+  `wardscape schema history` prints its schema, `schemas/history.schema.json`. A file that is
+  malformed or from a newer release gives exit code 2 and nothing is written.
+- The Action input `history-dir` keeps one history file per scanned file. See
+  [the CI guide](docs/guide/ci.md#report-what-changed-since-the-last-run) and
+  [the specification](docs/specs/finding-history.md).
+
 ## 0.2.1 - alpha
 
 Still an alpha. The command line, `schema_version` `0.8` and `report_version` `0.5` are unchanged, and

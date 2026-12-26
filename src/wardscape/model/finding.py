@@ -3,8 +3,9 @@
 import hashlib
 import json
 from enum import StrEnum
+from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, computed_field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, computed_field
 
 from wardscape.model.acceptance import Acceptance
 from wardscape.model.evidence import AttackTest
@@ -26,6 +27,35 @@ class Severity(StrEnum):
     @property
     def rank(self) -> int:
         return list(Severity).index(self)
+
+
+class Label(StrEnum):
+    NEW = "new"
+    RETURNING = "returning"
+    UNCHANGED = "unchanged"
+    RESOLVED = "resolved"
+    NO_LONGER_PRESENT = "no_longer_present"
+    NOW_UNKNOWN = "now_unknown"
+
+
+class Presence(StrEnum):
+    """What a run knew about a fingerprint. ``absent`` means that no finding had it."""
+
+    PASS = "pass"  # noqa: S105 - a result status, not a password
+    FAIL = "fail"
+    UNKNOWN = "unknown"
+    ABSENT = "absent"
+
+
+class FindingHistory(BaseModel):
+    """How a failing finding compares with the earlier runs."""
+
+    model_config = ConfigDict(frozen=True, json_schema_serialization_defaults_required=True)
+
+    label: Literal[Label.NEW, Label.RETURNING, Label.UNCHANGED]
+    first_failed: AwareDatetime
+    # Only a returning failure has one: its status in the previous run.
+    previous_status: Presence | None
 
 
 class PathStep(BaseModel):
@@ -82,6 +112,10 @@ class Finding(BaseModel):
     acceptance: Acceptance | None = Field(
         default=None,
         description="Set when a person accepted this failure. The status and severity stay.",
+    )
+    history: FindingHistory | None = Field(
+        default=None,
+        description="Set by scan --history on failures. It never changes status or severity.",
     )
 
     @computed_field

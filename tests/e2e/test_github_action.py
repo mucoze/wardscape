@@ -211,3 +211,37 @@ def test_scripts_make_no_network_call_of_their_own() -> None:
 @pytest.mark.parametrize("name", ["install.sh", "scan.sh"])
 def test_scripts_parse(name: str) -> None:
     subprocess.run(["bash", "-n", str(ROOT / "action" / name)], check=True)  # noqa: S603, S607
+
+
+def test_history_dir_keeps_one_history_file_per_scanned_path(tmp_path: Path) -> None:
+    second = tmp_path / "dir with space" / "vulnerable.json"
+    second.parent.mkdir()
+    second.write_bytes((FLEET / "vulnerable.json").read_bytes())
+    for _ in range(2):
+        result = run_scan(
+            tmp_path,
+            paths=f"{fleet(tmp_path)}\n{second}\n",
+            format="json",
+            output_dir="out",
+            history_dir="memory",
+        )
+        assert result.returncode == 0, result.stderr
+    names = sorted(p.name for p in (tmp_path / "memory").iterdir())
+    assert len(names) == 2 and all(name.endswith(".history.json") for name in names)
+    assert any(name.endswith("__vulnerable.json.history.json") for name in names)
+    for name in names:
+        document = json.loads((tmp_path / "memory" / name).read_text())
+        assert document["history_version"] == 1 and len(document["runs"]) == 1
+    labels = {
+        item["history"]["label"]
+        for report in (tmp_path / "out").iterdir()
+        for item in json.loads(report.read_text())["findings"]
+        if item["history"]
+    }
+    assert labels == {"new"}  # the second scan repeats the run of the first
+
+
+def test_without_history_dir_no_history_is_written(tmp_path: Path) -> None:
+    result = run_with_defaults(tmp_path, paths=fleet(tmp_path), format="json")
+    assert result.returncode == 0, result.stderr
+    assert sorted(p.name for p in tmp_path.iterdir() if "history" in p.name) == []

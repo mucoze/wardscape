@@ -74,16 +74,21 @@ Releases 0.3 to 0.9, then a beta that closes the phase.
 
 Work:
 
-- Many accounts per run, and history with new, fixed and returning findings
+- Many accounts per run
 - An organization policy file and a stable API for custom rules
 - OCSF output for SIEMs
 - More attack variants through garak or PyRIT, and a reference application that runs in containers
 - Read VPC Service Controls and Cloud Audit Logs for Vertex AI, which need folder and organization
   reads and so a Google Cloud organization (moved from phase 2)
 
-Done: a local lab for two attack paths, with and without protection.
+Done: a local lab for two attack paths, with and without protection; finding history, where
+`wardscape scan --history FILE` labels each failure new, returning or unchanged against the previous
+run, lists what stopped failing and records the run, with a `history-dir` input for the Action
+([specification](specs/finding-history.md)).
 
 Done when: a scheduled CI job scans an organization and reports what changed since the last run.
+Status: partly met. A scheduled job reports what changed since its last run for each file it scans,
+through the history file. Scanning many accounts in one run is still open.
 A test that does not succeed is never reported as proof of safety.
 
 Closed by: the beta, released once the finish condition above holds. From the beta on, the snapshot

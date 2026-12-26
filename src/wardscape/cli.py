@@ -1,5 +1,6 @@
 """Command-line interface."""
 
+import hashlib
 import json
 import re
 from collections.abc import Callable
@@ -27,9 +28,12 @@ from wardscape.collectors.supplement import supplement
 from wardscape.collectors.vertex import VertexCollector
 from wardscape.diff import Diff, compare
 from wardscape.engine import Report, analyze
+from wardscape.history import apply_history
+from wardscape.history_file import read_history, write_history
 from wardscape.mcp_client import list_tools
 from wardscape.model.acceptance import Acceptance
 from wardscape.model.finding import Severity
+from wardscape.model.history import HistoryFile
 from wardscape.model.snapshot import Snapshot
 from wardscape.reporting.cyclonedx import render_cyclonedx
 from wardscape.reporting.html import render_html
@@ -81,17 +85,35 @@ def _analyze(
     prowler: list[Path] | None = None,
     acceptances: tuple[Acceptance, ...] | None = None,
 ) -> Report:
+    return _analyze_snapshot(path, evidence, prowler, acceptances)[1]
+
+
+def _analyze_snapshot(
+    path: Path,
+    evidence: Path | None = None,
+    prowler: list[Path] | None = None,
+    acceptances: tuple[Acceptance, ...] | None = None,
+) -> tuple[Snapshot, Report]:
     is_manifest = path.suffix.lower() in {".yaml", ".yml"}
     collector = (ManifestCollector if is_manifest else FixtureCollector)(path)
     try:
         external = tuple(result for item in prowler or [] for result in load_prowler(item))
-        report = analyze(
-            collector.collect(), load_evidence(evidence) if evidence else None, external
-        )
+        snapshot = collector.collect()
+        report = analyze(snapshot, load_evidence(evidence) if evidence else None, external)
     except CollectionError as error:
         typer.echo(f"error: {sanitize(str(error))}", err=True)
         raise typer.Exit(2) from error
-    return report if acceptances is None else apply_acceptances(report, acceptances, _today())
+    if acceptances is not None:
+        report = apply_acceptances(report, acceptances, _today())
+    return snapshot, report
+
+
+def _read_history(path: Path) -> HistoryFile | None:
+    try:
+        return read_history(path)
+    except CollectionError as error:
+        typer.echo(f"error: {sanitize(str(error))}", err=True)
+        raise typer.Exit(2) from error
 
 
 _ACCEPT_HELP = (
@@ -125,9 +147,29 @@ def scan(
         ),
     ] = None,
     accept: Annotated[Path | None, typer.Option(help=_ACCEPT_HELP)] = None,
+    history: Annotated[
+        Path | None,
+        typer.Option(
+            help=(
+                "History file (.json): label each failure new, returning or unchanged against "
+                "the previous run, list what stopped failing, and record this run. Created if "
+                "missing. Context only: it never changes a finding or the exit code."
+            )
+        ),
+    ] = None,
 ) -> None:
-    """Analyze a manifest or snapshot. Exits with 2 if a file cannot be read."""
-    report = _analyze(path, evidence, prowler, _read_acceptances(accept))
+    """Analyze a manifest or snapshot. Exits with 2 if a file cannot be read or written."""
+    earlier = None if history is None else _read_history(history)
+    snapshot, report = _analyze_snapshot(path, evidence, prowler, _read_acceptances(accept))
+    if history is not None:
+        digest = hashlib.sha256(snapshot.model_dump_json().encode()).hexdigest()
+        report, recorded = apply_history(report, earlier, digest)
+        if recorded is not earlier:
+            try:
+                write_history(history, recorded)
+            except CollectionError as error:
+                typer.echo(f"error: {sanitize(str(error))}", err=True)
+                raise typer.Exit(2) from error
     match output_format:
         case OutputFormat.TEXT:
             typer.echo(render_text(report))
@@ -383,6 +425,7 @@ class SchemaKind(StrEnum):
     SNAPSHOT = "snapshot"
     REPORT = "report"
     DIFF = "diff"
+    HISTORY = "history"
 
 
 def _open_objects(document: dict[str, Any]) -> dict[str, Any]:
@@ -399,10 +442,10 @@ def _open_objects(document: dict[str, Any]) -> dict[str, Any]:
 @app.command()
 def schema(
     kind: Annotated[
-        SchemaKind, typer.Argument(help="Which document: snapshot, report or diff.")
+        SchemaKind, typer.Argument(help="Which document: snapshot, report, diff or history.")
     ] = SchemaKind.SNAPSHOT,
 ) -> None:
-    """Print the JSON Schema for snapshot files, or for `scan -f json` and `diff -f json` output."""
+    """Print the JSON Schema for snapshots, `scan`/`diff` JSON output or history files."""
     # Output schemas use serialization mode so that the computed fingerprint is described.
     match kind:
         case SchemaKind.SNAPSHOT:
@@ -411,6 +454,8 @@ def schema(
             document = _open_objects(Report.model_json_schema(mode="serialization"))
         case SchemaKind.DIFF:
             document = _open_objects(Diff.model_json_schema(mode="serialization"))
+        case SchemaKind.HISTORY:
+            document = HistoryFile.model_json_schema()
     typer.echo(json.dumps(document, indent=2))
 
 

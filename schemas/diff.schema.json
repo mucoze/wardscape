@@ -172,6 +172,18 @@
           "default": null,
           "description": "Set when a person accepted this failure. The status and severity stay."
         },
+        "history": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FindingHistory"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Set by scan --history on failures. It never changes status or severity."
+        },
         "fingerprint": {
           "description": "Identity that survives wording, status and severity changes.",
           "readOnly": true,
@@ -192,9 +204,46 @@
         "fixes",
         "evidence",
         "acceptance",
+        "history",
         "fingerprint"
       ],
       "title": "Finding",
+      "type": "object"
+    },
+    "FindingHistory": {
+      "description": "How a failing finding compares with the earlier runs.",
+      "properties": {
+        "label": {
+          "enum": [
+            "new",
+            "returning",
+            "unchanged"
+          ],
+          "title": "Label",
+          "type": "string"
+        },
+        "first_failed": {
+          "format": "date-time",
+          "title": "First Failed",
+          "type": "string"
+        },
+        "previous_status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Presence"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "label",
+        "first_failed",
+        "previous_status"
+      ],
+      "title": "FindingHistory",
       "type": "object"
     },
     "Fix": {
@@ -280,6 +329,17 @@
       ],
       "title": "PathStep",
       "type": "object"
+    },
+    "Presence": {
+      "description": "What a run knew about a fingerprint. ``absent`` means that no finding had it.",
+      "enum": [
+        "pass",
+        "fail",
+        "unknown",
+        "absent"
+      ],
+      "title": "Presence",
+      "type": "string"
     },
     "Provenance": {
       "description": "How a fact was established.",

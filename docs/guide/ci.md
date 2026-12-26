@@ -22,7 +22,8 @@ otherwise run `actions/setup-python` first).
 ```
 
 Inputs: `paths` (one file per line), `format`, `output-dir` (default `wardscape-results`), `fail-on`, `fail-on-unknown`, `evidence`, `prowler`
-and `accept`, which work as the options of `wardscape scan`. `fail-on-unknown` takes `true` or
+and `accept`, which work as the options of `wardscape scan`, and `history-dir`, described in
+[Report what changed since the last run](#report-what-changed-since-the-last-run). `fail-on-unknown` takes `true` or
 `false`. Reports other than `text` are written
 to `output-dir`, one file per scanned file. Every file is scanned before the step fails. Pin the
 `uses:` line to a commit to pin the action itself.
@@ -69,3 +70,67 @@ does not change the exit code. Unknown results cannot be accepted. A file that i
 exit code 2. Quote the fingerprint, because YAML reads a fingerprint of only digits as a number.
 See [the specification](../specs/accepted-risks.md) and
 [ADR 0009](../adr/0009-accepted-risks-and-exit-codes.md).
+
+## Report what changed since the last run
+
+A scheduled scan of an account or a project needs to say what changed since the last run, and
+whether a failure is new or came back after a fix. `--history FILE` does that with one small file
+that wardscape reads and writes:
+
+```console
+$ uv run wardscape scan wardscape.yaml --history wardscape.history.json
+```
+
+Each failure is labelled `new`, `returning` (it failed, stopped, and fails again) or `unchanged`
+against the previous run in the file. The failures of the previous run that no longer fail are
+listed as `resolved` (the rule now passes), `no_longer_present` (the resource or path is gone) or
+`now_unknown` (information is missing), the same lists as `wardscape diff`. The text, JSON, SARIF
+and HTML output show the labels, and SARIF sets `baselineState` to `new` or `unchanged`. A missing
+file starts a history, and then every failure is new once.
+
+History is context. It never changes a status, a severity, a fingerprint or the exit code, so
+`--fail-on` and `--fail-on-unknown` work as before, and a run that exits with 1 is still recorded.
+To fail a scheduled job only on problems nobody knows, accept every known failure with an owner and
+an expiry date (see [Accept a risk](#accept-a-risk)) and use `--fail-on`.
+
+A run is dated by the snapshot's `collected_at`: the collection time for a collector, and the review
+date (`last_reviewed`) for a manifest. Scanning the same snapshot again with the same version of
+wardscape repeats the labels and leaves the file unchanged, so a job that writes SARIF and HTML from
+one snapshot records one run. When the scanned source has another name than in the previous run,
+the output says so, because the labels then compare different scopes. A renamed rule or resource
+id shows as `no_longer_present` plus `new`.
+
+The file keeps at most 1,000 runs and holds only ids, severities, dates and counts. No title,
+message, path or name is stored. `wardscape schema history` prints its schema. A file that is
+malformed, too large or from a newer release gives exit code 2, and nothing is written. The file is
+not signed: anyone who can replace it, for example through a shared cache, can make a new failure
+look unchanged.
+
+In the Action, `history-dir` names a folder that holds one history file per scanned file, named as
+the reports are (`<path with / as __>.history.json`). The Action keeps nothing between runs. Restore
+and save the folder with `actions/cache`; a lost cache starts a new history, in which every failure
+is new once:
+
+```yaml
+on:
+  schedule:
+    - cron: "0 5 * * 1"
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v4
+        with:
+          path: wardscape-history
+          key: wardscape-history-${{ github.run_id }}
+          restore-keys: wardscape-history-
+      - uses: mucoze/wardscape@v0.2.1
+        with:
+          paths: wardscape.yaml
+          history-dir: wardscape-history
+          format: sarif
+```
+
+A cache key that includes the run id saves the folder after every run, and `restore-keys` finds the
+latest one. See [the specification](../specs/finding-history.md).
