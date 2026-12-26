@@ -6,6 +6,7 @@ must hide that wait, stop with an error when the failure persists and never prin
 and finish a half-made setup when run again.
 """
 
+import json
 import os
 import subprocess
 from pathlib import Path
@@ -30,7 +31,8 @@ case "$1 $2" in
   "iam create-open-id-connect-provider") touch "$STATE/oidc" ;;
   "iam get-role") [ -e "$STATE/roles/$name" ] ;;
   "iam list-role-tags") cat "$STATE/roles/$name" ;;
-  "iam update-assume-role-policy") echo updated >> "$STATE/roles/$name.trust" ;;
+  "iam update-assume-role-policy") echo updated >> "$STATE/roles/$name.trust"
+    for a in "$@"; do case $a in file://*) cp "${a#file://}" "$STATE/trust.$name" ;; esac; done ;;
   "iam put-role-policy") touch "$STATE/policies/$name.$pname" ;;
   "iam get-role-policy") [ -e "$STATE/policies/$name.$pname" ] ;;
   "iam create-role")
@@ -42,6 +44,7 @@ case "$1 $2" in
         exit 254
       fi
     fi
+    for a in "$@"; do case $a in file://*) cp "${a#file://}" "$STATE/trust.$name" ;; esac; done
     echo "${OWNER:-wardscape-aws-setup}" > "$STATE/roles/$name" ;;
 esac
 """
@@ -123,3 +126,55 @@ def test_a_role_that_someone_else_made_is_never_changed(tmp_path: Path) -> None:
     assert again.returncode == 2
     assert "was not created by this script" in again.stderr
     assert "Done." not in again.stdout
+
+
+def ci_conditions(tmp_path: Path) -> dict[str, str]:
+    trust = json.loads((tmp_path / "state" / "trust.wardscape-ci").read_text())
+    return trust["Statement"][0]["Condition"]["StringEquals"]
+
+
+def test_a_repository_with_numeric_ids_is_trusted_by_exactly_its_new_token_subject(
+    tmp_path: Path,
+) -> None:
+    # docs.github.com/en/actions/reference/security/oidc: repositories created after
+    # July 15, 2026 get repo:OWNER@ID/REPO@ID:ref:refs/heads/main; the plain subject never matches.
+    result = run(tmp_path, "ci", "example-org@4821/agent-scan@90317", "sandbox")
+    assert result.returncode == 0, result.stderr
+    assert ci_conditions(tmp_path) == {
+        "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+        "token.actions.githubusercontent.com:sub": (
+            "repo:example-org@4821/agent-scan@90317:ref:refs/heads/main"
+        ),
+    }
+    assert "repo:example-org@4821/agent-scan@90317:ref:refs/heads/main" in result.stdout
+
+
+def test_an_environment_keeps_the_numeric_ids_and_a_plain_name_keeps_the_old_subject(
+    tmp_path: Path,
+) -> None:
+    run(tmp_path, "ci", "example-org@4821/agent-scan@90317", "sandbox", "prod")
+    assert ci_conditions(tmp_path)["token.actions.githubusercontent.com:sub"] == (
+        "repo:example-org@4821/agent-scan@90317:environment:prod"
+    )
+    (tmp_path / "old").mkdir()
+    run(tmp_path / "old", "ci", "example-org/agent-scan", "sandbox")
+    assert ci_conditions(tmp_path / "old")["token.actions.githubusercontent.com:sub"] == (
+        "repo:example-org/agent-scan:ref:refs/heads/main"
+    )
+
+
+def test_running_the_fixed_script_again_replaces_the_old_subject_of_an_existing_role(
+    tmp_path: Path,
+) -> None:
+    run(tmp_path, "ci", "example-org/agent-scan", "sandbox")
+    again = run(tmp_path, "ci", "example-org@4821/agent-scan@90317", "sandbox")
+    assert again.returncode == 0, again.stderr
+    assert ci_conditions(tmp_path)["token.actions.githubusercontent.com:sub"] == (
+        "repo:example-org@4821/agent-scan@90317:ref:refs/heads/main"
+    )
+
+
+def test_a_malformed_id_is_refused_before_anything_is_created(tmp_path: Path) -> None:
+    result = run(tmp_path, "ci", "example-org@abc/agent-scan@1", "sandbox")
+    assert result.returncode == 2
+    assert not (tmp_path / "state" / "calls").exists()

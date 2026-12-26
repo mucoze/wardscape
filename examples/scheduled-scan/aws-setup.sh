@@ -6,6 +6,9 @@
 #     In the account that GitHub signs in to. Creates GitHub's sign-in provider (unless it
 #     exists), the role wardscape-ci, which only jobs of OWNER/REPO in ENVIRONMENT (without
 #     one: on the branch main) can take, and the role wardscape-read for this account.
+#     A repository created after July 15, 2026 signs in with numeric IDs in its token, so write
+#     it as OWNER@OWNER_ID/REPO@REPO_ID (the IDs are in the failed sign-in's CloudTrail event,
+#     or owner.id and id of gh api repos/OWNER/REPO). The match is exact.
 #   bash aws-setup.sh read CI_ACCOUNT_ID NAME
 #     In each further account to scan. Creates wardscape-read, which only wardscape-ci of
 #     CI_ACCOUNT_ID can take. Run ci first.
@@ -65,7 +68,7 @@ ACTIONS=(
 )
 
 die() { echo "error: $*" >&2; exit 2; }
-usage() { sed -n '5,13p' "$0" >&2; exit 2; }
+usage() { sed -n '5,16p' "$0" >&2; exit 2; }
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -121,7 +124,8 @@ create_read_role() { # $1: the account that holds wardscape-ci
 ci() {
   [[ $# -eq 2 || $# -eq 3 ]] || usage
   local repo=$1 name=$2 env=${3:-} sub account provider
-  [[ $repo =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || die "OWNER/REPO must look like owner/repository"
+  [[ $repo =~ ^[A-Za-z0-9_.-]+(@[0-9]+)?/[A-Za-z0-9_.-]+(@[0-9]+)?$ ]] ||
+    die "OWNER/REPO must look like owner/repository, or owner@123/repository@456 for a repository created after July 15, 2026"
   check_name "$name"
   if [[ -n $env ]]; then
     [[ $env =~ ^[A-Za-z0-9_.-]{1,255}$ ]] || die "ENVIRONMENT may hold only letters, digits, _, . and -"

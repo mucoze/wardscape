@@ -73,7 +73,10 @@ and a Monday run can start later than the previous run saved its entry, so a sec
 Thursday, starts a job that only restores the history. It holds no AWS sign-in and only
 `contents: read`; restoring marks the entry as used. The workflow names no environment, because a private
 repository on a free account has none; `aws-setup.sh ci OWNER/REPO NAME` makes AWS trust only that
-repository's `main`.
+repository's `main`, by an exact match of the token subject. A repository created after July 15,
+2026 has a subject with numeric IDs, `repo:OWNER@ID/REPO@ID:ref:refs/heads/main`, so the script
+also takes `OWNER@ID/REPO@ID`; without the IDs such a repository fails to sign in with "Not
+authorized to perform sts:AssumeRoleWithWebIdentity".
 
 **Roles.** `wardscape-ci` can only take `wardscape-read` roles. `wardscape-read` holds the
 read-only actions of [the AWS guide](../guide/aws.md). Adding an account is one role and one

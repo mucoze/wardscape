@@ -3,7 +3,8 @@
 # commit of wardscape to run. The other actions are pinned to commits, so no tag can move under
 # the job; Dependabot updates them in a repository that enables it.
 # Secrets: WARDSCAPE_AWS_ROLE (the role wardscape-ci) and WARDSCAPE_AWS_ACCOUNTS, one NAME=ID
-# line per account. Create the roles with aws-setup.sh in this folder. No AWS key is stored.
+# line per account. Create the roles with aws-setup.sh in this folder; a repository created after
+# July 15, 2026 needs its numeric IDs there (OWNER@ID/REPO@ID). No AWS key is stored.
 # GitHub removes a cache entry that nobody used for 7 days, and a Monday run can start later than
 # the last one saved it. On Thursday a job without AWS access therefore only restores the history,
 # which keeps it.

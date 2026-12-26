@@ -161,7 +161,11 @@ nothing but take the read-only role `wardscape-read` in each account:
 1. In each account, in AWS CloudShell, run
    [`examples/scheduled-scan/aws-setup.sh`](../../examples/scheduled-scan/aws-setup.sh). Run
    `bash aws-setup.sh ci OWNER/REPO NAME` in the first account (AWS then trusts only that
-   repository's `main`) and `bash aws-setup.sh read CI_ACCOUNT_ID NAME` in each further one.
+   repository's `main`). GitHub gives a repository created after July 15, 2026 a token subject
+   with numeric IDs, so for one write `OWNER@OWNER_ID/REPO@REPO_ID`, with the `owner.id` and `id`
+   that `gh api repos/OWNER/REPO` prints; running the script again replaces the subject of an
+   existing `wardscape-ci`. Then run `bash aws-setup.sh read CI_ACCOUNT_ID NAME` in each further
+   account.
    `remove` deletes what the script created.
 2. Store the printed role as the repository secret `WARDSCAPE_AWS_ROLE`, and one `NAME=ID` line per
    account as `WARDSCAPE_AWS_ACCOUNTS`.
