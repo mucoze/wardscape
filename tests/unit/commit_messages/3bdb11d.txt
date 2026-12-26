@@ -1,0 +1,4 @@
+fix(example): trust the numeric-ID token subject in the AWS setup script
+
+GitHub puts numeric owner and repository IDs in the token subject of a repository created after July 15, 2026, so the plain OWNER/REPO trust never matched it.
+

@@ -1,0 +1,7 @@
+feat(action): read AWS accounts and add a weekly scan example
+
+The inputs aws-profiles and aws-regions read AWS accounts; examples/scheduled-scan runs them weekly.
+
+
+
+

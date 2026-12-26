@@ -1,0 +1,14 @@
+build(deps-dev): bump types-networkx
+
+Bumps [types-networkx](https://github.com/python/typeshed) from 3.7.0.20261218 to 3.7.0.20261220.
+- [Commits](https://github.com/python/typeshed/commits)
+
+---
+updated-dependencies:
+- dependency-name: types-networkx
+  dependency-version: 3.7.0.20261220
+  dependency-type: direct:development
+  update-type: version-update:semver-patch
+...
+
+Signed-off-by: dependabot[bot] <support@github.com>

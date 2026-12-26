@@ -34,8 +34,32 @@ $ uv run wardscape schema policy > schemas/policy.schema.json
 ## Commits
 
 Use [Conventional Commits](https://www.conventionalcommits.org/) in English, in the imperative
-mood: `feat(checks): detect shared agent identities`. Explain why in the body when it is not
-obvious.
+mood. A commit message is checked by hooks and by CI:
+
+- Subject: `type(scope)!: summary`, at most 72 characters, no final period. The type is one of
+  `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `revert`, `style` and `test`.
+  The scope is lowercase and optional.
+- A blank line, then one paragraph of one or two lines that says why, each at most 72
+  characters. A trailer paragraph such as `Signed-off-by:` may follow.
+- Merge commits are skipped. `fixup!`, `squash!` and `amend!` commits are accepted when you commit
+  and refused when you push.
+
+```text
+feat(action): read AWS accounts and add a weekly scan example
+
+The inputs aws-profiles and aws-regions read AWS accounts.
+examples/scheduled-scan runs them weekly.
+```
+
+Turn on the hooks once in each clone:
+
+```console
+$ git config core.hooksPath .githooks
+```
+
+`commit-msg` refuses a message that breaks the format and `pre-push` refuses a push that holds
+such a commit. To skip them in an emergency, use `git commit --no-verify` or `git push --no-verify`;
+the `commits` job in CI checks the messages again.
 
 External contributors certify the [Developer Certificate of Origin](https://developercertificate.org/)
 by signing off their commits with `git commit -s`.

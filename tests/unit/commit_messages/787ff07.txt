@@ -1,0 +1,4 @@
+chore(deps): bump boto3, botocore, pygments and type stubs
+
+Regenerate the Action's hash-pinned requirements from uv.lock. The newer types-pyyaml stub types Composer.compose_node as returning Node, so StrictLoader.compose_node returns yaml.Node.
+
