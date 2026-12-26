@@ -110,7 +110,7 @@ $ uv run wardscape scan wardscape.yaml --format json --fail-on high --fail-on-un
 | `ocsf` | SIEMs and data lakes: one OCSF Detection Finding event per line |
 
 ```yaml
-- uses: mucoze/wardscape@v0.2.1
+- uses: mucoze/wardscape@v0.3.0
   with:
     paths: wardscape.yaml
     format: sarif

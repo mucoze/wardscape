@@ -5,15 +5,16 @@ can change. The direction is in the [vision](vision.md); each phase lists its op
 
 ## Where it stands
 
-Version 0.2.1 can describe an application in a manifest, or read agents from templates, AWS,
+Version 0.3.0 can describe an application in a manifest, or read agents from templates, AWS,
 Google Vertex AI, Azure AI Foundry, MCP configurations, saved MCP tool lists and agent framework
 code of twelve frameworks: OpenAI Agents SDK, CrewAI, LangChain, LangGraph, Claude Agent SDK,
 Strands Agents, Google ADK, Pydantic AI, Microsoft Agent Framework, smolagents, LlamaIndex and
 Semantic Kernel. It finds attack paths and weak settings with twenty rules, ranks fixes, compares
-versions in CI, reports as text, JSON, SARIF or HTML, and writes a CycloneDX bill of materials.
+versions in CI, reports as text, JSON, SARIF, HTML or OCSF, and writes a CycloneDX bill of materials.
 
-What is missing is breadth and continuity: no history and no continuous scan. Phase 2 is closed, and
-phase 3 is next.
+Release 0.3.0 adds six features of phase 3: finding history, OCSF output for SIEMs, an organization
+policy with custom rules, several AWS accounts in one run, the container lab with PyRIT variants, and
+a weekly scan example. Phase 2 is closed. Phase 3 is open: the beta closes it.
 
 ## 1. Alpha 0.2 release
 
@@ -81,6 +82,8 @@ Done: a local lab for two attack paths, with and without protection; finding his
 `wardscape scan --history FILE` labels each failure new, returning or unchanged against the previous
 run, lists what stopped failing and records the run, with a `history-dir` input for the Action
 ([specification](specs/finding-history.md)); and `wardscape scan --format ocsf`, which prints OCSF Detection Finding events for SIEMs ([specification](specs/ocsf-output.md)); and several AWS accounts in one run, with one `--profile` per account ([specification](specs/aws-accounts.md)); and an organization policy file that can only make a run stricter (`--policy`) with custom rules written as data (`--rules`) ([specification](specs/policy-and-custom-rules.md)); and the fleet finance lab as a reference application in containers on an internal network, run with Podman or Docker ([specification](specs/container-lab.md), [ADR 0016](adr/0016-lab-in-containers.md)); and 20 PyRIT variants of each of the two injections, rule-based and written by the local model, scored by the application's recorded actions ([specification](specs/pyrit-variants.md)); and a weekly scan example in which the Action reads AWS accounts with no stored key ([specification](specs/scheduled-scan.md)).
+
+Released in 0.3.0, an alpha: everything in the Done paragraph above after the local lab, which shipped in 0.2.0. The beta closes phase 3.
 
 Done when: a scheduled CI job scans an organization and reports what changed since the last run.
 Status: partly met. A scheduled job reports what changed since its last run for each file it scans,

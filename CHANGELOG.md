@@ -4,12 +4,14 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 and the package follows [Semantic Versioning](https://semver.org/). What a version change promises
 for each interface is in [docs/versioning.md](docs/versioning.md).
 
-## Unreleased
+## 0.3.0 - alpha
 
-The command line gains the options `--history`, `--format ocsf`, `--rules` and `--policy` for
-`scan`, repeated `--profile` for `collect bedrock`, and the Action inputs `history-dir`, `aws-profiles` and `aws-regions`. `schema_version` `0.8`
-and `report_version` `0.5` are unchanged: the report and the diff only gain keys, and a scan
-changes only when one of these options is given.
+Still an alpha. The command line gains the options `--history`, `--format ocsf`, `--rules` and
+`--policy` for `scan`, `--rules` and `--policy` for `diff`, repeated `--profile` for `collect bedrock`, and the Action inputs
+`history-dir`, `aws-profiles` and `aws-regions`. `schema_version` `0.8` and `report_version` `0.5`
+are unchanged. Without the new options, text and SARIF output, fingerprints, statuses and exit codes
+match 0.2.1, and the JSON report only gains keys whose value is empty, zero, false or null. Phase 3
+stays open until the beta.
 
 ### Added
 

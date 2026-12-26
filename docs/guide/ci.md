@@ -10,7 +10,7 @@ on each file you list. The package index is its only network access, besides the
 otherwise run `actions/setup-python` first).
 
 ```yaml
-- uses: mucoze/wardscape@v0.2.1
+- uses: mucoze/wardscape@v0.3.0
   with:
     paths: wardscape.yaml
     format: sarif
@@ -126,7 +126,7 @@ jobs:
           path: wardscape-history
           key: wardscape-history-${{ github.run_id }}
           restore-keys: wardscape-history-
-      - uses: mucoze/wardscape@v0.2.1
+      - uses: mucoze/wardscape@v0.3.0
         with:
           paths: wardscape.yaml
           history-dir: wardscape-history

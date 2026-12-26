@@ -1,6 +1,6 @@
 # Governance
 
-wardscape is alpha software (0.2), in phase 3 of the [roadmap](docs/roadmap.md). This page says who
+wardscape is alpha software (0.3), in phase 3 of the [roadmap](docs/roadmap.md). This page says who
 decides and how. It will change as the project gains maintainers.
 
 ## Roles

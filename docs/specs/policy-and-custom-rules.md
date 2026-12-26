@@ -120,7 +120,7 @@ is false, true if all are true, else unknown; `any` and `not` follow. A node get
 
 **Outcome.** Each judged node gives one finding with `rule_id`, `resource_id` of the node and an
 empty path, so the fingerprint is stable and acceptance, history and `diff` work unchanged. Findings
-carry `rule_source: custom`. Built-in findings have it absent.
+carry `rule_source: custom`. Built-in findings have it `null`.
 
 **Where it runs.** The engine receives the rules already parsed, as a tuple of `Rule` values. It
 does not read files. The command line reads and validates the files, then passes them in, as for
