@@ -107,6 +107,14 @@ is `1`. Its schema is [`schemas/history.schema.json`](../schemas/history.schema.
   failure as a failure.
 - Until 1.0, a change to the file follows the rules of the command line.
 
+## OCSF output
+
+`scan --format ocsf` writes OCSF Detection Finding events, one per line. It adds no key to the
+report, so `report_version` is unchanged. The events claim the OCSF release named in
+`metadata.version` (1.10.0). A new OCSF release is adopted in a minor release and named in the
+changelog, never silently. Until 1.0, the mapping of wardscape fields to OCSF attributes follows
+the rules of the command line.
+
 ## Finding fingerprints
 
 A fingerprint identifies a finding across runs, so that `diff`, attack-test evidence and your own

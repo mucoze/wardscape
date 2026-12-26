@@ -134,3 +134,16 @@ jobs:
 
 A cache key that includes the run id saves the folder after every run, and `restore-keys` finds the
 latest one. See [the specification](../specs/finding-history.md).
+
+## Send findings to a SIEM
+
+`wardscape scan wardscape.yaml --format ocsf` prints [OCSF](https://ocsf.io/) 1.10.0 Detection
+Finding events, one JSON object per line, so a log shipper can read standard output or a file. Each
+failure and each unknown result is a Create event, with `finding_info.uid` set to the finding's
+fingerprint, the rule's severity, and `unmapped.wardscape` holding the rule id, the attack path
+as node ids and, with `--history`, the label. An accepted risk has status Suppressed and names its
+owner. With `--history`, a failure that was fixed or whose resource is gone gets a Close event with
+the same uid, so the SIEM can pair the two; a failure that is now unknown gets no Close event, only
+its new Create event. A scan with neither failures nor unknown results prints nothing. The output is a view: it never changes
+a status, a severity, a fingerprint or the exit code. wardscape sends nothing; shipping is up to
+your pipeline. The Action does not take `ocsf` as a format yet.

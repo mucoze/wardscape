@@ -107,6 +107,7 @@ $ uv run wardscape scan wardscape.yaml --format json --fail-on high --fail-on-un
 | `json` | Processing with other tools |
 | `sarif` | Code scanning services. Results point to the file, not to a line |
 | `html` | Sharing a report that opens offline |
+| `ocsf` | SIEMs and data lakes: one OCSF Detection Finding event per line |
 
 ```yaml
 - uses: mucoze/wardscape@v0.2.1

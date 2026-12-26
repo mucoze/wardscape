@@ -38,5 +38,10 @@ fields that the collector drops. The role names, titles, descriptions and permis
 released under CC BY 4.0 (read on 24 December 2026). The changes put a canary value in front of
 each description and add the fields `stage` and `etag`. Copyright Google LLC.
 
+The `ocsf` output format writes events for the [OCSF](https://schema.ocsf.io/) 1.10.0 Detection
+Finding class. The OCSF schema repository, `ocsf/ocsf-schema`, is licensed under Apache-2.0 (its
+`LICENSE` file, read on 26 December 2026). Only attribute names and numbers are used; no schema
+file, description or sample is copied.
+
 Record any future material here as described in
 [ADR 0004](docs/adr/0004-third-party-material.md). Installed dependencies keep their own licenses.

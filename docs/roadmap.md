@@ -76,7 +76,6 @@ Work:
 
 - Many accounts per run
 - An organization policy file and a stable API for custom rules
-- OCSF output for SIEMs
 - More attack variants through garak or PyRIT, and a reference application that runs in containers
 - Read VPC Service Controls and Cloud Audit Logs for Vertex AI, which need folder and organization
   reads and so a Google Cloud organization (moved from phase 2)
@@ -84,7 +83,7 @@ Work:
 Done: a local lab for two attack paths, with and without protection; finding history, where
 `wardscape scan --history FILE` labels each failure new, returning or unchanged against the previous
 run, lists what stopped failing and records the run, with a `history-dir` input for the Action
-([specification](specs/finding-history.md)).
+([specification](specs/finding-history.md)); and `wardscape scan --format ocsf`, which prints OCSF Detection Finding events for SIEMs ([specification](specs/ocsf-output.md)).
 
 Done when: a scheduled CI job scans an organization and reports what changed since the last run.
 Status: partly met. A scheduled job reports what changed since its last run for each file it scans,

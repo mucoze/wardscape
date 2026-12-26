@@ -12,6 +12,11 @@ without `--history`.
 
 ### Added
 
+- `wardscape scan --format ocsf` prints one OCSF 1.10.0 Detection Finding event per line for a SIEM:
+  a Create event for each failure and each unknown result, a Suppressed status for an accepted
+  risk, and, with `--history`, Close events for failures that were resolved or are no longer
+  present. It adds no key to the report, so `report_version` stays `0.5`.
+  See [the specification](docs/specs/ocsf-output.md).
 - `wardscape scan --history FILE` records each run in a small JSON file and labels every failure
   `new`, `returning` or `unchanged` against the previous run. It lists the failures that stopped as
   `resolved`, `no_longer_present` or `now_unknown`, as `wardscape diff` does. The labels appear in

@@ -37,6 +37,7 @@ from wardscape.model.history import HistoryFile
 from wardscape.model.snapshot import Snapshot
 from wardscape.reporting.cyclonedx import render_cyclonedx
 from wardscape.reporting.html import render_html
+from wardscape.reporting.ocsf import render_ocsf
 from wardscape.reporting.sarif import render_sarif
 from wardscape.reporting.text import render_diff, render_text, sanitize
 
@@ -58,6 +59,7 @@ class OutputFormat(StrEnum):
     JSON = "json"
     SARIF = "sarif"
     HTML = "html"
+    OCSF = "ocsf"
 
 
 class DiffFormat(StrEnum):
@@ -179,6 +181,10 @@ def scan(
             typer.echo(render_sarif(report, load_rules(), path))
         case OutputFormat.HTML:
             typer.echo(render_html(report))
+        case OutputFormat.OCSF:
+            output = render_ocsf(report)
+            if output:
+                typer.echo(output)
 
     failed = fail_on is not None and report.fails_at(fail_on)
     if failed or (fail_on_unknown and report.is_incomplete):
