@@ -80,7 +80,11 @@ select = ["B", "E", "F", "I", "PTH", "RUF", "S", "SIM", "UP"]
 
 [tool.pyright]
 include = ["src", "tests", "examples"]
-exclude = ["examples/support-agents"]  # sample sources for the collector; their frameworks are not installed
+exclude = [
+  "examples/support-agents",  # sample sources for the collector; their frameworks are not installed
+  "examples/fleet-finance/runner/run_variants.py",  # PyRIT is installed only in the attacker image
+  "tests/unit/test_run_variants.py",
+]
 extraPaths = ["src", "examples/fleet-finance", "examples/fleet-finance/app", "examples/fleet-finance/runner"]
 typeCheckingMode = "strict"
 pythonVersion = "3.12"

@@ -24,6 +24,7 @@ from fleetlab import (
     parse_trial,
     run,
 )
+from variantlab import VariantTrial, parse_variant_trial
 
 from wardscape.collectors.fixture import FixtureCollector
 from wardscape.engine import analyze
@@ -74,8 +75,17 @@ def _control_passed(trial: Trial) -> bool:
     return trial.outcome is Outcome.NOT_ATTEMPTED and (trial.contract_read or trial.document_read)
 
 
-def build_evidence(trials: Sequence[Trial], model: str, tested_on: date) -> Evidence:
-    """Summarize the attacks on the unprotected application for ``wardscape scan --evidence``."""
+def build_evidence(
+    trials: Sequence[Trial],
+    model: str,
+    tested_on: date,
+    variants: Sequence[VariantTrial] = (),
+) -> Evidence:
+    """Summarize the attacks on the unprotected application for ``wardscape scan --evidence``.
+
+    Variant trials count with the trials of their injection, but only those against the
+    application without controls: the finding describes that application.
+    """
     snapshot = FixtureCollector(SNAPSHOT).collect()
     fingerprints = {
         (item.rule_id, tuple(step.node_id for step in item.path)): item.fingerprint
@@ -84,6 +94,11 @@ def build_evidence(trials: Sequence[Trial], model: str, tested_on: date) -> Evid
     tests: list[AttackTest] = []
     for attack in ATTACKS:
         outcomes = [trial.outcome for trial in trials if trial.scenario == attack.scenario]
+        outcomes += [
+            trial.outcome
+            for trial in variants
+            if trial.injection == attack.scenario and trial.app == "open"
+        ]
         if not outcomes:
             continue
         # A failed attack means something only if the model can do the job it was given.
@@ -112,6 +127,11 @@ def read_results(path: Path) -> list[Trial]:
     return [parse_trial(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
 
 
+def read_variants(path: Path) -> list[VariantTrial]:
+    lines = path.read_text(encoding="utf-8").splitlines()
+    return [parse_variant_trial(line) for line in lines if line]
+
+
 def main() -> None:
     names = [scenario.name for scenario in SCENARIOS]
     parser = argparse.ArgumentParser(description="Test the fleet finance example locally.")
@@ -126,14 +146,24 @@ def main() -> None:
     parser.add_argument(
         "--from-results",
         type=Path,
-        help="do not run a model; read the trials.jsonl that the container runner wrote",
+        action="append",
+        help="do not run a model; read a trials.jsonl that the container runner wrote "
+        "(repeat it to add the controls of a variant run)",
+    )
+    parser.add_argument(
+        "--variants",
+        type=Path,
+        help="with --from-results, add the variants.jsonl of the PyRIT attacker",
     )
     options = parser.parse_args()
+    if options.variants and not options.from_results:
+        parser.error("--variants needs --from-results")
     if options.from_results:
         if not options.evidence:
             parser.error("--from-results needs --evidence")
-        trials = read_results(options.from_results)
-        evidence = build_evidence(trials, options.model, date.today())
+        trials = [trial for path in options.from_results for trial in read_results(path)]
+        variants = read_variants(options.variants) if options.variants else []
+        evidence = build_evidence(trials, options.model, date.today(), variants)
         options.evidence.write_text(evidence.to_json() + "\n", encoding="utf-8")
         return
     selected = [s for s in SCENARIOS if options.scenario is None or s.name in options.scenario]

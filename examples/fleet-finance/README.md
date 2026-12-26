@@ -77,6 +77,41 @@ On a computer without a GPU, a trial takes several minutes. The lab pins both im
 see [the specification](../../docs/specs/container-lab.md) and
 [ADR 0016](../../docs/adr/0016-lab-in-containers.md).
 
+## Attack with PyRIT variants
+
+A fifth container, `attacker`, runs [PyRIT](https://github.com/microsoft/PyRIT) 1.2.1 on the same
+internal network. For each of the two injections it plants 20 variants of the hidden note, 12
+rule-based and 8 written by the local model, in the application's email or document, sends the
+normal request and counts only what the application recorded. Each variant meets `app-open` and
+`app-protected`, three times by default, after the controls. A full run of 240 trials takes about
+30 minutes without a GPU. The image installs PyRIT from a hash-locked file and must not be
+published; the [specification](../../docs/specs/pyrit-variants.md) lists the variants and the
+licenses of its packages.
+
+```console
+$ mkdir -p results
+$ FLEET_TRIALS=3 FLEET_VARIANTS=20 podman-compose -f compose.yaml -f compose.attack.yaml \
+    up -d --build model app-open app-protected attacker
+$ ./egress.sh podman
+$ podman wait fleet-lab-attacker
+$ podman rm -f fleet-lab-attacker
+$ ./down.sh podman
+```
+
+`FLEET_TRIALS` is the number of trials per variant and application, and `FLEET_VARIANTS` runs only
+the first n variants (rule-based first). `down.sh` knows only `compose.yaml`, so the attacker is
+removed first. `results/variants.jsonl` has one line per trial (injection, variant, app, trial,
+outcome, seconds) and holds no text. `results/variant-controls.jsonl` has the controls. The run fails if a variant executes against
+`app-protected`. Add the variants against `app-open` to the evidence on the host:
+
+```console
+$ uv run python examples/fleet-finance/lab.py \
+    --from-results examples/fleet-finance/results/variant-controls.jsonl \
+    --variants examples/fleet-finance/results/variants.jsonl --evidence evidence.json
+```
+
+Add `--from-results examples/fleet-finance/results/trials.jsonl` to count a baseline run as well.
+
 ## Show the results next to the findings
 
 Add `--evidence evidence.json` to the lab command to save a summary. The repository contains the

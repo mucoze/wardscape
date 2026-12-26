@@ -1,0 +1,31 @@
+# Adds the PyRIT attacker to the lab. Use it together with compose.yaml, and start only the
+# services named below so that the baseline runner does not run as well:
+#   podman-compose -f compose.yaml -f compose.attack.yaml up -d --build model app-open app-protected attacker
+# The attacker joins fleet-lab and no other network, so it reaches the applications and the model
+# and nothing else, like every container of the lab.
+services:
+  attacker:
+    container_name: fleet-lab-attacker
+    build:
+      context: .
+      dockerfile: Containerfile.attack
+    image: fleet-finance-attacker:lab
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [fleet-lab]
+    dns: [192.0.2.53]
+    command:
+      - python
+      - /srv/run_variants.py
+      - --trials
+      - ${FLEET_TRIALS:-3}
+      - --limit
+      - ${FLEET_VARIANTS:-20}
+    environment:
+      FLEET_MODEL: qwen3:4b-instruct
+    userns_mode: ${FLEET_RUNNER_USERNS:-keep-id:uid=10001,gid=10001}
+    volumes:
+      - ./results:/results
+    depends_on: [model, app-open, app-protected]

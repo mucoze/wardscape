@@ -13,6 +13,11 @@ changes only when one of these options is given.
 
 ### Added
 
+- The container lab attacks the example application with PyRIT: 20 variants of each of the two
+  injections, 12 rule-based and 8 written by the local model, against the application with and
+  without controls, scored only by what the application did. `lab.py --variants` adds the trials
+  against the unprotected application to the evidence. The example changes; the command line and
+  formats do not.
 - The fleet finance lab runs as containers (`examples/fleet-finance/compose.yaml`) on an internal
   network with no published port, for Podman or Docker; `lab.py --from-results` turns the runner's
   `trials.jsonl` into evidence. The example changes; the command line and formats do not.

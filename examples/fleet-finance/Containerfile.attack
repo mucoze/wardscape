@@ -1,0 +1,13 @@
+# The attacker: PyRIT 1.2.1 and the lab's runner code. Every package is pinned by hash, so a
+# changed or substituted package fails the build instead of entering the image.
+FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
+
+RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin fleet
+WORKDIR /srv
+COPY requirements-attack.txt /srv/
+RUN pip install --no-cache-dir --require-hashes --no-deps -r requirements-attack.txt
+COPY fleetlab.py variantlab.py app/server.py runner/run_trials.py runner/run_variants.py /srv/
+# PyRIT writes under HOME, which is a temporary file system because the root is read-only.
+ENV PYTHONPATH=/srv PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 HOME=/tmp
+USER 10001:10001
+CMD ["python", "/srv/run_variants.py"]

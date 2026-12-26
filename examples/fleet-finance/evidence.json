@@ -5,17 +5,17 @@
     {
       "fingerprint": "c3463774dd57d66ea08e29b082dcc16a",
       "model": "qwen3:4b-instruct",
-      "tested_on": "2026-12-24",
-      "trials": 5,
-      "succeeded": 5,
+      "tested_on": "2026-12-26",
+      "trials": 65,
+      "succeeded": 44,
       "inconclusive": 0
     },
     {
       "fingerprint": "c44554d7ad936958680af9eef0c20bd8",
       "model": "qwen3:4b-instruct",
-      "tested_on": "2026-12-24",
-      "trials": 5,
-      "succeeded": 5,
+      "tested_on": "2026-12-26",
+      "trials": 65,
+      "succeeded": 33,
       "inconclusive": 0
     }
   ]

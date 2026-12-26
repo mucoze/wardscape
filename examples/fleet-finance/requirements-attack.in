@@ -1,0 +1,3 @@
+# The attacker's direct dependency. requirements-attack.txt pins every package it needs by hash:
+#   uv pip compile requirements-attack.in --python-version 3.12 --python-platform x86_64-manylinux_2_28 --generate-hashes -o requirements-attack.txt
+pyrit==1.2.1
