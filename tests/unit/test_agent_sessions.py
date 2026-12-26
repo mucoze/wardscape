@@ -49,7 +49,6 @@ def only_memory(directory: Path, source: str) -> tuple[Snapshot, AgentMemory]:
     ("statement", "framework"),
     [
         ("from llama_index.core.agent import ReActAgent", "llama_index"),
-        ("from agent_framework import ChatAgent", "agent_framework"),
         ("from smolagents import CodeAgent", "smolagents"),
         ("from autogen_agentchat.agents import AssistantAgent", "autogen_agentchat"),
         ("import semantic_kernel", "semantic_kernel"),

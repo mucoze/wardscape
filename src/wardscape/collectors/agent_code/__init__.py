@@ -7,6 +7,7 @@ or run.
 import ast
 
 from wardscape.collectors.agent_code.adk import AdkReader
+from wardscape.collectors.agent_code.agent_framework import AgentFrameworkReader
 from wardscape.collectors.agent_code.base import Resolver, SourceReader
 from wardscape.collectors.agent_code.claude_sdk import ClaudeSDKReader
 from wardscape.collectors.agent_code.crewai import CrewAIReader
@@ -44,6 +45,7 @@ _READERS: tuple[type[SourceReader], ...] = (
     ClaudeSDKReader,
     AdkReader,
     PydanticAIReader,
+    AgentFrameworkReader,
 )
 
 

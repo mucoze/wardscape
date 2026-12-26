@@ -1,6 +1,6 @@
 # Specification: read more agent frameworks and Agents SDK sessions
 
-Status: accepted for parts 1 to 6, all five framework readers (LangGraph and LangChain, Claude Agent SDK, Strands Agents, Google ADK and Pydantic AI) included. A later step of phase 2 of the [roadmap](../roadmap.md) that extends
+Status: accepted for parts 1 to 7, all six framework readers (LangGraph and LangChain, Claude Agent SDK, Strands Agents, Google ADK, Pydantic AI and Microsoft Agent Framework) included. A later step of phase 2 of the [roadmap](../roadmap.md) that extends
 [mcp-framework-collector.md](mcp-framework-collector.md). It fills the model of
 [mcp-delegation-memory.md](mcp-delegation-memory.md) and adds no snapshot attribute.
 
@@ -27,8 +27,8 @@ code states them.
 4. Agents SDK sessions as `agent_memory` nodes, linked to the agents of the runs that use them.
 
 **Parts 2 to 5**, each its own step with a mapping table in this document: LangGraph and LangChain,
-the Claude Agent SDK, Strands Agents and Google ADK. LlamaIndex, Microsoft Agent
-Framework, smolagents, AutoGen and Semantic Kernel stay gaps until someone asks.
+the Claude Agent SDK, Strands Agents, Google ADK, Pydantic AI (part 6) and Microsoft Agent Framework
+(part 7). LlamaIndex, smolagents, AutoGen and Semantic Kernel stay gaps until someone asks.
 
 ## Out of scope
 
@@ -254,6 +254,44 @@ The import root is `pydantic_ai`. Pydantic AI 2 removed `MCPServerStdio`, `MCPSe
 - *Kept.* Only names. Prompts, `instructions`, model names, ids of the run, URLs, headers,
   commands, arguments, environment and paths are read to decide and never kept.
 
+## Part 7: Microsoft Agent Framework
+
+Read by `agent_code/agent_framework.py`, checked against agent-framework-core 1.29.0 and
+agent-framework-orchestrations 1.29.0. The import roots are `agent_framework` (with its
+submodules) and `agent_framework_orchestrations`. The agent class of the 0.x releases, `ChatAgent`,
+is not read: a file that imports it gives the gap `frameworks`.
+
+| Source | Snapshot |
+|---|---|
+| `Agent(client, instructions, name=...)`, `RawAgent(...)` and `client.as_agent(...)` | `agent`, named by `name`, else `id`, else its variable; a positional argument after `instructions`, or unpacked arguments, keep the gaps `tools` and `delegates_to` |
+| A function of the file in `tools=` (one tool needs no list), `FunctionTool(func=f)`, `@tool` | `tool`, origin `application`, linked to the agent |
+| `default_options={"tools": [...]}` when `tools=` is absent | the same tools; options that are not a dict written out give the gap `tools` |
+| `client.get_web_search_tool()`, `get_code_interpreter_tool()`, `get_file_search_tool()`, `get_image_generation_tool()`, `get_shell_tool()` | `tool`, origin `platform`, named `web_search`, `code_interpreter`, `file_search`, `image_generation` and `shell` |
+| A name imported from another package | `tool`, origin unknown |
+| `MCPStdioTool(name, command, args=[...])` | `mcp_server`, `local_process`, `version_pinned` from the launcher as for `.mcp.json` |
+| `MCPStreamableHTTPTool(name, url)`, `MCPWebsocketTool`, `client.get_mcp_tool(name=, url=)` | `mcp_server`, `remote` |
+| `x.as_tool()` in `tools` | `delegates_to` the agent `x` |
+| `SequentialBuilder(participants=[a, b, c])` | `a` delegates to `b`, `b` to `c` |
+| `GroupChatBuilder(..., orchestrator_agent=m)`, `MagenticBuilder(..., manager_agent=m)` | `m` delegates to each participant; with `selection_func` or a manager that is not an agent there is no edge |
+| `HandoffBuilder(participants=[...])` with `add_handoff(source, [targets])` | one edge per handoff; without `add_handoff` every participant delegates to every other |
+| `WorkflowBuilder(start_executor=a)` with `add_edge`, `add_chain`, `add_fan_out_edges`, `add_fan_in_edges` | one edge per pair of agents; `AgentExecutor(agent)` is the agent |
+| `ConcurrentBuilder(participants=[...])` | agents only; they run side by side and do not hand work to each other |
+
+- *Gaps.* The agent keeps the gap `tools` for an MCP tool (its tools are listed by `--mcp-tools`),
+  a list that is not written out, non-empty `context_providers` (a provider can add tools to each
+  run), and a `run` or `run_stream` call with `tools=` (tools of one run). A run with `tools=` of an
+  agent that is not read gives the gap `frameworks`. Participants that are not written out, an edge
+  to an executor that is not an agent, and `add_switch_case_edge_group` or
+  `add_multi_selection_edge_group` (the conditions decide the target) give the gap `delegates_to`
+  to every agent of that workflow that the reader knows.
+- *Memory.* Sessions (`AgentSession`, `create_session()`) and history providers are not read, so the
+  gaps `reads_memory` and `writes_memory` stay.
+- *Out of scope.* Workflows made of custom `Executor` classes, `@executor` functions and the
+  functional `@workflow`; an agent that a handler runs with `run`; declarative agents (YAML);
+  `workflow.as_agent()`, which wraps a workflow and is not counted as an agent.
+- *Kept.* Only names. Instructions, descriptions, ids of the run, model names, URLs, headers,
+  commands, arguments, environment and paths are read to decide and never kept.
+
 ## Acceptance criteria
 
 - [x] The tests of `collect project` pass without a change to a test that does not concern the
@@ -284,3 +322,8 @@ The import root is `pydantic_ai`. Pydantic AI 2 removed `MCPServerStdio`, `MCPSe
   states, and a canary in prompts, ids, URLs, commands and paths is not in the snapshot; the tests
   are in `tests/unit/test_pydantic_ai_reader.py`, and `examples/support-agents/claims_desk.py` has
   a passing, a failing and an unknown case of `mcp_server_not_pinned`.
+- [x] Part 7: a file of Microsoft Agent Framework gives agents, tools, delegation and MCP tools as the
+  table above states, and a canary in prompts, ids, URLs, commands and paths is not in the snapshot;
+  the tests are in `tests/unit/test_agent_framework_reader.py`, and
+  `examples/support-agents/returns_desk.py` has a passing, a failing and an unknown case of
+  `mcp_server_not_pinned`.

@@ -77,6 +77,8 @@ def test_example_project_states_servers_delegation_tools_and_memory() -> None:
         (agent + "Fulfilment", agent + "Packer"),
         # claims_desk.py reads Pydantic AI: a tool of Claims runs Adjuster.
         (agent + "Claims", agent + "Adjuster"),
+        # returns_desk.py reads Agent Framework: a sequential workflow.
+        (agent + "Inspector", agent + "Refunder"),
     }
     tool = f"tool/{scope}/"
     # ops_assistant.py has its own test in test_claude_sdk.py and in the checks below.
@@ -102,6 +104,8 @@ def test_example_project_states_servers_delegation_tools_and_memory() -> None:
         (agent + "Claims", tool + "ask_adjuster"),
         (agent + "Adjuster", tool + "web_search"),
         (agent + "Adjuster", tool + "close_claim"),
+        (agent + "Inspector", tool + "web_search"),
+        (agent + "Refunder", tool + "approve_return"),
     }
     assert nodes[tool + "WebSearchTool"].model_dump()["origin"] == ToolOrigin.PLATFORM
     memory = nodes[f"memory/{scope}/crew"]

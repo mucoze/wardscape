@@ -56,6 +56,21 @@ are snapshot `schema_version` `0.8` and `report_version` `0.5`.
   stay. A file of Pydantic AI no longer gives the gap `frameworks`, so `--fail-on-unknown` can now
   fail on its agents. Only names are kept. See
   [the specification](docs/specs/agent-framework-readers.md).
+- `wardscape collect project` reads Microsoft Agent Framework 1.x. `Agent(...)`, `RawAgent(...)` and
+  `client.as_agent(...)` are agents named by `name`, `id` or their variable. Functions in `tools`
+  (also one tool outside a list, and `default_options={"tools": [...]}`) and `FunctionTool(func=f)`
+  are tools of origin `application`; hosted tools such as `client.get_web_search_tool()` are
+  `platform`; imported names are unknown. `agent.as_tool()` is delegation, and so are the edges of
+  `SequentialBuilder`, `HandoffBuilder` (`add_handoff`, otherwise a mesh), `GroupChatBuilder` and
+  `MagenticBuilder` (the orchestrator or manager agent over the participants) and `WorkflowBuilder`
+  (`add_edge`, `add_chain`, `add_fan_out_edges`, `add_fan_in_edges`). `MCPStdioTool` is a
+  `local_process` server with `version_pinned` from the launcher; `MCPStreamableHTTPTool` and
+  `get_mcp_tool` are `remote`. An MCP tool, a list that is not written out, `context_providers`, a
+  run with `tools=` and a participant list that is not written out keep the gaps `tools` or
+  `delegates_to`; a file that imports `ChatAgent` of the 0.x releases gives the gap `frameworks`.
+  Sessions are not read, so the memory gaps stay. A file of Agent Framework no longer gives the
+  gap `frameworks`, so `--fail-on-unknown` can now fail on its agents. Only names are kept. See
+  [the specification](docs/specs/agent-framework-readers.md).
 - `wardscape collect project` reads Google ADK. `Agent`, `LlmAgent`, `SequentialAgent`,
   `ParallelAgent` and `LoopAgent` are agents; functions, `FunctionTool(func=f)` and classes of the
   project are tools of origin `application`, tools of the library such as `google_search`,
