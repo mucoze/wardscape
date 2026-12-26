@@ -14,7 +14,7 @@ class StrictLoader(yaml.SafeLoader):
     reviewer. Aliases are not needed here and can expand to very large documents.
     """
 
-    def compose_node(self, parent: yaml.Node | None, index: Any) -> yaml.Node | None:
+    def compose_node(self, parent: yaml.Node | None, index: Any) -> yaml.Node:
         if self.check_event(yaml.AliasEvent):
             # The type stubs do not describe events.
             mark = cast(Any, self).peek_event().start_mark
