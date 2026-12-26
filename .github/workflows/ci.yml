@@ -75,3 +75,25 @@ jobs:
         run: |
           uv sync --locked --no-dev --all-extras
           uvx pip-licenses==5.5.5 --python .venv/bin/python --partial-match --allow-only "Apache;BSD;MIT;PSF;ISC;MPL 2.0;MPL-2.0"
+
+  action:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run the action on an example manifest
+        id: scan
+        uses: ./
+        with:
+          paths: examples/fleet-finance/wardscape.yaml
+          format: json
+          accept: examples/fleet-finance/accepted-risks.yaml
+          history-dir: ${{ runner.temp }}/wardscape-history
+      - name: Check that the action wrote a report
+        env:
+          RESULTS_DIR: ${{ steps.scan.outputs.results-dir }}
+        run: |
+          test "$RESULTS_DIR" = wardscape-results
+          jq -e '.findings | length > 0' wardscape-results/examples__fleet-finance__wardscape.yaml.json
