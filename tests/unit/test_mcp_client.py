@@ -201,7 +201,21 @@ def alive(pid: int) -> bool:
     except ProcessLookupError:
         return False
     # A child of this test that was killed stays a zombie until its parent reaps it.
-    return Path(f"/proc/{pid}/stat").read_text().split(") ")[1][0] != "Z"
+    try:
+        return Path(f"/proc/{pid}/stat").read_text().split(") ")[1][0] != "Z"
+    except FileNotFoundError:
+        # init reaped the zombie between the kill and the read.
+        return False
+
+
+def test_alive_is_false_when_the_process_is_reaped_after_the_signal(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def signal_delivered(pid: int, sig: int) -> None:
+        return None
+
+    monkeypatch.setattr(os, "kill", signal_delivered)
+    assert not alive(2**22 + 12345)
 
 
 def test_command_writes_only_names_and_hints_and_collect_reads_it(tmp_path: Path) -> None:
