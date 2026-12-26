@@ -6,12 +6,20 @@ for each interface is in [docs/versioning.md](docs/versioning.md).
 
 ## Unreleased
 
-The command line gains one option and one Action input. `schema_version` `0.8` and `report_version`
-`0.5` are unchanged: the report and the diff only gain keys, and nothing about a scan changes
-without `--history`.
+The command line gains the options `--history`, `--format ocsf`, `--rules` and `--policy` for
+`scan`, repeated `--profile` for `collect bedrock`, and one Action input. `schema_version` `0.8`
+and `report_version` `0.5` are unchanged: the report and the diff only gain keys, and a scan
+changes only when one of these options is given.
 
 ### Added
 
+- `--policy FILE` for `scan` and `diff` reads an organization policy that can only make a run
+  stricter: `fail_on` and `fail_on_unknown` (the stricter of file and flag wins), `severity_floor`
+  (raises a failure's severity, never lowers it, and records `policy.raised_from`), `never_accept`
+  and `max_acceptance_days` (acceptances it refuses are listed in `refused_acceptances` and their
+  failures count again) and `rules` (custom rule files next to the policy). The report gains
+  `policy_read` and `refused_acceptances`, and findings gain `policy`, so `report_version` stays
+  `0.5`. `wardscape schema policy` prints the schema.
 - `--rules FILE` for `scan` and `diff` (repeatable) loads custom rules written as YAML data: a node
   kind, an optional filter and a condition tree over snapshot attributes. A rule file runs no code;
   an attribute that is not set gives `unknown`, never a pass. Findings carry `rule_source: custom`

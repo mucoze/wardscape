@@ -17,6 +17,9 @@
   {% for test in finding.evidence %}
   <p><strong>Test:</strong> {{ test | describe_test }}</p>
   {% endfor %}
+  {% if finding.policy %}
+  <p><strong>Policy:</strong> Severity raised from {{ finding.policy.raised_from }}</p>
+  {% endif %}
   {% if finding.acceptance %}
   <p><strong>Accepted:</strong> {{ finding.acceptance | describe_acceptance }}</p>
   {% endif %}
@@ -101,11 +104,14 @@ code { font-size: .8rem; margin-right: .75rem; }
 <h2>Evidence that needs attention</h2>
 <ul>{% for issue in report.evidence_issues %}<li>{{ issue }}</li>{% endfor %}</ul>
 {% endif %}
-{% if report.expired_acceptances or report.unmatched_acceptances %}
+{% if report.expired_acceptances or report.unmatched_acceptances or report.refused_acceptances %}
 <h2>Accepted risks that need attention</h2>
 <ul>
 {% for item in report.expired_acceptances %}
 <li>Expired on {{ item.expires.isoformat() }}, so the failure counts again: <code>{{ item.fingerprint }}</code> ({{ item.owner }})</li>
+{% endfor %}
+{% for item in report.refused_acceptances %}
+<li>Refused ({{ item.reason }}), so the failure counts: <code>{{ item.fingerprint }}</code> ({{ item.owner }}, until {{ item.expires.isoformat() }})</li>
 {% endfor %}
 {% for item in report.unmatched_acceptances %}
 <li>No failing finding has this fingerprint: <code>{{ item.fingerprint }}</code> ({{ item.owner }}, until {{ item.expires.isoformat() }})</li>

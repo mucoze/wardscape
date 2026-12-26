@@ -54,6 +54,11 @@ def render_sarif(report: Report, rules: tuple[Rule, ...], path: Path) -> str:
             for item in report.expired_acceptances
         ),
         *(
+            f"The accepted risk {item.fingerprint} was refused: {item.reason}, "
+            "so its failure counts."
+            for item in report.refused_acceptances
+        ),
+        *(
             f"The accepted risk {item.fingerprint} matches no failing finding."
             for item in report.unmatched_acceptances
         ),

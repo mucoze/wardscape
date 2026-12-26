@@ -10,6 +10,7 @@ from wardscape.model.evidence import AttackTest, EvidenceState
 from wardscape.model.external import ExternalFinding
 from wardscape.model.finding import Finding, Label, PathStep, Status
 from wardscape.model.history import ListedFailure, RunHistory
+from wardscape.model.policy import RefusedAcceptance
 
 
 def sanitize(value: str) -> str:
@@ -43,7 +44,11 @@ def render_text(report: Report) -> str:
     if report.evidence_issues:
         lines.extend(f"EVIDENCE {issue}" for issue in report.evidence_issues)
         lines.append("")
-    lines.extend(_acceptance_notes(report.unmatched_acceptances, report.expired_acceptances))
+    lines.extend(
+        _acceptance_notes(
+            report.unmatched_acceptances, report.expired_acceptances, report.refused_acceptances
+        )
+    )
     if report.history:
         lines.extend(_history_sections(report.history))
     listed = [item for item in report.external_findings if item.is_listed]
@@ -83,7 +88,11 @@ def render_diff(diff: Diff) -> str:
         lines.append("Introduced failures that are accepted (they do not count towards --fail-on)")
         lines.extend(f"  {item.severity.upper():<8} {item.message}" for item in accepted)
         lines.append("")
-    lines.extend(_acceptance_notes(diff.unmatched_acceptances, diff.expired_acceptances))
+    lines.extend(
+        _acceptance_notes(
+            diff.unmatched_acceptances, diff.expired_acceptances, diff.refused_acceptances
+        )
+    )
     if diff.gaps_after:
         lines.extend([f"The second file has {diff.gaps_after} collection gaps.", ""])
     summary = (
@@ -101,13 +110,20 @@ def describe_acceptance(item: Acceptance) -> str:
 
 
 def _acceptance_notes(
-    unmatched: tuple[Acceptance, ...], expired: tuple[Acceptance, ...]
+    unmatched: tuple[Acceptance, ...],
+    expired: tuple[Acceptance, ...],
+    refused: tuple[RefusedAcceptance, ...] = (),
 ) -> list[str]:
     lines = [
         f"ACCEPTED-RISK EXPIRED  {item.fingerprint} ({item.owner}, {item.expires.isoformat()}): "
         "the failure counts again"
         for item in expired
     ]
+    lines.extend(
+        f"ACCEPTED-RISK REFUSED  {item.fingerprint} ({item.owner}, {item.expires.isoformat()}): "
+        f"{item.reason}, so the failure counts"
+        for item in refused
+    )
     lines.extend(
         f"ACCEPTED-RISK UNMATCHED  {item.fingerprint} ({item.owner}, {item.expires.isoformat()}): "
         "no failing finding has this fingerprint"
@@ -163,6 +179,8 @@ def _render_finding(
         lines.append("  Path:")
         lines.extend(f"    {_render_step(step)}" for step in finding.path)
     lines.extend(f"  {describe_test(test)}" for test in finding.evidence)
+    if finding.policy:
+        lines.append(f"  Severity raised from {finding.policy.raised_from} by policy")
     if finding.acceptance:
         lines.append(f"  {describe_acceptance(finding.acceptance)}")
     if finding.history and run:

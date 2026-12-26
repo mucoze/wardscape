@@ -14,6 +14,7 @@ from wardscape.model.evidence import AttackTest, Evidence, EvidenceState, applic
 from wardscape.model.external import ExternalFinding, ExternalResult
 from wardscape.model.finding import Finding, Severity, Status
 from wardscape.model.history import RunHistory
+from wardscape.model.policy import RefusedAcceptance
 from wardscape.model.snapshot import CollectionGap, Snapshot
 
 REPORT_VERSION = "0.5"
@@ -46,6 +47,9 @@ class Report(BaseModel):
     acceptances_read: int = 0
     unmatched_acceptances: tuple[Acceptance, ...] = ()
     expired_acceptances: tuple[Acceptance, ...] = ()
+    # Set by --policy (ADR 0015): failures whose acceptance it refused, so they count again.
+    policy_read: bool = False
+    refused_acceptances: tuple[RefusedAcceptance, ...] = ()
     # How many rules came from --rules files (ADR 0015).
     custom_rules_read: int = 0
     # Set by scan --history. Context only: never changes a finding, fingerprint or exit code.

@@ -278,6 +278,18 @@
           "description": "Set to custom when a rule file of the user made the finding.",
           "title": "Rule Source"
         },
+        "policy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PolicyEffect"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Set when the organization policy raised the severity. The status stays."
+        },
         "acceptance": {
           "anyOf": [
             {
@@ -322,6 +334,7 @@
         "fixes",
         "evidence",
         "rule_source",
+        "policy",
         "acceptance",
         "history",
         "fingerprint"
@@ -489,6 +502,19 @@
       "title": "PathStep",
       "type": "object"
     },
+    "PolicyEffect": {
+      "description": "Set on a failure whose severity the organization policy raised.",
+      "properties": {
+        "raised_from": {
+          "$ref": "#/$defs/Severity"
+        }
+      },
+      "required": [
+        "raised_from"
+      ],
+      "title": "PolicyEffect",
+      "type": "object"
+    },
     "Presence": {
       "description": "What a run knew about a fingerprint. ``absent`` means that no finding had it.",
       "enum": [
@@ -509,6 +535,43 @@
       ],
       "title": "Provenance",
       "type": "string"
+    },
+    "RefusedAcceptance": {
+      "description": "An accepted-risk entry that the policy did not allow, so its failure counts again.",
+      "properties": {
+        "fingerprint": {
+          "pattern": "^[0-9a-f]{32}$",
+          "title": "Fingerprint",
+          "type": "string"
+        },
+        "owner": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Owner",
+          "type": "string"
+        },
+        "expires": {
+          "format": "date",
+          "title": "Expires",
+          "type": "string"
+        },
+        "reason": {
+          "enum": [
+            "never accepted by policy",
+            "expires later than the policy allows"
+          ],
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "fingerprint",
+        "owner",
+        "expires",
+        "reason"
+      ],
+      "title": "RefusedAcceptance",
+      "type": "object"
     },
     "RunHistory": {
       "description": "What changed since the previous run of a history file.",
@@ -724,6 +787,19 @@
       "title": "Expired Acceptances",
       "type": "array"
     },
+    "policy_read": {
+      "default": false,
+      "title": "Policy Read",
+      "type": "boolean"
+    },
+    "refused_acceptances": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/RefusedAcceptance"
+      },
+      "title": "Refused Acceptances",
+      "type": "array"
+    },
     "custom_rules_read": {
       "default": 0,
       "title": "Custom Rules Read",
@@ -759,6 +835,8 @@
     "acceptances_read",
     "unmatched_acceptances",
     "expired_acceptances",
+    "policy_read",
+    "refused_acceptances",
     "custom_rules_read",
     "history"
   ],

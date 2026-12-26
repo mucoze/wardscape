@@ -47,6 +47,14 @@ class Presence(StrEnum):
     ABSENT = "absent"
 
 
+class PolicyEffect(BaseModel):
+    """Set on a failure whose severity the organization policy raised."""
+
+    model_config = ConfigDict(frozen=True, json_schema_serialization_defaults_required=True)
+
+    raised_from: Severity
+
+
 class FindingHistory(BaseModel):
     """How a failing finding compares with the earlier runs."""
 
@@ -111,6 +119,10 @@ class Finding(BaseModel):
     )
     rule_source: Literal["custom"] | None = Field(
         default=None, description="Set to custom when a rule file of the user made the finding."
+    )
+    policy: PolicyEffect | None = Field(
+        default=None,
+        description="Set when the organization policy raised the severity. The status stays.",
     )
     acceptance: Acceptance | None = Field(
         default=None,

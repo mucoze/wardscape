@@ -22,7 +22,7 @@ def run(*arguments: str) -> str:
     return result.stdout
 
 
-@pytest.mark.parametrize("kind", ["snapshot", "report", "diff", "history", "rules"])
+@pytest.mark.parametrize("kind", ["snapshot", "report", "diff", "history", "rules", "policy"])
 def test_committed_schema_matches_regenerated_output(kind: str) -> None:
     committed = (ROOT / "schemas" / f"{kind}.schema.json").read_text()
     assert run("schema", kind) == committed

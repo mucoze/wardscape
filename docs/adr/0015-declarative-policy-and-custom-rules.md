@@ -1,6 +1,6 @@
 # 0015: Write organization policy and custom rules as data, never as code
 
-Status: proposed
+Status: accepted
 
 ## Context
 

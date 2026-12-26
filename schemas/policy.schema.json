@@ -1,0 +1,92 @@
+{
+  "$defs": {
+    "Severity": {
+      "enum": [
+        "low",
+        "medium",
+        "high",
+        "critical"
+      ],
+      "title": "Severity",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A policy only makes a run stricter. No key loosens anything.",
+  "properties": {
+    "version": {
+      "const": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "fail_on": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Severity"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "fail_on_unknown": {
+      "default": false,
+      "title": "Fail On Unknown",
+      "type": "boolean"
+    },
+    "severity_floor": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Severity"
+      },
+      "maxProperties": 300,
+      "propertyNames": {
+        "maxLength": 64,
+        "minLength": 1
+      },
+      "title": "Severity Floor",
+      "type": "object"
+    },
+    "never_accept": {
+      "default": [],
+      "items": {
+        "maxLength": 64,
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 300,
+      "title": "Never Accept",
+      "type": "array"
+    },
+    "max_acceptance_days": {
+      "anyOf": [
+        {
+          "maximum": 3650,
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Max Acceptance Days"
+    },
+    "rules": {
+      "default": [],
+      "items": {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+      },
+      "maxItems": 20,
+      "title": "Rules",
+      "type": "array"
+    }
+  },
+  "required": [
+    "version"
+  ],
+  "title": "Policy",
+  "type": "object"
+}

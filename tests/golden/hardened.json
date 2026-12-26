@@ -68,6 +68,7 @@
       "fixes": [],
       "evidence": [],
       "rule_source": null,
+      "policy": null,
       "acceptance": null,
       "history": null,
       "fingerprint": "3745d586cad217431a0954f6dc6b27e9"
@@ -127,6 +128,7 @@
       "fixes": [],
       "evidence": [],
       "rule_source": null,
+      "policy": null,
       "acceptance": null,
       "history": null,
       "fingerprint": "c3463774dd57d66ea08e29b082dcc16a"
@@ -181,6 +183,7 @@
       "fixes": [],
       "evidence": [],
       "rule_source": null,
+      "policy": null,
       "acceptance": null,
       "history": null,
       "fingerprint": "7ada039206446c53bb8df28d549a70a9"
@@ -203,6 +206,7 @@
       "fixes": [],
       "evidence": [],
       "rule_source": null,
+      "policy": null,
       "acceptance": null,
       "history": null,
       "fingerprint": "4c3eb18e9c1d81cdfe51640de32263ea"
@@ -225,6 +229,7 @@
       "fixes": [],
       "evidence": [],
       "rule_source": null,
+      "policy": null,
       "acceptance": null,
       "history": null,
       "fingerprint": "53f69db305023715bb8d09014d29d78d"
@@ -264,6 +269,7 @@
       "fixes": [],
       "evidence": [],
       "rule_source": null,
+      "policy": null,
       "acceptance": null,
       "history": null,
       "fingerprint": "082df4a9d8415bbedbf4d47619fbb068"
@@ -303,6 +309,7 @@
       "fixes": [],
       "evidence": [],
       "rule_source": null,
+      "policy": null,
       "acceptance": null,
       "history": null,
       "fingerprint": "b8a6aca0a4db53ce3e54487999d915a7"
@@ -327,6 +334,7 @@
       "fixes": [],
       "evidence": [],
       "rule_source": null,
+      "policy": null,
       "acceptance": null,
       "history": null,
       "fingerprint": "a905d9f6e4389d868e17bf93251fa929"
@@ -385,6 +393,7 @@
       "fixes": [],
       "evidence": [],
       "rule_source": null,
+      "policy": null,
       "acceptance": null,
       "history": null,
       "fingerprint": "92bc36c7d222e6f79f0670fdb6821fec"
@@ -450,6 +459,7 @@
       "fixes": [],
       "evidence": [],
       "rule_source": null,
+      "policy": null,
       "acceptance": null,
       "history": null,
       "fingerprint": "c44554d7ad936958680af9eef0c20bd8"
@@ -473,6 +483,7 @@
       "fixes": [],
       "evidence": [],
       "rule_source": null,
+      "policy": null,
       "acceptance": null,
       "history": null,
       "fingerprint": "46985a870711215e6b1f61a097b07332"
@@ -496,6 +507,7 @@
       "fixes": [],
       "evidence": [],
       "rule_source": null,
+      "policy": null,
       "acceptance": null,
       "history": null,
       "fingerprint": "7289919de63f5e1434dd91adff98b703"
@@ -518,6 +530,7 @@
       "fixes": [],
       "evidence": [],
       "rule_source": null,
+      "policy": null,
       "acceptance": null,
       "history": null,
       "fingerprint": "67861ee6c7d4bb6df6947a62bd70a980"
@@ -540,6 +553,7 @@
       "fixes": [],
       "evidence": [],
       "rule_source": null,
+      "policy": null,
       "acceptance": null,
       "history": null,
       "fingerprint": "75f64c16dc98914bc4a0d733fe070293"
@@ -564,6 +578,7 @@
       "fixes": [],
       "evidence": [],
       "rule_source": null,
+      "policy": null,
       "acceptance": null,
       "history": null,
       "fingerprint": "c9b195552a2bb3abdcd7ac581223125f"
@@ -587,6 +602,7 @@
       "fixes": [],
       "evidence": [],
       "rule_source": null,
+      "policy": null,
       "acceptance": null,
       "history": null,
       "fingerprint": "e79fe3e4438cbe0c0c387f86d6dae9eb"
@@ -609,6 +625,7 @@
       "fixes": [],
       "evidence": [],
       "rule_source": null,
+      "policy": null,
       "acceptance": null,
       "history": null,
       "fingerprint": "d59ff1479cc9b8ecb21232f003d54540"
@@ -631,6 +648,7 @@
       "fixes": [],
       "evidence": [],
       "rule_source": null,
+      "policy": null,
       "acceptance": null,
       "history": null,
       "fingerprint": "efeb81809b6159826dd613cccaa0b965"
@@ -658,6 +676,7 @@
       "fixes": [],
       "evidence": [],
       "rule_source": null,
+      "policy": null,
       "acceptance": null,
       "history": null,
       "fingerprint": "8da981bfc244a80f9f57aa303a933eb5"
@@ -682,6 +701,7 @@
       "fixes": [],
       "evidence": [],
       "rule_source": null,
+      "policy": null,
       "acceptance": null,
       "history": null,
       "fingerprint": "bebb0309773893a64d409f3aafd76b00"
@@ -706,6 +726,7 @@
       "fixes": [],
       "evidence": [],
       "rule_source": null,
+      "policy": null,
       "acceptance": null,
       "history": null,
       "fingerprint": "542502ea3f7bab5b21795c140f193eb1"
@@ -721,6 +742,8 @@
   "acceptances_read": 0,
   "unmatched_acceptances": [],
   "expired_acceptances": [],
+  "policy_read": false,
+  "refused_acceptances": [],
   "custom_rules_read": 0,
   "history": null
 }

@@ -1,6 +1,6 @@
 # Specification: an organization policy file and custom rules
 
-Status: accepted. Custom rules (build step 1) are built; the policy file is built after them. The decision to avoid running code from a
+Status: accepted and built. The decision to avoid running code from a
 rule file is in [ADR 0015](../adr/0015-declarative-policy-and-custom-rules.md).
 
 ## Problem
@@ -61,7 +61,7 @@ rules:
 | `severity_floor` | Maps a rule id to the lowest severity its failures get. A failure with a lower severity is raised and keeps its first value in `policy.raised_from`. It never lowers. |
 | `never_accept` | Rule ids whose failures an acceptance file cannot accept. An entry for such a failure is listed as refused, and the failure counts. |
 | `max_acceptance_days` | An acceptance may expire at most this many days after today. A later date is refused as above. |
-| `rules` | Paths of custom rule files, relative to the policy file. At most 20. |
+| `rules` | Paths of custom rule files, relative to the policy file and inside its folder: an absolute path or `..` is refused. At most 20. |
 
 Every rule id named must exist, built in or custom. An unknown id is an error, not a silent skip,
 so that a rename cannot quietly drop a requirement.
@@ -153,8 +153,9 @@ depth limit. Reading order is fixed so that two runs on the same inputs give the
   `tool.driver.rules`; OCSF carries `custom.` ids unchanged.
 - A raised severity shows as `Severity raised from <x> by policy` in text and HTML, and in
   `policy.raised_from` in JSON.
-- A refused acceptance is listed with the reason (`never accepted by policy`, or `expires more than
-  N days away`) beside expired and unmatched entries.
+- A refused acceptance is listed with its reason (`never accepted by policy`, or `expires later
+  than the policy allows`) beside expired and unmatched entries, in `refused_acceptances` of the
+  report and of `diff`.
 - The report records `custom_rules_read`, the number of custom rules loaded, and `policy_read`.
 
 ### Versions

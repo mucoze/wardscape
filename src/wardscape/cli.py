@@ -25,6 +25,7 @@ from wardscape.collectors.custom_rules import load_custom_rules
 from wardscape.collectors.evidence import load_evidence
 from wardscape.collectors.fixture import FixtureCollector
 from wardscape.collectors.manifest import ManifestCollector
+from wardscape.collectors.policy import LoadedPolicy, load_policy
 from wardscape.collectors.project import ProjectCollector
 from wardscape.collectors.prowler import load_prowler
 from wardscape.collectors.supplement import supplement
@@ -38,7 +39,9 @@ from wardscape.model.acceptance import Acceptance
 from wardscape.model.custom_rules import CustomRuleFile
 from wardscape.model.finding import Severity
 from wardscape.model.history import HistoryFile
+from wardscape.model.policy import Policy
 from wardscape.model.snapshot import Snapshot
+from wardscape.policy import apply_policy, stricter_threshold
 from wardscape.reporting.cyclonedx import render_cyclonedx
 from wardscape.reporting.html import render_html
 from wardscape.reporting.ocsf import render_ocsf
@@ -93,6 +96,22 @@ def _read_rules(paths: list[Path] | None) -> tuple[Rule, ...]:
         raise typer.Exit(2) from error
 
 
+def _read_policy(path: Path | None, rule_files: list[Path] | None) -> LoadedPolicy | None:
+    if path is None:
+        return None
+    try:
+        return load_policy(path, tuple(rule_files or ()))
+    except CollectionError as error:
+        typer.echo(f"error: {sanitize(str(error))}", err=True)
+        raise typer.Exit(2) from error
+
+
+_POLICY_HELP = (
+    "Organization policy (.yaml) that can only make the run stricter: a lower --fail-on, "
+    "failures that may not be accepted, a limit on acceptance dates, severity floors and "
+    "rule files."
+)
+
 _RULES_HELP = (
     "Custom rules (.yaml): data, never code. May be repeated. Their findings are marked custom."
 )
@@ -104,8 +123,9 @@ def _analyze(
     prowler: list[Path] | None = None,
     acceptances: tuple[Acceptance, ...] | None = None,
     custom_rules: tuple[Rule, ...] = (),
+    policy: Policy | None = None,
 ) -> Report:
-    return _analyze_snapshot(path, evidence, prowler, acceptances, custom_rules)[1]
+    return _analyze_snapshot(path, evidence, prowler, acceptances, custom_rules, policy)[1]
 
 
 def _analyze_snapshot(
@@ -114,6 +134,7 @@ def _analyze_snapshot(
     prowler: list[Path] | None = None,
     acceptances: tuple[Acceptance, ...] | None = None,
     custom_rules: tuple[Rule, ...] = (),
+    policy: Policy | None = None,
 ) -> tuple[Snapshot, Report]:
     is_manifest = path.suffix.lower() in {".yaml", ".yml"}
     collector = (ManifestCollector if is_manifest else FixtureCollector)(path)
@@ -128,6 +149,8 @@ def _analyze_snapshot(
         raise typer.Exit(2) from error
     if acceptances is not None:
         report = apply_acceptances(report, acceptances, _today())
+    if policy is not None:
+        report = apply_policy(report, policy, _today())
     return snapshot, report
 
 
@@ -171,6 +194,7 @@ def scan(
     ] = None,
     accept: Annotated[Path | None, typer.Option(help=_ACCEPT_HELP)] = None,
     rules: Annotated[list[Path] | None, typer.Option(help=_RULES_HELP)] = None,
+    policy: Annotated[Path | None, typer.Option(help=_POLICY_HELP)] = None,
     history: Annotated[
         Path | None,
         typer.Option(
@@ -184,9 +208,15 @@ def scan(
 ) -> None:
     """Analyze a manifest or snapshot. Exits with 2 if a file cannot be read or written."""
     earlier = None if history is None else _read_history(history)
-    custom_rules = _read_rules(rules)
+    loaded = _read_policy(policy, rules)
+    custom_rules = _read_rules(rules) if loaded is None else loaded.rules
     snapshot, report = _analyze_snapshot(
-        path, evidence, prowler, _read_acceptances(accept), custom_rules
+        path,
+        evidence,
+        prowler,
+        _read_acceptances(accept),
+        custom_rules,
+        None if loaded is None else loaded.policy,
     )
     if history is not None:
         digest = hashlib.sha256(snapshot.model_dump_json().encode()).hexdigest()
@@ -211,6 +241,9 @@ def scan(
             if output:
                 typer.echo(output)
 
+    if loaded is not None:
+        fail_on = stricter_threshold(loaded.policy, fail_on)
+        fail_on_unknown = fail_on_unknown or loaded.policy.fail_on_unknown
     failed = fail_on is not None and report.fails_at(fail_on)
     if failed or (fail_on_unknown and report.is_incomplete):
         raise typer.Exit(1)
@@ -251,14 +284,19 @@ def diff(
     ] = None,
     accept: Annotated[Path | None, typer.Option(help=_ACCEPT_HELP)] = None,
     rules: Annotated[list[Path] | None, typer.Option(help=_RULES_HELP)] = None,
+    policy: Annotated[Path | None, typer.Option(help=_POLICY_HELP)] = None,
 ) -> None:
     """Show which failures appeared or disappeared between two files."""
     acceptances = _read_acceptances(accept)
-    custom_rules = _read_rules(rules)
+    loaded = _read_policy(policy, rules)
+    custom_rules = _read_rules(rules) if loaded is None else loaded.rules
+    rules_policy = None if loaded is None else loaded.policy
     changes = compare(
-        _analyze(before, acceptances=acceptances, custom_rules=custom_rules),
-        _analyze(after, acceptances=acceptances, custom_rules=custom_rules),
+        _analyze(before, acceptances=acceptances, custom_rules=custom_rules, policy=rules_policy),
+        _analyze(after, acceptances=acceptances, custom_rules=custom_rules, policy=rules_policy),
     )
+    if loaded is not None:
+        fail_on = stricter_threshold(loaded.policy, fail_on)
     if output_format is DiffFormat.JSON:
         typer.echo(changes.model_dump_json(indent=2, ensure_ascii=True))
     else:
@@ -476,6 +514,7 @@ class SchemaKind(StrEnum):
     DIFF = "diff"
     HISTORY = "history"
     RULES = "rules"
+    POLICY = "policy"
 
 
 def _open_objects(document: dict[str, Any]) -> dict[str, Any]:
@@ -492,10 +531,11 @@ def _open_objects(document: dict[str, Any]) -> dict[str, Any]:
 @app.command()
 def schema(
     kind: Annotated[
-        SchemaKind, typer.Argument(help="Which document: snapshot, report, diff, history or rules.")
+        SchemaKind,
+        typer.Argument(help="Which document: snapshot, report, diff, history, rules or policy."),
     ] = SchemaKind.SNAPSHOT,
 ) -> None:
-    """Print the JSON Schema for snapshots, JSON output, history files or rule files."""
+    """Print the JSON Schema for snapshots, output, history, rule or policy files."""
     # Output schemas use serialization mode so that the computed fingerprint is described.
     match kind:
         case SchemaKind.SNAPSHOT:
@@ -508,6 +548,8 @@ def schema(
             document = HistoryFile.model_json_schema()
         case SchemaKind.RULES:
             document = CustomRuleFile.model_json_schema()
+        case SchemaKind.POLICY:
+            document = Policy.model_json_schema()
     typer.echo(json.dumps(document, indent=2))
 
 

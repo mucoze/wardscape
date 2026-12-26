@@ -52,7 +52,7 @@ def _read(path: Path) -> tuple[CustomRule, ...]:
     except CollectionError as error:
         raise CollectionError(f"invalid rules {path}: {error}") from error
     except ValidationError as error:
-        raise CollectionError(f"invalid rules {path}: {_describe(error)}") from error
+        raise CollectionError(f"invalid rules {path}: {describe(error)}") from error
     for position, rule in enumerate(parsed.rules):
         problem = _problem(rule)
         if problem:
@@ -134,11 +134,15 @@ def _check_tests(condition: Condition, fields: dict[str, Any]) -> str | None:
     return None
 
 
-def _describe(error: ValidationError) -> str:
+def describe(error: ValidationError) -> str:
     """Name locations and reasons only. An unknown key is itself input, so it is not repeated."""
     parts: list[str] = []
     for item in error.errors(include_input=False, include_url=False):
         location = list(item["loc"])
+        if location[:1] == ["severity_floor"]:
+            # Below this key the location is a rule id that the file wrote.
+            parts.append("severity_floor: an entry is not a rule id with a severity")
+            continue
         if item["type"] == "extra_forbidden":
             parts.append(f"{'.'.join(map(str, [*location[:-1], '(a key)']))}: not permitted here")
         else:

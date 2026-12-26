@@ -32,3 +32,30 @@ $ uv run wardscape scan wardscape.yaml --rules custom-rules.yaml --fail-on mediu
   unknown gets the status `unknown`, never `pass`.
 - `id` starts with `custom.`. Custom failures can be accepted with `--accept` and appear in history
   and `diff` like any other.
+
+## Organization policy
+
+`--policy FILE` states one bar for many repositories. It can only make a run stricter: no key
+disables a rule, lowers a severity or accepts a failure, and the stricter of the policy and the
+command line wins. `wardscape schema policy` prints its schema.
+
+```yaml
+version: 1
+fail_on: medium
+fail_on_unknown: true
+severity_floor:
+  shared_key_access_enabled: high
+never_accept:
+  - tool_without_caller_authentication
+max_acceptance_days: 90
+rules:
+  - rules/logging.yaml
+```
+
+- `severity_floor` raises a failure to the given severity and shows the first value. The
+  fingerprint does not change, so history and acceptances still match.
+- `never_accept` and `max_acceptance_days` refuse entries of the `--accept` file. A refused entry is
+  listed, and its failure counts towards `--fail-on` again.
+- Every rule id named must exist, so a renamed rule is an error and not a silent skip.
+- Paths in `rules` stay inside the policy's folder. Protect the policy file as you protect the
+  pipeline configuration, for example with code owners.

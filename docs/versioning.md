@@ -56,7 +56,9 @@ The history file written by `--history` states its format in `history_version`; 
 it follows the rules for the command line. A custom rule file read by `--rules` states its format in
 `version`, which is `1`; its schema is [`schemas/rules.schema.json`](../schemas/rules.schema.json),
 printed by `wardscape schema rules`. A key the release does not know is rejected, so a new key
-raises `version`.
+raises `version`. An organization policy file read by `--policy` also states `version`, which is `1`;
+its schema is [`schemas/policy.schema.json`](../schemas/policy.schema.json), printed by
+`wardscape schema policy`, and it follows the same rule.
 
 ## Snapshot
 

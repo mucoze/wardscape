@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict
 from wardscape.engine import REPORT_VERSION, Report
 from wardscape.model.acceptance import Acceptance
 from wardscape.model.finding import Finding, Severity, Status
+from wardscape.model.policy import RefusedAcceptance
 
 
 class Diff(BaseModel):
@@ -26,6 +27,7 @@ class Diff(BaseModel):
     # Accepted risks (ADR 0009), judged against the second report.
     unmatched_acceptances: tuple[Acceptance, ...] = ()
     expired_acceptances: tuple[Acceptance, ...] = ()
+    refused_acceptances: tuple[RefusedAcceptance, ...] = ()
 
     def introduces_at(self, threshold: Severity) -> bool:
         return any(
@@ -56,4 +58,5 @@ def compare(before: Report, after: Report) -> Diff:
         gaps_after=len(after.gaps),
         unmatched_acceptances=after.unmatched_acceptances,
         expired_acceptances=after.expired_acceptances,
+        refused_acceptances=after.refused_acceptances,
     )
