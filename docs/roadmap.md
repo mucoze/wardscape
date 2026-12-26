@@ -74,14 +74,15 @@ Releases 0.3 to 0.9, then a beta that closes the phase.
 
 Work:
 
-- More attack variants through garak or PyRIT, and a reference application that runs in containers
+- More attack variants through PyRIT, planted in the container lab's application and scored by its
+  recorded actions ([specification](specs/container-lab.md))
 - Read VPC Service Controls and Cloud Audit Logs for Vertex AI, which need folder and organization
   reads and so a Google Cloud organization (moved from phase 2)
 
 Done: a local lab for two attack paths, with and without protection; finding history, where
 `wardscape scan --history FILE` labels each failure new, returning or unchanged against the previous
 run, lists what stopped failing and records the run, with a `history-dir` input for the Action
-([specification](specs/finding-history.md)); and `wardscape scan --format ocsf`, which prints OCSF Detection Finding events for SIEMs ([specification](specs/ocsf-output.md)); and several AWS accounts in one run, with one `--profile` per account ([specification](specs/aws-accounts.md)); and an organization policy file that can only make a run stricter (`--policy`) with custom rules written as data (`--rules`) ([specification](specs/policy-and-custom-rules.md)).
+([specification](specs/finding-history.md)); and `wardscape scan --format ocsf`, which prints OCSF Detection Finding events for SIEMs ([specification](specs/ocsf-output.md)); and several AWS accounts in one run, with one `--profile` per account ([specification](specs/aws-accounts.md)); and an organization policy file that can only make a run stricter (`--policy`) with custom rules written as data (`--rules`) ([specification](specs/policy-and-custom-rules.md)); and the fleet finance lab as a reference application in containers on an internal network, run with Podman or Docker ([specification](specs/container-lab.md), [ADR 0016](adr/0016-lab-in-containers.md)).
 
 Done when: a scheduled CI job scans an organization and reports what changed since the last run.
 Status: partly met. A scheduled job reports what changed since its last run for each file it scans,

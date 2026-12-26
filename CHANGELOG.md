@@ -13,6 +13,9 @@ changes only when one of these options is given.
 
 ### Added
 
+- The fleet finance lab runs as containers (`examples/fleet-finance/compose.yaml`) on an internal
+  network with no published port, for Podman or Docker; `lab.py --from-results` turns the runner's
+  `trials.jsonl` into evidence. The example changes; the command line and formats do not.
 - `--policy FILE` for `scan` and `diff` reads an organization policy that can only make a run
   stricter: `fail_on` and `fail_on_unknown` (the stricter of file and flag wins), `severity_floor`
   (raises a failure's severity, never lowers it, and records `policy.raised_from`), `never_accept`

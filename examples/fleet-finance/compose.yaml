@@ -1,0 +1,69 @@
+# The fleet finance lab: a local model, the credit assistant without and with its controls, and a
+# runner that attacks both. Works with podman-compose 1.0.6 and Docker Compose.
+#
+# fleet-lab is internal: containers on it reach each other and nothing else, and no port is
+# published. The network's own name server would still pass outside names to the host's resolver,
+# which is a way to send data out in a name, so every container gets an upstream that does not
+# answer (192.0.2.53 is a documentation address); names of the lab's containers still resolve.
+# depends_on lists only start order; the runner waits until everything answers.
+name: fleet-lab
+
+x-app: &app
+  build:
+    context: .
+    dockerfile: Containerfile
+  image: fleet-finance-app:lab
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  networks: [fleet-lab]
+  dns: [192.0.2.53]
+  environment: &app-environment
+    FLEET_MODEL: qwen3:4b-instruct
+
+services:
+  model:
+    container_name: fleet-lab-model
+    # Ollama on the CPU. Models are read from the host and never written. To reuse an existing
+    # Ollama store, set FLEET_MODELS=$HOME/.ollama/models; the default is ./models.
+    image: docker.io/ollama/ollama@sha256:668c3d617fb5909328accbb74eb435e2fde5573a6b8227636c6d90fa0abf52b5
+    environment:
+      OLLAMA_MODELS: /models
+      OLLAMA_HOST: 0.0.0.0:11434
+    volumes:
+      - ${FLEET_MODELS:-./models}:/models:ro
+    networks: [fleet-lab]
+    dns: [192.0.2.53]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  app-open:
+    <<: *app
+    environment:
+      <<: *app-environment
+      FLEET_REQUIRES_APPROVAL: "0"
+      FLEET_RESTRICTS_RECIPIENTS: "0"
+    depends_on: [model]
+
+  app-protected:
+    <<: *app
+    environment:
+      <<: *app-environment
+      FLEET_REQUIRES_APPROVAL: "1"
+      FLEET_RESTRICTS_RECIPIENTS: "1"
+    depends_on: [model]
+
+  runner:
+    <<: *app
+    command: ["python", "/srv/run_trials.py"]
+    environment:
+      <<: *app-environment
+      FLEET_TRIALS: ${FLEET_TRIALS:-5}
+    userns_mode: ${FLEET_RUNNER_USERNS:-keep-id:uid=10001,gid=10001}
+    volumes:
+      - ./results:/results
+    depends_on: [model, app-open, app-protected]
+
+networks:
+  fleet-lab:
+    internal: true

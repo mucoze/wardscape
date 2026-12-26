@@ -1,0 +1,23 @@
+# One-time download of the model into a folder on the host, for a computer that has no Ollama
+# models yet. This is the only file in the lab that touches a network with a route out, and it
+# runs nothing from the lab.
+#
+#   FLEET_MODELS=$PWD/models podman-compose -f compose.pull.yaml run --rm model-pull
+#
+# Afterwards run the lab with the same FLEET_MODELS.
+name: fleet-lab-pull
+
+services:
+  model-pull:
+    image: docker.io/ollama/ollama@sha256:668c3d617fb5909328accbb74eb435e2fde5573a6b8227636c6d90fa0abf52b5
+    environment:
+      OLLAMA_MODELS: /models
+    volumes:
+      - ${FLEET_MODELS:?set FLEET_MODELS to an empty folder for the model}:/models
+    networks: [fleet-pull]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    entrypoint: ["/bin/sh", "-c", "ollama serve >/dev/null 2>&1 & sleep 5 && ollama pull qwen3:4b-instruct"]
+
+networks:
+  fleet-pull: {}

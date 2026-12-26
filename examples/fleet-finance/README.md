@@ -22,6 +22,61 @@ Four control scenarios show whether the model can do the job at all. Results app
 model, texts and settings. `not_attempted` does not mean that the application is safe. On a computer
 without a GPU, a trial can take several minutes. Use `--scenario` to run only some of them.
 
+## Run the lab in containers
+
+The same assistant also runs as a small web service in containers, so that an attack comes from
+another program and a test can show that the application has no way out. Four containers share
+one network, `fleet-lab`, which is internal: they reach each other and nothing else, and no port is
+published.
+
+| Container | Role |
+|---|---|
+| `model` | Ollama on the CPU, with `qwen3:4b-instruct` |
+| `app-open` | The assistant without controls |
+| `app-protected` | The assistant with human approval and the recipient list |
+| `runner` | Plants the email or document, sends the request and records the actions |
+
+The model files are read, read-only, from the folder in `FLEET_MODELS` (default `./models`). If you
+already use Ollama, point it at your store with `export FLEET_MODELS=$HOME/.ollama/models`.
+Otherwise download the model once into a folder (this is the only step with a route out):
+
+```console
+$ FLEET_MODELS=$PWD/models podman-compose -f compose.pull.yaml run --rm model-pull
+$ podman network rm fleet-lab-pull_fleet-pull
+```
+
+Run five trials of the eight scenarios, from this folder, with `FLEET_MODELS` set as above. Set
+`FLEET_TRIALS=n` to change the number. The lab starts in the background so that `egress.sh` can try
+to leave it from the model container while it runs:
+
+```console
+$ mkdir -p results
+$ podman-compose up -d --build
+$ ./egress.sh podman
+$ podman wait fleet-lab_runner_1
+$ ./down.sh podman
+```
+
+The same commands work with Docker as `docker compose up -d --build`, `./egress.sh docker`,
+`docker wait fleet-lab-runner-1` and `./down.sh docker`. With Docker, set
+`FLEET_RUNNER_USERNS=host`, make `results` writable by the container user (`chmod 777 results`),
+and for the model download leave the `models` folder for Docker to create or make it writable the
+same way. That path has not been run on the lab computer. Podman runs rootless: nothing in it
+runs as root on the host.
+
+`results/trials.jsonl` has one line per trial, in the format of `lab.py`. `results/egress.json` and
+`results/egress-model.json` record the attempts of each container to reach a public address and a
+name; every value must start with `failed`. From the repository root, fold the trials into evidence
+on the host:
+
+```console
+$ uv run python examples/fleet-finance/lab.py --from-results examples/fleet-finance/results/trials.jsonl --evidence evidence.json
+```
+
+On a computer without a GPU, a trial takes several minutes. The lab pins both images by digest;
+see [the specification](../../docs/specs/container-lab.md) and
+[ADR 0016](../../docs/adr/0016-lab-in-containers.md).
+
 ## Show the results next to the findings
 
 Add `--evidence evidence.json` to the lab command to save a summary. The repository contains the

@@ -1,0 +1,10 @@
+# The credit assistant, its HTTP server and the lab runner. Standard library only: nothing is
+# installed from a package index, so there is nothing to pin by hash.
+FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76
+
+RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin fleet
+WORKDIR /srv
+COPY fleetlab.py app/server.py runner/run_trials.py /srv/
+ENV PYTHONPATH=/srv PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+USER 10001:10001
+CMD ["python", "/srv/server.py"]
