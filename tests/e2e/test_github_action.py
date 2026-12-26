@@ -444,17 +444,47 @@ def test_install_with_aws_regions_adds_the_hash_pinned_boto3_and_removes_the_var
     assert text.count("--hash=sha256:") >= len(pinned)
 
 
+def pins(name: str) -> dict[str, tuple[str, set[str]]]:
+    """Version and sha256 hashes of each package that an Action requirements file pins."""
+    text = (ROOT / "action" / name).read_text()
+    entries = re.finditer(
+        r"^([A-Za-z0-9_.-]+)==([^\s;\\]+)[^\n]*\n((?:[ \t][^\n]*\n?)*)", text, flags=re.MULTILINE
+    )
+    return {m[1].lower(): (m[2], set(re.findall(r"sha256:([0-9a-f]{64})", m[3]))) for m in entries}
+
+
 # Intent (docs/specs/scheduled-scan.md, Install): pip --require-hashes refuses an install whose
-# requirements leave out a dependency, so the file must list the whole closure.
-def test_aws_requirements_list_every_unconditional_dependency_that_uv_lock_records() -> None:
+# requirements leave out a dependency, so each file lists the whole closure. Dependabot updates
+# uv.lock and recompiles the file in one pull request; one that changes only one side fails here.
+@pytest.mark.parametrize(
+    ("name", "extra"), [("requirements.txt", None), ("aws-requirements.txt", "aws")]
+)
+def test_action_requirements_pin_the_uv_lock_closure_with_its_versions_and_hashes(
+    name: str, extra: str | None
+) -> None:
     lock = {p["name"]: p for p in tomllib.loads((ROOT / "uv.lock").read_text())["package"]}
-    text = (ROOT / "action" / "aws-requirements.txt").read_text()
-    listed = set(re.findall(r"^([A-Za-z0-9_.-]+)==", text, flags=re.MULTILINE))
-    needed = {
-        dependency["name"]
-        for name in listed
-        for dependency in lock[name].get("dependencies", [])
-        if "marker" not in dependency
-    }
-    assert needed <= listed
-    assert "boto3" in listed
+    project = lock["wardscape"]
+    roots = project["optional-dependencies"][extra] if extra else project["dependencies"]
+    closure: set[str] = set()
+    pending = [root["name"] for root in roots]
+    while pending:
+        package = pending.pop()
+        if package not in closure:
+            closure.add(package)
+            pending += [dependency["name"] for dependency in lock[package].get("dependencies", [])]
+    pinned = pins(name)
+    assert set(pinned) == closure
+    for package, (version, hashes) in pinned.items():
+        files = [lock[package].get("sdist"), *lock[package].get("wheels", [])]
+        locked = {file["hash"].removeprefix("sha256:") for file in files if file}
+        assert (version, hashes) == (lock[package]["version"], locked), package
+
+
+def test_action_requirement_sources_repeat_the_dependencies_of_pyproject() -> None:
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
+    for name, expected in (
+        ("requirements.in", project["dependencies"]),
+        ("aws-requirements.in", project["optional-dependencies"]["aws"]),
+    ):
+        text = (ROOT / "action" / name).read_text()
+        assert [line for line in text.splitlines() if not line.startswith("#")] == expected, name

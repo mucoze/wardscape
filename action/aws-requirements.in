@@ -1,0 +1,7 @@
+# boto3 for collect bedrock, the same as the aws extra in pyproject.toml. install.sh installs
+# aws-requirements.txt only when aws-regions is set. Dependabot compiles it from this file in the
+# same pull request in which it updates uv.lock. tests/e2e/test_github_action.py checks this file
+# against pyproject.toml and the pins against uv.lock. After you change uv.lock yourself, recompile
+# and name each package that moved:
+#   uv pip compile --universal --generate-hashes --python-version 3.12 action/aws-requirements.in -o action/aws-requirements.txt -P <package>==<version>
+boto3>=1.42.94

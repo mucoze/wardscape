@@ -1,16 +1,28 @@
 version: 2
 updates:
+  # One updater for every Python pin. Besides uv.lock it reads the requirement files in action/,
+  # so a second updater for that folder would open the same pull request twice.
+  # action/requirements.txt and action/aws-requirements.txt are compiled from the .in files next to
+  # them: for each update Dependabot runs uv lock and recompiles those files in the same pull
+  # request, which keeps their pins equal to uv.lock. Indirect dependencies are allowed because the
+  # Action installs them too; wardscape is the project itself, not a dependency.
+  # action/build-requirements.txt is a plain list, so Dependabot edits its pins in place.
   - package-ecosystem: uv
     directory: /
     schedule:
       interval: weekly
+    allow:
+      - dependency-type: all
+    ignore:
+      - dependency-name: wardscape
+    groups:
+      # Each boto3 release requires a botocore at least as new as itself, so they arrive together.
+      aws:
+        patterns:
+          - boto3
+          - botocore
+          - s3transfer
   - package-ecosystem: github-actions
     directory: /
-    schedule:
-      interval: weekly
-  # The Action's hash-pinned requirements, including action/aws-requirements.txt, are not in
-  # uv.lock's format, so uv's updates do not reach them.
-  - package-ecosystem: pip
-    directory: /action
     schedule:
       interval: weekly

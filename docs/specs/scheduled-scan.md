@@ -41,11 +41,15 @@ never run as shell code. With `aws-profiles` empty the standard credential chain
 
 **Install.** `install.sh` always installs `requirements.txt` and `build-requirements.txt`. When
 `INPUT_AWS_REGIONS` holds a value it also installs `action/aws-requirements.txt`: boto3 and its
-dependencies, pinned with hashes from `uv.lock`, in the same `pip --require-hashes` call. The
-script unsets `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`,
-`ACTIONS_ID_TOKEN_REQUEST_URL` and `ACTIONS_ID_TOKEN_REQUEST_TOKEN` first, so no build step of a
-dependency sees credentials or can ask GitHub for the job's token, whatever a previous step
-exported. The requirements file lists every dependency that `uv.lock` records for boto3.
+dependencies, compiled from `action/aws-requirements.in` with the versions and hashes of `uv.lock`,
+in the same `pip --require-hashes` call. The script unsets `AWS_ACCESS_KEY_ID`,
+`AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, `ACTIONS_ID_TOKEN_REQUEST_URL` and
+`ACTIONS_ID_TOKEN_REQUEST_TOKEN` first, so no build step of a dependency sees credentials or can
+ask GitHub for the job's token, whatever a previous step exported. The requirements file lists
+every dependency that `uv.lock` records for boto3, and a test checks each version and hash against
+`uv.lock`. Dependabot updates `uv.lock` and recompiles the file in one pull request, with boto3,
+botocore and s3transfer grouped, because each boto3 release requires a botocore at least as new as
+itself.
 
 **Collect.** `scan.sh` runs `wardscape collect bedrock --region R ... --profile P ... --output
 wardscape-aws.json`, then scans that snapshot like a listed path, with the same options and

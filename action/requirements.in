@@ -1,0 +1,12 @@
+# wardscape's runtime dependencies, the same as [project] dependencies in pyproject.toml. Dependabot
+# compiles requirements.txt from this file in the same pull request in which it updates uv.lock, so
+# the pins stay equal to uv.lock. tests/e2e/test_github_action.py checks this file against
+# pyproject.toml and the pins against uv.lock. After you change uv.lock yourself, recompile and name
+# each package that moved:
+#   uv pip compile --universal --generate-hashes --python-version 3.12 action/requirements.in -o action/requirements.txt -P <package>==<version>
+jinja2>=3.1.5
+markupsafe>=3.0
+networkx>=3.4
+pydantic>=2.10
+pyyaml>=6.0.2
+typer>=0.15
