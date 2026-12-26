@@ -2,6 +2,7 @@
 
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -40,6 +41,8 @@ class Rule:
     metadata: RuleMetadata
     evaluate: Evaluate
     references: tuple[str, ...]
+    # Set only for rules that a person wrote in a file (ADR 0015).
+    source: Literal["custom"] | None = None
 
 
 _NOT_A_PERSON = {

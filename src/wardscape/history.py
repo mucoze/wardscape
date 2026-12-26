@@ -20,13 +20,15 @@ def apply_history(
     """Label the failures of ``report`` and return the history with this run added.
 
     A run is the report's snapshot date. When the latest run has the same snapshot digest and
-    wardscape version, the labels of that run are repeated and the history is returned as it is.
+    wardscape version and the results are the same too, the labels of that run are repeated and
+    the history is returned as it is. Rules or a policy can change the results of one snapshot.
     """
     previous = history or HistoryFile(runs=(), findings=())
     latest = previous.runs[-1] if previous.runs else None
-    if latest and (latest.snapshot_digest, latest.tool_version) == (
-        snapshot_digest,
-        report.tool_version,
+    if (
+        latest
+        and (latest.snapshot_digest, latest.tool_version) == (snapshot_digest, report.tool_version)
+        and _same_results(report, previous, latest)
     ):
         return _repeat(report, previous), previous
     return _record(report, previous, latest, snapshot_digest)
@@ -172,3 +174,10 @@ def _label(
             ),
         }
     )
+
+
+def _same_results(report: Report, history: HistoryFile, latest: HistoryRun) -> bool:
+    failing = {item.fingerprint for item in report.with_status(Status.FAIL)}
+    recorded = {item.fingerprint for item in history.findings if item.status is Presence.FAIL}
+    counts = (len(failing), len(report.with_status(Status.UNKNOWN)), len(report.gaps))
+    return failing == recorded and counts == (latest.failed, latest.unknown, latest.gaps)

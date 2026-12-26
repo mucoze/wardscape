@@ -1,0 +1,15 @@
+version: 1
+rules:
+  - id: custom.writing_tool_without_call_log
+    title: A tool that writes must log each call
+    severity: medium
+    description: A writing tool whose calls are not logged leaves no trace of what a model changed.
+    remediation: Log each call of the tool with its caller and outcome, outside the agent.
+    applies_to: tool
+    filter:
+      attribute: effect
+      in: [write, irreversible]
+    fail_when:
+      attribute: call_logging
+      is_not: true
+    message: "'{name}' changes data and its calls are not logged."

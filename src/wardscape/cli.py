@@ -13,6 +13,7 @@ import typer
 
 from wardscape import __version__
 from wardscape.accept import apply_acceptances
+from wardscape.checks.base import Rule
 from wardscape.checks.registry import load_rules
 from wardscape.collectors.acceptance import load_acceptances
 from wardscape.collectors.azure import AzureFoundryCollector
@@ -20,6 +21,7 @@ from wardscape.collectors.base import CollectionError, Collector
 from wardscape.collectors.bedrock_account import BedrockAccountCollector
 from wardscape.collectors.bedrock_accounts import BedrockAccountsCollector
 from wardscape.collectors.cloudformation import CloudFormationCollector
+from wardscape.collectors.custom_rules import load_custom_rules
 from wardscape.collectors.evidence import load_evidence
 from wardscape.collectors.fixture import FixtureCollector
 from wardscape.collectors.manifest import ManifestCollector
@@ -33,6 +35,7 @@ from wardscape.history import apply_history
 from wardscape.history_file import read_history, write_history
 from wardscape.mcp_client import list_tools
 from wardscape.model.acceptance import Acceptance
+from wardscape.model.custom_rules import CustomRuleFile
 from wardscape.model.finding import Severity
 from wardscape.model.history import HistoryFile
 from wardscape.model.snapshot import Snapshot
@@ -82,13 +85,27 @@ def _read_acceptances(path: Path | None) -> tuple[Acceptance, ...] | None:
         raise typer.Exit(2) from error
 
 
+def _read_rules(paths: list[Path] | None) -> tuple[Rule, ...]:
+    try:
+        return load_custom_rules(tuple(paths or ()))
+    except CollectionError as error:
+        typer.echo(f"error: {sanitize(str(error))}", err=True)
+        raise typer.Exit(2) from error
+
+
+_RULES_HELP = (
+    "Custom rules (.yaml): data, never code. May be repeated. Their findings are marked custom."
+)
+
+
 def _analyze(
     path: Path,
     evidence: Path | None = None,
     prowler: list[Path] | None = None,
     acceptances: tuple[Acceptance, ...] | None = None,
+    custom_rules: tuple[Rule, ...] = (),
 ) -> Report:
-    return _analyze_snapshot(path, evidence, prowler, acceptances)[1]
+    return _analyze_snapshot(path, evidence, prowler, acceptances, custom_rules)[1]
 
 
 def _analyze_snapshot(
@@ -96,13 +113,16 @@ def _analyze_snapshot(
     evidence: Path | None = None,
     prowler: list[Path] | None = None,
     acceptances: tuple[Acceptance, ...] | None = None,
+    custom_rules: tuple[Rule, ...] = (),
 ) -> tuple[Snapshot, Report]:
     is_manifest = path.suffix.lower() in {".yaml", ".yml"}
     collector = (ManifestCollector if is_manifest else FixtureCollector)(path)
     try:
         external = tuple(result for item in prowler or [] for result in load_prowler(item))
         snapshot = collector.collect()
-        report = analyze(snapshot, load_evidence(evidence) if evidence else None, external)
+        report = analyze(
+            snapshot, load_evidence(evidence) if evidence else None, external, custom_rules
+        )
     except CollectionError as error:
         typer.echo(f"error: {sanitize(str(error))}", err=True)
         raise typer.Exit(2) from error
@@ -150,6 +170,7 @@ def scan(
         ),
     ] = None,
     accept: Annotated[Path | None, typer.Option(help=_ACCEPT_HELP)] = None,
+    rules: Annotated[list[Path] | None, typer.Option(help=_RULES_HELP)] = None,
     history: Annotated[
         Path | None,
         typer.Option(
@@ -163,7 +184,10 @@ def scan(
 ) -> None:
     """Analyze a manifest or snapshot. Exits with 2 if a file cannot be read or written."""
     earlier = None if history is None else _read_history(history)
-    snapshot, report = _analyze_snapshot(path, evidence, prowler, _read_acceptances(accept))
+    custom_rules = _read_rules(rules)
+    snapshot, report = _analyze_snapshot(
+        path, evidence, prowler, _read_acceptances(accept), custom_rules
+    )
     if history is not None:
         digest = hashlib.sha256(snapshot.model_dump_json().encode()).hexdigest()
         report, recorded = apply_history(report, earlier, digest)
@@ -179,7 +203,7 @@ def scan(
         case OutputFormat.JSON:
             typer.echo(report.model_dump_json(indent=2, ensure_ascii=True))
         case OutputFormat.SARIF:
-            typer.echo(render_sarif(report, load_rules(), path))
+            typer.echo(render_sarif(report, (*load_rules(), *custom_rules), path))
         case OutputFormat.HTML:
             typer.echo(render_html(report))
         case OutputFormat.OCSF:
@@ -226,11 +250,14 @@ def diff(
         typer.Option(help="Exit with code 1 if an introduced finding has at least this severity."),
     ] = None,
     accept: Annotated[Path | None, typer.Option(help=_ACCEPT_HELP)] = None,
+    rules: Annotated[list[Path] | None, typer.Option(help=_RULES_HELP)] = None,
 ) -> None:
     """Show which failures appeared or disappeared between two files."""
     acceptances = _read_acceptances(accept)
+    custom_rules = _read_rules(rules)
     changes = compare(
-        _analyze(before, acceptances=acceptances), _analyze(after, acceptances=acceptances)
+        _analyze(before, acceptances=acceptances, custom_rules=custom_rules),
+        _analyze(after, acceptances=acceptances, custom_rules=custom_rules),
     )
     if output_format is DiffFormat.JSON:
         typer.echo(changes.model_dump_json(indent=2, ensure_ascii=True))
@@ -448,6 +475,7 @@ class SchemaKind(StrEnum):
     REPORT = "report"
     DIFF = "diff"
     HISTORY = "history"
+    RULES = "rules"
 
 
 def _open_objects(document: dict[str, Any]) -> dict[str, Any]:
@@ -464,10 +492,10 @@ def _open_objects(document: dict[str, Any]) -> dict[str, Any]:
 @app.command()
 def schema(
     kind: Annotated[
-        SchemaKind, typer.Argument(help="Which document: snapshot, report, diff or history.")
+        SchemaKind, typer.Argument(help="Which document: snapshot, report, diff, history or rules.")
     ] = SchemaKind.SNAPSHOT,
 ) -> None:
-    """Print the JSON Schema for snapshots, `scan`/`diff` JSON output or history files."""
+    """Print the JSON Schema for snapshots, JSON output, history files or rule files."""
     # Output schemas use serialization mode so that the computed fingerprint is described.
     match kind:
         case SchemaKind.SNAPSHOT:
@@ -478,6 +506,8 @@ def schema(
             document = _open_objects(Diff.model_json_schema(mode="serialization"))
         case SchemaKind.HISTORY:
             document = HistoryFile.model_json_schema()
+        case SchemaKind.RULES:
+            document = CustomRuleFile.model_json_schema()
     typer.echo(json.dumps(document, indent=2))
 
 

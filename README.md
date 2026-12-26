@@ -142,6 +142,7 @@ Guides:
 - [Google Vertex AI](docs/guide/vertex.md)
 - [Azure AI Foundry](docs/guide/azure.md)
 - [CI, diff and accepted risks](docs/guide/ci.md)
+- [Custom rules](docs/guide/custom-rules.md)
 - [The fleet-finance lab](examples/fleet-finance/README.md)
 
 ## License

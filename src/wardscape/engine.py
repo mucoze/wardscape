@@ -4,6 +4,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict
 
 from wardscape import __version__
 from wardscape.break_points import BreakPoint, rank_break_points
+from wardscape.checks.base import Rule
 from wardscape.checks.registry import load_rules, run_rules
 from wardscape.external import attach
 from wardscape.graph.builder import build_graph
@@ -45,6 +46,8 @@ class Report(BaseModel):
     acceptances_read: int = 0
     unmatched_acceptances: tuple[Acceptance, ...] = ()
     expired_acceptances: tuple[Acceptance, ...] = ()
+    # How many rules came from --rules files (ADR 0015).
+    custom_rules_read: int = 0
     # Set by scan --history. Context only: never changes a finding, fingerprint or exit code.
     history: RunHistory | None = None
 
@@ -112,9 +115,10 @@ def analyze(
     snapshot: Snapshot,
     evidence: Evidence | None = None,
     external: tuple[ExternalResult, ...] = (),
+    custom_rules: tuple[Rule, ...] = (),
 ) -> Report:
     graph = build_graph(snapshot)
-    findings = run_rules(graph, load_rules())
+    findings = run_rules(graph, (*load_rules(), *custom_rules))
     issues: tuple[str, ...] = ()
     if evidence is not None:
         findings, issues = _attach(evidence, findings, application_digest(snapshot))
@@ -133,6 +137,7 @@ def analyze(
         external_findings=attached,
         external_read=len(external),
         external_unmatched=unmatched,
+        custom_rules_read=len(custom_rules),
     )
 
 

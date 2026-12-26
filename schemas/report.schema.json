@@ -264,6 +264,20 @@
           "title": "Evidence",
           "type": "array"
         },
+        "rule_source": {
+          "anyOf": [
+            {
+              "const": "custom",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Set to custom when a rule file of the user made the finding.",
+          "title": "Rule Source"
+        },
         "acceptance": {
           "anyOf": [
             {
@@ -307,6 +321,7 @@
         "path",
         "fixes",
         "evidence",
+        "rule_source",
         "acceptance",
         "history",
         "fingerprint"
@@ -709,6 +724,11 @@
       "title": "Expired Acceptances",
       "type": "array"
     },
+    "custom_rules_read": {
+      "default": 0,
+      "title": "Custom Rules Read",
+      "type": "integer"
+    },
     "history": {
       "anyOf": [
         {
@@ -739,6 +759,7 @@
     "acceptances_read",
     "unmatched_acceptances",
     "expired_acceptances",
+    "custom_rules_read",
     "history"
   ],
   "title": "Report",

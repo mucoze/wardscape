@@ -93,6 +93,7 @@ def run_rules(graph: SecurityGraph, rules: Sequence[Rule]) -> tuple[Finding, ...
             message=outcome.message,
             path=outcome.path,
             fixes=outcome.fixes if outcome.status is Status.FAIL else (),
+            rule_source=rule.source,
         )
         for rule in rules
         for outcome in rule.evaluate(graph)

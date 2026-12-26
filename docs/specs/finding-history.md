@@ -68,8 +68,9 @@ collector, and the review date for a manifest. Runs are kept in the order they w
 history reads no clock, so the same files give the same labels.
 
 **The same snapshot twice.** A run is identified by the SHA-256 of the snapshot's JSON and the
-wardscape version. When both equal the latest run's, the scan repeats that run's labels and leaves
-the file as it is. So a job that scans one snapshot twice, for SARIF and for HTML, records one run
+wardscape version. When both equal the latest run's and so do the failing fingerprints and the
+counts of failed, unknown and gap results, the scan repeats that run's labels and leaves the file
+as it is; `--rules` or `--policy` on the same snapshot can change the results, and then it is a new run. So a job that scans one snapshot twice, for SARIF and for HTML, records one run
 and shows the same labels in both.
 
 **File.** JSON, written with two-space indentation, runs in recorded order and findings sorted by

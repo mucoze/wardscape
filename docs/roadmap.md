@@ -74,7 +74,7 @@ Releases 0.3 to 0.9, then a beta that closes the phase.
 
 Work:
 
-- An organization policy file and a stable API for custom rules
+- An organization policy file and a stable API for custom rules ([specification](specs/policy-and-custom-rules.md), proposed)
 - More attack variants through garak or PyRIT, and a reference application that runs in containers
 - Read VPC Service Controls and Cloud Audit Logs for Vertex AI, which need folder and organization
   reads and so a Google Cloud organization (moved from phase 2)

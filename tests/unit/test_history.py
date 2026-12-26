@@ -105,3 +105,10 @@ def test_the_same_snapshot_from_another_version_is_a_new_run() -> None:
     _, history = record(Status.FAIL)
     _, kept = apply_history(report(1, Status.FAIL, version="0.4.0"), history, DIGESTS[0])
     assert kept is not history and len(kept.runs) == 2
+
+
+def test_the_same_snapshot_and_version_with_other_results_is_a_new_run() -> None:
+    _, history = record(Status.PASS)
+    changed, kept = apply_history(report(1, Status.FAIL), history, DIGESTS[0])
+    assert len(kept.runs) == 2
+    assert failing_label(changed) == ("new", None)

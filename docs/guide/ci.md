@@ -95,7 +95,7 @@ an expiry date (see [Accept a risk](#accept-a-risk)) and use `--fail-on`.
 
 A run is dated by the snapshot's `collected_at`: the collection time for a collector, and the review
 date (`last_reviewed`) for a manifest. Scanning the same snapshot again with the same version of
-wardscape repeats the labels and leaves the file unchanged, so a job that writes SARIF and HTML from
+wardscape and the same results repeats the labels and leaves the file unchanged, so a job that writes SARIF and HTML from
 one snapshot records one run. When the scanned source has another name than in the previous run,
 the output says so, because the labels then compare different scopes. A renamed rule or resource
 id shows as `no_longer_present` plus `new`.

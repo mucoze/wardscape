@@ -109,6 +109,9 @@ class Finding(BaseModel):
     evidence: tuple[AttackTest, ...] = Field(
         default=(), description="Attack tests. They never change the status or the severity."
     )
+    rule_source: Literal["custom"] | None = Field(
+        default=None, description="Set to custom when a rule file of the user made the finding."
+    )
     acceptance: Acceptance | None = Field(
         default=None,
         description="Set when a person accepted this failure. The status and severity stay.",

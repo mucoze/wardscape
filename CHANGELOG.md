@@ -12,6 +12,12 @@ without `--history`.
 
 ### Added
 
+- `--rules FILE` for `scan` and `diff` (repeatable) loads custom rules written as YAML data: a node
+  kind, an optional filter and a condition tree over snapshot attributes. A rule file runs no code;
+  an attribute that is not set gives `unknown`, never a pass. Findings carry `rule_source: custom`
+  and the report gains `custom_rules_read`, so `report_version` stays `0.5`. `wardscape schema rules`
+  prints the schema. See [the guide](docs/guide/custom-rules.md) and
+  [the specification](docs/specs/policy-and-custom-rules.md).
 - `wardscape collect bedrock --profile` may repeat to read several AWS accounts into one snapshot.
   Ids carry the profile name after their kind (`agent/prod/eu-central-1/ID`) and an account that
   cannot be read becomes the gap `account.<profile>`. One profile or none is unchanged.
