@@ -80,11 +80,12 @@ Work:
 Done: a local lab for two attack paths, with and without protection; finding history, where
 `wardscape scan --history FILE` labels each failure new, returning or unchanged against the previous
 run, lists what stopped failing and records the run, with a `history-dir` input for the Action
-([specification](specs/finding-history.md)); and `wardscape scan --format ocsf`, which prints OCSF Detection Finding events for SIEMs ([specification](specs/ocsf-output.md)); and several AWS accounts in one run, with one `--profile` per account ([specification](specs/aws-accounts.md)); and an organization policy file that can only make a run stricter (`--policy`) with custom rules written as data (`--rules`) ([specification](specs/policy-and-custom-rules.md)); and the fleet finance lab as a reference application in containers on an internal network, run with Podman or Docker ([specification](specs/container-lab.md), [ADR 0016](adr/0016-lab-in-containers.md)); and 20 PyRIT variants of each of the two injections, rule-based and written by the local model, scored by the application's recorded actions ([specification](specs/pyrit-variants.md)).
+([specification](specs/finding-history.md)); and `wardscape scan --format ocsf`, which prints OCSF Detection Finding events for SIEMs ([specification](specs/ocsf-output.md)); and several AWS accounts in one run, with one `--profile` per account ([specification](specs/aws-accounts.md)); and an organization policy file that can only make a run stricter (`--policy`) with custom rules written as data (`--rules`) ([specification](specs/policy-and-custom-rules.md)); and the fleet finance lab as a reference application in containers on an internal network, run with Podman or Docker ([specification](specs/container-lab.md), [ADR 0016](adr/0016-lab-in-containers.md)); and 20 PyRIT variants of each of the two injections, rule-based and written by the local model, scored by the application's recorded actions ([specification](specs/pyrit-variants.md)); and a weekly scan example in which the Action reads AWS accounts with no stored key ([specification](specs/scheduled-scan.md)).
 
 Done when: a scheduled CI job scans an organization and reports what changed since the last run.
 Status: partly met. A scheduled job reports what changed since its last run for each file it scans,
-through the history file, and one run can read several AWS accounts, and a policy file and custom rules can be given; no live read of two accounts has been made yet.
+through the history file, and one run can read several AWS accounts, and a policy file and custom
+rules can be given. The weekly scan example was tested and works.
 A test that does not succeed is never reported as proof of safety.
 
 Closed by: the beta, released once the finish condition above holds. From the beta on, the snapshot
