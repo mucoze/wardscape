@@ -42,6 +42,20 @@ are snapshot `schema_version` `0.8` and `report_version` `0.5`.
   literal id or `continue_conversation`, otherwise unknown with a gap. A file that imports
   `claude_agent_sdk` no longer gives the gap `frameworks`. Only names are kept. See [the
   specification](docs/specs/agent-framework-readers.md).
+- `wardscape collect project` reads Pydantic AI. Each `Agent(...)`, with or without type arguments such as `Agent[Deps, str]`, is an
+  agent named by `name` or its variable. Functions in `tools`, `Tool(function)`, `@agent.tool`,
+  `@agent.tool_plain` and the tools of a `FunctionToolset` are tools of origin `application`; the
+  tools of the library (`duckduckgo_search_tool`, `tavily_search_tool`, the `WebSearch` capability and
+  native tools such as `WebSearchTool`) are `platform`; imported names are unknown. A tool that runs
+  another agent (`run`, `run_sync`, `run_stream`) is delegation. `MCPToolset` gives a server:
+  `remote` for a URL or an HTTP transport, `local_process` for a script or a stdio transport with
+  `version_pinned` from the launcher, and `in_process` for a `FastMCP` server; the `MCP` capability
+  gives a remote server. A toolset wrapper (`.prefixed()`, `.filtered()`), a capability that can
+  change tools, `load_mcp_toolsets` and a list that is not written out keep the gap `tools`; an agent
+  built `from_spec` or `from_file` gives the gap `frameworks`. Memory is not read, so the memory gaps
+  stay. A file of Pydantic AI no longer gives the gap `frameworks`, so `--fail-on-unknown` can now
+  fail on its agents. Only names are kept. See
+  [the specification](docs/specs/agent-framework-readers.md).
 - `wardscape collect project` reads Google ADK. `Agent`, `LlmAgent`, `SequentialAgent`,
   `ParallelAgent` and `LoopAgent` are agents; functions, `FunctionTool(func=f)` and classes of the
   project are tools of origin `application`, tools of the library such as `google_search`,

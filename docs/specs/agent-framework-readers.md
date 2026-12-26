@@ -1,6 +1,6 @@
 # Specification: read more agent frameworks and Agents SDK sessions
 
-Status: accepted for parts 1 to 5, all four framework readers (LangGraph and LangChain, Claude Agent SDK, Strands Agents and Google ADK) included. A later step of phase 2 of the [roadmap](../roadmap.md) that extends
+Status: accepted for parts 1 to 6, all five framework readers (LangGraph and LangChain, Claude Agent SDK, Strands Agents, Google ADK and Pydantic AI) included. A later step of phase 2 of the [roadmap](../roadmap.md) that extends
 [mcp-framework-collector.md](mcp-framework-collector.md). It fills the model of
 [mcp-delegation-memory.md](mcp-delegation-memory.md) and adds no snapshot attribute.
 
@@ -27,7 +27,7 @@ code states them.
 4. Agents SDK sessions as `agent_memory` nodes, linked to the agents of the runs that use them.
 
 **Parts 2 to 5**, each its own step with a mapping table in this document: LangGraph and LangChain,
-the Claude Agent SDK, Strands Agents and Google ADK. Pydantic AI, LlamaIndex, Microsoft Agent
+the Claude Agent SDK, Strands Agents and Google ADK. LlamaIndex, Microsoft Agent
 Framework, smolagents, AutoGen and Semantic Kernel stay gaps until someone asks.
 
 ## Out of scope
@@ -221,6 +221,39 @@ under `google`, such as `google.genai`, is not ADK. Only Python is read, not the
 - *Kept.* Only names. Prompts, `instruction`, ids, URLs, project and location, commands, arguments,
   environment and headers are read to decide and never kept.
 
+## Part 6: Pydantic AI
+
+Read by `agent_code/pydantic_ai.py`, checked against pydantic-ai-slim 2.84.0 and fastmcp-slim 4.2.11.
+The import root is `pydantic_ai`. Pydantic AI 2 removed `MCPServerStdio`, `MCPServerSSE` and
+`MCPServerStreamableHTTP` for `MCPToolset`, so only `MCPToolset` is read.
+
+| Source | Snapshot |
+|---|---|
+| `Agent(...)` and `Agent[Deps, Out](...)` | `agent`, named by `name`, else its variable; an argument after `model` by position, or unpacked arguments, keep the gaps `tools` and `delegates_to` |
+| A function of the file in `tools=`, `Tool(f)`, `Tool.from_schema(function=f)`, `@agent.tool`, `@agent.tool_plain`, `agent.tool(f)` | `tool`, origin `application`, linked to the agent |
+| `FunctionToolset([...])` and `@toolset.tool` in `toolsets=` | the same tools, linked to each agent that lists the toolset; `CombinedToolset([...])` lists its members |
+| `duckduckgo_search_tool()`, `tavily_search_tool()` and the other `common_tools`; the capabilities `WebSearch`, `WebFetch`, `XSearch`, `ImageGeneration`; `NativeTool(WebSearchTool())` and the other native tools | `tool`, origin `platform` |
+| A name imported from another package | `tool`, origin unknown |
+| `MCPToolset(client)` | `mcp_server`, named by `id` or its variable. A URL, `StreamableHttpTransport`, `SSETransport` and `WSTransport` are `remote`; a script path, `StdioTransport`, `NpxStdioTransport`, `UvxStdioTransport` and the other stdio transports are `local_process`, `version_pinned` from the launcher as for `.mcp.json` (`from_package` of `UvxStdioTransport` is the package); `FastMCP(...)` is `in_process`, origin `application`; `Client(x)` is read as `x` |
+| The `MCP(url=...)` capability, `NativeTool(MCPServerTool(...))` | `mcp_server`, `remote` |
+| A tool function that calls `run`, `run_sync`, `run_stream` or `iter` of another agent of the run | `delegates_to` from the agent that holds the tool |
+
+- *Gaps.* The agent keeps the gap `tools` for a server (its tools are listed by `--mcp-tools`), a
+  list that is not written out (a name, a call, `load_mcp_toolsets`), a toolset function or
+  `@agent.toolset`, a wrapper that can filter, prefix or rename tools (`.prefixed()`, `.filtered()`,
+  `.renamed()`, `PrefixedToolset(...)` and the other wrappers; what they hold is still linked), a
+  workspace capability (`LocalWorkspace`, `WindowsWorkspace`) and every capability that is not a
+  known one: `Thinking`, `Caching`, `Instrumentation` and the other capabilities that change only
+  how a run is made are read as no tools.
+- *Memory.* Pydantic AI has no session object: a run takes `message_history`. Memory is not read,
+  so the gaps `reads_memory` and `writes_memory` stay.
+- *Delegation.* It is read from the body of a tool that the same file defines. A tool that is
+  imported from another file, or that runs an agent given as a parameter, is not followed.
+- *Not read.* `Agent.from_spec` and `Agent.from_file` give the gap `frameworks`, as does a tool
+  registered on an agent that the run does not read (`@imported_agent.tool`).
+- *Kept.* Only names. Prompts, `instructions`, model names, ids of the run, URLs, headers,
+  commands, arguments, environment and paths are read to decide and never kept.
+
 ## Acceptance criteria
 
 - [x] The tests of `collect project` pass without a change to a test that does not concern the
@@ -247,3 +280,7 @@ under `google`, such as `google.genai`, is not ADK. Only Python is read, not the
   runner as the table above states; the tests, with a canary in prompts, ids, URLs, commands and
   paths, are in `tests/unit/test_agent_adk.py`, and `examples/support-agents/catalog_assistant.py`
   has a passing, a failing and an unknown case.
+- [x] Part 6: a file of Pydantic AI gives agents, tools, delegation and MCP servers as the table above
+  states, and a canary in prompts, ids, URLs, commands and paths is not in the snapshot; the tests
+  are in `tests/unit/test_pydantic_ai_reader.py`, and `examples/support-agents/claims_desk.py` has
+  a passing, a failing and an unknown case of `mcp_server_not_pinned`.

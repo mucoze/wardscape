@@ -404,12 +404,15 @@ def test_collected_project_can_be_scanned_and_reports_what_it_could_not_read(
     report = json.loads(result.stdout)
     # Triage, Billing, Researcher and Writer, the Concierge, Refunds and Escalations of desk.py, the
     # seven agents of refund_desk.py, the four of ops_assistant.py and the four of
-    # catalog_assistant.py.
-    assert len(report["path_unjudged_agents"]) == 22
+    # catalog_assistant.py and the two of claims_desk.py.
+    assert len(report["path_unjudged_agents"]) == 24
     # The helper and the subagent of ops_assistant.py state no memory. Packer of
     # catalog_assistant.py reads memory by a tool that is not from a library, and Pricing runs as a
-    # tool with a session of its own.
+    # tool with a session of its own. Pydantic AI has no session, so its memory is not read and
+    # Claims and Adjuster of claims_desk.py keep the memory gaps.
     assert report["memory_unjudged_agents"] == [
+        "agent/support-agents/Adjuster",
+        "agent/support-agents/Claims",
         "agent/support-agents/Packer",
         "agent/support-agents/Pricing",
         "agent/support-agents/helper",
@@ -457,6 +460,10 @@ def test_saved_tool_lists_let_the_rules_judge_the_servers_of_the_example(tmp_pat
         "mcp/support-agents/ledger": "pass",
         "mcp/support-agents/carrier": "fail",
         "mcp/support-agents/policy": "unknown",
+        # claims_desk.py (Pydantic AI): a pinned launcher, an unpinned one and a remote server.
+        "mcp/support-agents/claims_ledger": "pass",
+        "mcp/support-agents/claims_notes": "fail",
+        "mcp/support-agents/claims_partner": "unknown",
     }
     unapproved = statuses("irreversible_tool_without_approval")
     mcp = {key: value for key, value in unapproved.items() if "/tickets/" in key}

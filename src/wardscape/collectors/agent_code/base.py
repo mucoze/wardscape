@@ -30,7 +30,7 @@ SERVERS = {
     "MCPServerStreamableHttp": McpTransport.REMOTE,
 }
 TOOL_DECORATORS = frozenset({"function_tool", "tool"})
-RELATIONS = ("tools", "handoffs", "mcp_servers", "sub_agents")
+RELATIONS = ("tools", "handoffs", "mcp_servers", "sub_agents", "toolsets", "capabilities")
 DELEGATES = "delegates_to"
 
 

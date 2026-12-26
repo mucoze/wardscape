@@ -64,8 +64,8 @@ Open:
 
 - Read VPC Service Controls and Cloud Audit Logs for Vertex AI, which need folder and organization
   reads (out of scope for now)
-- Read more agent frameworks: Pydantic AI, LlamaIndex, Microsoft Agent Framework, smolagents,
-  AutoGen and Semantic Kernel
+- Read more agent frameworks: LlamaIndex, Microsoft Agent Framework, smolagents, AutoGen and
+  Semantic Kernel
 
 ## 3. Continuous posture
 
