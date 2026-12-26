@@ -1,0 +1,7 @@
+# The build backend of wardscape itself, the same as the build dependency group in pyproject.toml.
+# Dependabot compiles build-requirements.txt from this file in the same pull request in which it
+# updates uv.lock. tests/e2e/test_github_action.py checks this file against pyproject.toml and the
+# pins against uv.lock. After you change uv.lock yourself, recompile and name each package that
+# moved:
+#   uv pip compile --universal --generate-hashes --python-version 3.12 action/build-requirements.in -o action/build-requirements.txt -P <package>==<version>
+hatchling>=1.27

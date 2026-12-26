@@ -457,14 +457,20 @@ def pins(name: str) -> dict[str, tuple[str, set[str]]]:
 # requirements leave out a dependency, so each file lists the whole closure. Dependabot updates
 # uv.lock and recompiles the file in one pull request; one that changes only one side fails here.
 @pytest.mark.parametrize(
-    ("name", "extra"), [("requirements.txt", None), ("aws-requirements.txt", "aws")]
+    ("name", "table", "key"),
+    [
+        ("requirements.txt", "dependencies", None),
+        ("aws-requirements.txt", "optional-dependencies", "aws"),
+        ("build-requirements.txt", "dev-dependencies", "build"),
+    ],
 )
 def test_action_requirements_pin_the_uv_lock_closure_with_its_versions_and_hashes(
-    name: str, extra: str | None
+    name: str, table: str, key: str | None
 ) -> None:
     lock = {p["name"]: p for p in tomllib.loads((ROOT / "uv.lock").read_text())["package"]}
-    project = lock["wardscape"]
-    roots = project["optional-dependencies"][extra] if extra else project["dependencies"]
+    roots = lock["wardscape"][table]
+    if key:
+        roots = roots[key]
     closure: set[str] = set()
     pending = [root["name"] for root in roots]
     while pending:
@@ -481,10 +487,12 @@ def test_action_requirements_pin_the_uv_lock_closure_with_its_versions_and_hashe
 
 
 def test_action_requirement_sources_repeat_the_dependencies_of_pyproject() -> None:
-    project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
+    pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text())
+    project = pyproject["project"]
     for name, expected in (
         ("requirements.in", project["dependencies"]),
         ("aws-requirements.in", project["optional-dependencies"]["aws"]),
+        ("build-requirements.in", pyproject["dependency-groups"]["build"]),
     ):
         text = (ROOT / "action" / name).read_text()
         assert [line for line in text.splitlines() if not line.startswith("#")] == expected, name

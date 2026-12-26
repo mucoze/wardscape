@@ -2,11 +2,10 @@ version: 2
 updates:
   # One updater for every Python pin. Besides uv.lock it reads the requirement files in action/,
   # so a second updater for that folder would open the same pull request twice.
-  # action/requirements.txt and action/aws-requirements.txt are compiled from the .in files next to
-  # them: for each update Dependabot runs uv lock and recompiles those files in the same pull
+  # The three requirement files in action/ are compiled from the .in files next to them: for each
+  # update Dependabot runs uv lock and recompiles the files that hold the package in the same pull
   # request, which keeps their pins equal to uv.lock. Indirect dependencies are allowed because the
   # Action installs them too; wardscape is the project itself, not a dependency.
-  # action/build-requirements.txt is a plain list, so Dependabot edits its pins in place.
   - package-ecosystem: uv
     directory: /
     schedule:
