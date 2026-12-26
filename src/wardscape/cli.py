@@ -18,6 +18,7 @@ from wardscape.collectors.acceptance import load_acceptances
 from wardscape.collectors.azure import AzureFoundryCollector
 from wardscape.collectors.base import CollectionError, Collector
 from wardscape.collectors.bedrock_account import BedrockAccountCollector
+from wardscape.collectors.bedrock_accounts import BedrockAccountsCollector
 from wardscape.collectors.cloudformation import CloudFormationCollector
 from wardscape.collectors.evidence import load_evidence
 from wardscape.collectors.fixture import FixtureCollector
@@ -369,7 +370,13 @@ def collect_bedrock(
         typer.Option(help="AWS region to read, such as eu-central-1. Repeat for several regions."),
     ],
     profile: Annotated[
-        str | None, typer.Option(help="Named AWS profile. Default: the standard credential chain.")
+        list[str] | None,
+        typer.Option(
+            help=(
+                "Named AWS profile. Default: the standard credential chain. Repeat for several "
+                "accounts: each profile is one account, and its name is part of every id."
+            )
+        ),
     ] = None,
     output: _Output = None,
     manifest: _Manifest = None,
@@ -377,9 +384,18 @@ def collect_bedrock(
     r"""Read Amazon Bedrock agents from an AWS account, read-only. Needs wardscape\[aws].
 
     Exits with 2 if boto3 is missing, the credentials do not work, no region can be read or a file
-    cannot be read. A region that cannot be read while others can becomes a gap.
+    cannot be read. A region that cannot be read while others can becomes a gap. With several
+    profiles, an account that cannot be read becomes a gap too, and the command exits with 2 only
+    if no account can be read.
     """
-    _collect(lambda: BedrockAccountCollector(region, profile), manifest, output)
+    if profile is not None and len(set(profile)) > 1:
+        _collect(lambda: BedrockAccountsCollector(profile, region), manifest, output)
+    else:
+        _collect(
+            lambda: BedrockAccountCollector(region, profile[0] if profile else None),
+            manifest,
+            output,
+        )
 
 
 @collect_app.command("vertex")

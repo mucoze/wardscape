@@ -16,6 +16,16 @@ Repeat `--region` to read several regions into one snapshot; its source names ev
 no option for all enabled regions: it would need an extra permission and make the scope depend on
 account settings, so you name each region.
 
+Repeat `--profile` to read several accounts into one snapshot, for example
+`--profile prod --profile staging`: each profile is one account, read with the regions you name.
+The profile name goes into every id after its kind (`agent/prod/eu-central-1/AB12CD34EF`), so two
+accounts never merge, and a manifest key carries it too. The source names the accounts
+(`bedrock:eu-central-1@prod,staging`). An account that cannot be read becomes a gap named
+`account.<profile>` and the others are still collected; if none can be read, the command exits with
+2. The limit counts all accounts together. A profile name may hold only letters, digits, `_` and
+`-`. Accounts are not listed through AWS Organizations and no role is assumed by wardscape; a
+profile can assume a role in your AWS configuration. See [the specification](../specs/aws-accounts.md).
+
 Credentials come from the standard AWS credential chain or `--profile`. wardscape never stores or
 prints them. It reads agents, their action groups, knowledge bases, data sources and guardrails,
 the role of each Lambda function that an action group calls, the model invocation logging and the

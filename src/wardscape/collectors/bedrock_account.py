@@ -169,6 +169,7 @@ class BedrockAccountCollector:
         clients: Mapping[str, Clients] | None = None,
         collected_at: datetime | None = None,
         max_resources: int = MAX_RESOURCES,
+        budget: "_Budget | None" = None,
     ) -> None:
         # Sorted and without repeats, so that the same account always gives the same snapshot.
         self._regions = tuple(sorted(set(regions)))
@@ -178,13 +179,14 @@ class BedrockAccountCollector:
         self._clients = clients
         self._collected_at = collected_at
         self._max_resources = max_resources
+        self._budget = budget
 
     def collect(self) -> Snapshot:
         given = self._clients or {}
         connected = {
             region: given.get(region) or _connect(region, self._profile) for region in self._regions
         }
-        budget = _Budget(self._max_resources)
+        budget = self._budget or _Budget(self._max_resources)
         estates: list[Estate] = []
         readers: list[_AccountReader] = []
         roles: dict[str, str | None] = {}

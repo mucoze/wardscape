@@ -12,6 +12,9 @@ without `--history`.
 
 ### Added
 
+- `wardscape collect bedrock --profile` may repeat to read several AWS accounts into one snapshot.
+  Ids carry the profile name after their kind (`agent/prod/eu-central-1/ID`) and an account that
+  cannot be read becomes the gap `account.<profile>`. One profile or none is unchanged.
 - `wardscape scan --format ocsf` prints one OCSF 1.10.0 Detection Finding event per line for a SIEM:
   a Create event for each failure and each unknown result, a Suppressed status for an accepted
   risk, and, with `--history`, Close events for failures that were resolved or are no longer

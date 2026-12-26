@@ -440,3 +440,20 @@ def test_a_bedrock_agent_whose_memory_is_set_at_deployment_is_counted_until_a_ma
         "memory_poisoned_by_untrusted_input",
         "memory_without_tenant_isolation",
     }
+
+
+def test_manifest_key_without_the_account_names_the_qualified_ids() -> None:
+    collected = snapshot(
+        [
+            {"id": "agent/prod/eu-central-1/Helper", "kind": "agent"},
+            {"id": "agent/staging/eu-central-1/Helper", "kind": "agent"},
+        ],
+        source="bedrock:eu-central-1@prod,staging",
+        provenance="observed",
+    )
+    with pytest.raises(CollectionError) as error:
+        supplement(collected, manifest([AGENT]))
+    assert str(error.value) == (
+        "agent/Helper: the collected ids carry a region; "
+        "write prod/eu-central-1/Helper or staging/eu-central-1/Helper as the key"
+    )

@@ -1,5 +1,6 @@
 import builtins
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -7,6 +8,7 @@ import pytest
 from typer.testing import CliRunner
 
 from wardscape.cli import app
+from wardscape.model.snapshot import Snapshot
 
 EXAMPLES = Path(__file__).parents[2] / "examples" / "fleet-finance"
 runner = CliRunner()
@@ -178,6 +180,49 @@ def test_bedrock_collector_rejects_a_malformed_region_with_exit_2() -> None:
     assert result.exit_code == 2
     assert "region name" in result.stderr
     assert "../x" not in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("profiles", "several", "chosen"),
+    [
+        (["--profile", "prod", "--profile", "dev"], True, ["prod", "dev"]),
+        (["--profile", "prod", "--profile", "prod"], False, "prod"),
+        (["--profile", "prod"], False, "prod"),
+        ([], False, None),
+    ],
+)
+def test_bedrock_collector_reads_several_accounts_only_for_distinct_profiles(
+    monkeypatch: pytest.MonkeyPatch,
+    profiles: list[str],
+    several: bool,
+    chosen: list[str] | str | None,
+) -> None:
+    """Repeating --profile with different names collects those accounts in one run."""
+    calls: list[tuple[str, Any]] = []
+
+    class Several:
+        def __init__(self, names: list[str], regions: list[str]) -> None:
+            calls.append(("several", names))
+
+        def collect(self) -> Snapshot:
+            return Snapshot(
+                schema_version="0.8",
+                collected_at=datetime(2026, 1, 1, tzinfo=UTC),
+                source="bedrock",
+                nodes=(),
+                edges=(),
+                gaps=(),
+            )
+
+    class Single(Several):
+        def __init__(self, regions: list[str], name: str | None) -> None:
+            calls.append(("single", name))
+
+    monkeypatch.setattr("wardscape.cli.BedrockAccountsCollector", Several)
+    monkeypatch.setattr("wardscape.cli.BedrockAccountCollector", Single)
+    result = runner.invoke(app, ["collect", "bedrock", "--region", "eu-central-1", *profiles])
+    assert result.exit_code == 0
+    assert calls == [("several" if several else "single", chosen)]
 
 
 def iam_template(statements: list[dict[str, Any]]) -> dict[str, Any]:

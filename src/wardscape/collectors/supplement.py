@@ -106,9 +106,16 @@ def _reject_missing_region(collected: Snapshot, node_id: str) -> None:
     if not collected.source.startswith("bedrock:"):
         return
     prefix, _, key = node_id.partition("/")
-    regions = collected.source.removeprefix("bedrock:").split(",")
+    scope, _, account_list = collected.source.removeprefix("bedrock:").partition("@")
+    # Without accounts the list is empty and the one prefix is the region alone.
+    accounts = [f"{account}/" for account in account_list.split(",")] if account_list else [""]
     ids = {node.id for node in collected.nodes}
-    keys = [f"{region}/{key}" for region in regions if f"{prefix}/{region}/{key}" in ids]
+    keys = [
+        f"{account}{region}/{key}"
+        for account in accounts
+        for region in scope.split(",")
+        if f"{prefix}/{account}{region}/{key}" in ids
+    ]
     if keys:
         raise CollectionError(
             f"{node_id}: the collected ids carry a region; write {' or '.join(keys)} as the key"

@@ -74,7 +74,6 @@ Releases 0.3 to 0.9, then a beta that closes the phase.
 
 Work:
 
-- Many accounts per run
 - An organization policy file and a stable API for custom rules
 - More attack variants through garak or PyRIT, and a reference application that runs in containers
 - Read VPC Service Controls and Cloud Audit Logs for Vertex AI, which need folder and organization
@@ -83,11 +82,11 @@ Work:
 Done: a local lab for two attack paths, with and without protection; finding history, where
 `wardscape scan --history FILE` labels each failure new, returning or unchanged against the previous
 run, lists what stopped failing and records the run, with a `history-dir` input for the Action
-([specification](specs/finding-history.md)); and `wardscape scan --format ocsf`, which prints OCSF Detection Finding events for SIEMs ([specification](specs/ocsf-output.md)).
+([specification](specs/finding-history.md)); and `wardscape scan --format ocsf`, which prints OCSF Detection Finding events for SIEMs ([specification](specs/ocsf-output.md)); and several AWS accounts in one run, with one `--profile` per account ([specification](specs/aws-accounts.md)).
 
 Done when: a scheduled CI job scans an organization and reports what changed since the last run.
 Status: partly met. A scheduled job reports what changed since its last run for each file it scans,
-through the history file. Scanning many accounts in one run is still open.
+through the history file, and one run can read several AWS accounts; no live read of two accounts has been made yet.
 A test that does not succeed is never reported as proof of safety.
 
 Closed by: the beta, released once the finish condition above holds. From the beta on, the snapshot

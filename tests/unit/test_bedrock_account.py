@@ -37,6 +37,7 @@ from wardscape.collectors.bedrock_account import (
     BedrockAccountCollector,
     Clients,
 )
+from wardscape.collectors.bedrock_accounts import BedrockAccountsCollector
 from wardscape.collectors.cloudformation import CloudFormationCollector
 from wardscape.collectors.iam import Reason
 from wardscape.model.edges import EdgeKind
@@ -2628,3 +2629,86 @@ def test_the_model_of_a_bedrock_agent_has_an_unknown_network_exposure() -> None:
     assert found.network_exposure is None
     assert gaps[f"{HELPER_MODEL}.network_exposure"] == bedrock.NO_NETWORK_SETTING
     assert scopes(template)["model/CreditAssistant.network_exposure"] == bedrock.NO_NETWORK_SETTING
+
+
+# Several accounts. Spec: docs/specs/aws-accounts.md
+
+
+def accounts(by_profile: dict[str, Account], max_resources: int = 500) -> Snapshot:
+    for account in by_profile.values():
+        if not account.has_agentcore:
+            account.no_agentcore()
+        account.finish()
+    stubs = [stub for account in by_profile.values() for stub in account.stubs()]
+    for stub in stubs:
+        stub.activate()
+    try:
+        return BedrockAccountsCollector(
+            list(by_profile),
+            [REGION],
+            clients={name: {REGION: account.clients} for name, account in by_profile.items()},
+            collected_at=WHEN,
+            max_resources=max_resources,
+        ).collect()
+    finally:
+        for stub in stubs:
+            stub.deactivate()
+
+
+def test_same_agent_id_in_two_accounts_gives_two_resources() -> None:
+    snapshot = accounts({"staging": helper_account(REGION), "prod": helper_account(REGION)})
+    ids = {node.id for node in snapshot.nodes}
+    assert {
+        f"agent/prod/{REGION}/Helper",
+        f"agent/staging/{REGION}/Helper",
+        f"tool/prod/{REGION}/Helper/act",
+        f"tool/staging/{REGION}/Helper/act",
+        f"app/prod/bedrock-{REGION}",
+        f"app/staging/bedrock-{REGION}",
+    } <= ids
+    assert not any(node.id == f"agent/{REGION}/Helper" for node in snapshot.nodes)
+    assert snapshot.source == f"bedrock:{REGION}@prod,staging"
+    assert {edge.source for edge in snapshot.edges} <= ids
+
+
+def test_account_that_cannot_be_read_is_a_gap_and_the_other_is_collected() -> None:
+    broken = Account(REGION)
+    broken.has_agentcore = True
+    broken.agent.add_client_error(
+        "list_knowledge_bases", service_error_code="UnrecognizedClientException"
+    )
+    snapshot = accounts({"prod": helper_account(REGION), "staging": broken})
+    assert scopes(snapshot)["account.staging"] == "ListKnowledgeBases: UnrecognizedClientException"
+    assert f"agent/prod/{REGION}/Helper" in {node.id for node in snapshot.nodes}
+
+
+def test_every_account_failing_stops_the_collection() -> None:
+    broken: dict[str, Account] = {}
+    for name in ("prod", "staging"):
+        broken[name] = Account(REGION)
+        broken[name].has_agentcore = True
+        broken[name].agent.add_client_error(
+            "list_knowledge_bases", service_error_code="UnrecognizedClientException"
+        )
+    with pytest.raises(CollectionError, match="ListKnowledgeBases: UnrecognizedClientException"):
+        accounts(broken)
+
+
+def test_the_limit_counts_all_accounts_together() -> None:
+    first, second = Account(REGION), Account(REGION)
+    first.knowledge_bases("First")
+    first.data_sources("First")
+    first.agents()
+    second.knowledge_bases("Second")
+    second.agents()
+    snapshot = accounts({"a": first, "b": second}, max_resources=1)
+    indexes = {node.id for node in snapshot.nodes if node.id.startswith("index/")}
+    assert indexes == {f"index/a/{REGION}/First"}
+    assert scopes(snapshot)["region.limit"] == OVER_LIMIT
+
+
+@pytest.mark.parametrize("name", ["", "a b", "prod/x", "p.q", "x" * 65])
+def test_profile_name_must_be_safe_and_is_not_echoed(name: str) -> None:
+    with pytest.raises(CollectionError) as error:
+        BedrockAccountsCollector([name, "ok"], [REGION])
+    assert name not in str(error.value) or name == ""
