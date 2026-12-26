@@ -1,0 +1,87 @@
+{
+  "servicePerimeters": [
+    {
+      "name": "accessPolicies/9988776655/servicePerimeters/CANARY_9c2d_other",
+      "title": "CANARY-9c2d other",
+      "description": "CANARY-9c2d",
+      "perimeterType": "PERIMETER_TYPE_REGULAR",
+      "etag": "CANARY-9c2d-etag",
+      "status": {
+        "resources": [
+          "projects/210987654321"
+        ],
+        "restrictedServices": [
+          "storage.googleapis.com"
+        ],
+        "ingressPolicies": [
+          {
+            "title": "CANARY-9c2d",
+            "ingressFrom": {
+              "identities": [
+                "user:CANARY-9c2d@example.com"
+              ],
+              "sources": [
+                {
+                  "accessLevel": "*"
+                }
+              ]
+            },
+            "ingressTo": {
+              "resources": [
+                "*"
+              ],
+              "operations": [
+                {
+                  "serviceName": "storage.googleapis.com"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "accessPolicies/9988776655/servicePerimeters/CANARY_9c2d_fleet",
+      "title": "CANARY-9c2d fleet",
+      "description": "CANARY-9c2d",
+      "perimeterType": "PERIMETER_TYPE_REGULAR",
+      "etag": "CANARY-9c2d-etag",
+      "useExplicitDryRunSpec": false,
+      "status": {
+        "resources": [
+          "projects/123456789012",
+          "projects/210987654322",
+          "//compute.googleapis.com/projects/fleet-demo-123456/global/networks/CANARY-9c2d-net"
+        ],
+        "accessLevels": [
+          "accessPolicies/9988776655/accessLevels/CANARY_9c2d_office"
+        ],
+        "restrictedServices": [
+          "aiplatform.googleapis.com",
+          "storage.googleapis.com"
+        ],
+        "vpcAccessibleServices": {
+          "enableRestriction": true,
+          "allowedServices": [
+            "CANARY-9c2d.googleapis.com"
+          ]
+        },
+        "egressPolicies": [
+          {
+            "title": "CANARY-9c2d",
+            "egressFrom": {
+              "identities": [
+                "serviceAccount:CANARY-9c2d@example.iam.gserviceaccount.com"
+              ]
+            },
+            "egressTo": {
+              "resources": [
+                "projects/999"
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

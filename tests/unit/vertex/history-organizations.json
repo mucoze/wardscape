@@ -1,0 +1,30 @@
+{
+  "assets": [
+    {
+      "window": {
+        "startTime": "2026-12-24T09:00:00Z"
+      },
+      "asset": {
+        "name": "//cloudresourcemanager.googleapis.com/organizations/1234",
+        "assetType": "cloudresourcemanager.googleapis.com/Organization",
+        "ancestors": [
+          "organizations/1234",
+          "organizations/1234"
+        ],
+        "updateTime": "2026-12-01T10:00:00Z",
+        "iamPolicy": {
+          "version": 3,
+          "etag": "BwCANARY9c2d",
+          "bindings": [
+            {
+              "role": "roles/owner",
+              "members": [
+                "user:CANARY-9c2d-owner@example.com"
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "accessPolicies": [
+    {
+      "name": "accessPolicies/9988776655",
+      "parent": "organizations/1234",
+      "title": "CANARY-9c2d policy",
+      "etag": "CANARY-9c2d-etag",
+      "scopes": [
+        "folders/CANARY-9c2d"
+      ]
+    }
+  ]
+}

@@ -21,8 +21,10 @@ endpoint and the audit configuration of a Google Cloud project.
 - `collect cloudformation` sets `threat_protection` from an `AWS::GuardDuty::Detector` of the
   template.
 - `collect vertex` sets `network_exposure` and `request_logging` of each model deployed on an
-  endpoint, from the endpoint and the project's audit configuration. The allow policy of the project
-  is read when the project has a deployed model or an identity, with no new permission.
+  endpoint, the VPC Service Controls perimeters of the organization and the audit configuration of
+  the project, its folders and its organization. The allow policy of the project is read in every
+  run; the perimeters and the audit configuration of ancestors are read when the project has an
+  organization above it ([vertex-collector.md](vertex-collector.md), sections 12, 14 and 15).
 - A gap that names the reason for each of the three attributes that stays unknown on a Bedrock
   agent's model or a Vertex AI deployed model.
 
@@ -37,8 +39,8 @@ endpoint and the audit configuration of a Google Cloud project.
   `models` gap says why.
 - `threat_protection` of Vertex AI models. Threat detection for Vertex AI is part of Security
   Command Center, whose services and modules are set in the organization and are not read.
-- VPC Service Controls, and the audit configuration of folders and the organization, for the
-  reasons in [vertex-collector.md](vertex-collector.md#out-of-scope).
+- Dry-run perimeters, perimeter bridges and ingress policies of VPC Service Controls, which stay
+  unknown ([vertex-collector.md](vertex-collector.md#out-of-scope)).
 - The model placeholders of reasoning engines and models without an endpoint. An engine's code
   chooses its model, and a model without an endpoint serves no online request.
 - `request_logging` from CloudFormation. Model invocation logging has no resource type; templates
@@ -87,22 +89,29 @@ endpoint and the audit configuration of a Google Cloud project.
    `privateServiceConnectConfig.enablePrivateServiceConnect` or the older `enablePrivateServiceConnect`
    is true, or `network` names a peered network. Google documents that requests reach such an
    endpoint only from the allowed projects' networks or the peered network. Otherwise the endpoint is
-   public, and it is unknown with a gap, because a VPC Service Controls perimeter may still refuse
-   requests from outside it. A field of another type gives unknown. Only whether these fields are set
-   is read; network names and allowed projects are dropped.
+   public, and its exposure comes from the VPC Service Controls perimeters of the organization,
+   read as in [vertex-collector.md](vertex-collector.md), section 14: `restricted` when an
+   enforced regular perimeter holds the project and restricts `aiplatform.googleapis.com` with no
+   ingress policy and only IP-range access levels, `public` when no enforced perimeter restricts
+   it or the project has no organization above it, and unknown with a gap that names the reason
+   otherwise (a dedicated public endpoint, which VPC Service Controls does not support, in a
+   perimeter that would restrict it, a dry-run perimeter, a bridge, an ingress policy, another access-level condition, a
+   call that failed, anything not understood). A field of another type gives unknown. Only whether
+   these fields are set is read; network names and allowed projects are dropped.
 6. **Vertex AI request logging.** Data Access (`DATA_READ`) audit logs record each prediction call,
    such as `endpoints.predict` and `endpoints.generateContent`, with its time, method and status. The
    project's allow policy carries its `auditConfigs`. For a model on a public endpoint:
-   - The project turns on `DATA_READ` for `aiplatform.googleapis.com` or `allServices` with no
-     `exemptedMembers`: true, if the project has no folder or organization above it (the same
-     `ancestors` test as the roles of [vertex-collector.md](vertex-collector.md), section 12);
-     unknown otherwise, because an ancestor may exempt callers.
-   - It turns it on with exempted members: unknown.
-   - It does not turn it on: false, if the project has no ancestor and neither the deployed model's
-     `enableAccessLogging` nor the endpoint's `predictRequestResponseLoggingConfig.enabled` is true;
-     unknown otherwise, because an ancestor may turn it on, and Google does not say that access logs
-     or the sampled BigQuery log record the outcome of every request.
-   - A policy that could not be read, or `auditConfigs` of another shape: unknown.
+   - The audit configuration of the project, its folders and its organization, combined as Google
+     does ([vertex-collector.md](vertex-collector.md), section 15), turns on `DATA_READ` for
+     `aiplatform.googleapis.com` or `allServices` at some level and lists no exempted member at
+     any level: true. A lower level cannot turn off what a higher one enables.
+   - Any level lists an exempted member: unknown.
+   - No level turns it on: false, if every level was read and neither the deployed model's
+     `enableAccessLogging` nor the endpoint's `predictRequestResponseLoggingConfig.enabled` is
+     true; unknown otherwise, because Google does not say that access logs or the sampled BigQuery
+     log record the outcome of every request.
+   - A level that could not be read or was not returned, or `auditConfigs` of another shape:
+     unknown.
 
    A model on a private endpoint is unknown, because Google does not say whether Data Access audit
    logs record requests that reach a private endpoint. Unknown gives the gap
@@ -126,7 +135,11 @@ and every value not understood give unknown, never true or `private`.
       detector.
 - [x] Template tests for each case of 4, including a detector that does not fail the template.
 - [x] Vertex AI tests for each case of 5 and 6, and that the policy is read without an identity.
+- [x] Vertex AI tests for `restricted`, `public` and each unknown case of 5, and for ancestors
+      that enable, exempt, do not configure or cannot be read in 6.
 - [x] No detector id, network name, allowed project, exempted member or BigQuery table reaches the
       snapshot, an error or a gap.
+- [x] No perimeter, policy or access-level name, resource, IP range or member of the new reads
+      reaches the snapshot, an error or a gap.
 - [x] README (policy and meaning), threat model and the collector specifications are
       updated; golden files are reviewed, not regenerated to pass.

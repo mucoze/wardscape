@@ -1,18 +1,22 @@
 """Read Google Vertex AI reasoning engines, endpoints and models from a project.
 
 The same run reads the MCP servers of Agent Registry, the Model Armor floor setting and the allow
-policy of the project with the permissions of its roles and its audit configuration. Every call is
+policy of the project with the permissions of its roles and its audit configuration. When the
+project has an organization, it also reads the VPC Service Controls perimeters of the organization
+and the audit configuration of the folders and the organization above the project. Every call is
 a read-only `GET`. Responses also carry environment variables, secret references, descriptions,
-container images, storage URIs, tool descriptions, policy conditions, network names and exempted
-audit log members; only the fields that the mapping needs are copied into records, and responses
-are never logged. google-auth is an optional dependency and is imported only by the transport that
-signs requests. The specification is docs/specs/vertex-collector.md.
+container images, storage URIs, tool descriptions, policy conditions, network names, exempted audit
+log members, and the names, resources, IP ranges and members of perimeters and access levels; only
+the fields that the mapping needs are copied into records, and responses are never logged.
+google-auth is an optional dependency and is imported only by the transport that signs requests.
+The specification is docs/specs/vertex-collector.md.
 """
 
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from ipaddress import ip_network
 from typing import Any, Protocol, cast
 
 from pydantic import ValidationError
@@ -47,6 +51,10 @@ _REGISTRY_HOST = "agentregistry.googleapis.com"
 _MODEL_ARMOR_HOST = "modelarmor.googleapis.com"
 _ASSET_HOST = "cloudasset.googleapis.com"
 _IAM_HOST = "iam.googleapis.com"
+_ACM_HOST = "accesscontextmanager.googleapis.com"
+_RESOURCE_MANAGER_ASSET = "//cloudresourcemanager.googleapis.com/"
+_VERTEX_SERVICE = "aiplatform.googleapis.com"
+MAX_POLICIES = 50
 _PROJECT_ASSET = "cloudresourcemanager.googleapis.com/Project"
 
 NOT_STATED = "not stated in the Vertex AI configuration"
@@ -87,23 +95,30 @@ UNCLASSIFIED = "a role holds a Vertex AI permission that is not classified"
 NO_POLICY = "the allow policy of the project was not returned"
 ENDPOINT_POLICIES = "the allow policies of single endpoints are not read"
 
-PUBLIC_ENDPOINT = (
-    "the endpoint is public, and a VPC Service Controls perimeter, which is not read, may still "
-    "refuse requests from outside it"
+NO_PERIMETERS = "the VPC Service Controls perimeters of the organization were not read"
+ANCESTORS_ODD = "the ancestors of the project are not understood"
+PERIMETER_DRY_RUN = "a VPC Service Controls perimeter holds the project only in its dry-run setting"
+PERIMETER_BRIDGE = "a VPC Service Controls perimeter bridge holds the project"
+PERIMETER_INGRESS = "the VPC Service Controls perimeter of the project has an ingress policy"
+PERIMETER_LEVEL = (
+    "an access level of the VPC Service Controls perimeter of the project is not made only of "
+    "IP ranges that are understood"
 )
+DEDICATED_ENDPOINT = (
+    "Google does not support VPC Service Controls for a dedicated public endpoint, so a perimeter "
+    "may not restrict it"
+)
+PERIMETER_ODD = "a VPC Service Controls policy or perimeter has a field of an unexpected shape"
+PERIMETER_MANY = "more than one regular VPC Service Controls perimeter holds the project"
+PERIMETER_LIMIT = "more VPC Service Controls policies or perimeters than were read"
 ENDPOINT_ODD = "the endpoint has a network setting of an unexpected shape"
 PRIVATE_AUDIT = (
     "Google does not say whether Data Access audit logs record requests to a private endpoint"
 )
 AUDIT_EXEMPTS = "the Data Access audit logs of Vertex AI exempt some callers in the project"
 AUDIT_ODD = "the audit configuration of the project has a field of an unexpected shape"
-ANCESTOR_EXEMPTS = (
-    "a folder or the organization of the project may exempt callers from Data Access audit logs, "
-    "and their audit configuration is not read"
-)
-ANCESTOR_TURNS_ON = (
-    "the project does not turn on Data Access audit logs of Vertex AI, and a folder or the "
-    "organization of the project may, but their audit configuration is not read"
+ANCESTOR_POLICY_MISSING = (
+    "the allow policy of a folder or the organization of the project was not returned"
 )
 OTHER_LOGS = (
     "the project does not turn on Data Access audit logs of Vertex AI, and Google does not say "
@@ -252,6 +267,8 @@ class DeployedModel:
     # True: only private networks reach its endpoint; False: the endpoint is public; None: a
     # network field of the endpoint is not understood.
     private: bool | None = None
+    # True: the endpoint is a dedicated public endpoint; None: the field is not a boolean.
+    dedicated: bool | None = False
     # Access logging or request-response logging is on, or a field may say so.
     other_logs: bool = True
 
@@ -291,14 +308,22 @@ class Grants:
 
 @dataclass(frozen=True)
 class Audit:
-    """Data Access audit logs of Vertex AI, as the allow policy of the project sets them."""
+    """Data Access audit logs of Vertex AI, as the project and the levels above it set them."""
 
     # True: on for every caller; False: off; None: on with exempted callers, or not known.
     on: bool | None
     # Why it is unknown; empty when it is known.
     reason: str = ""
-    # The project has a folder or an organization above it, whose audit configuration is not read.
-    inherits: bool = False
+
+
+@dataclass(frozen=True)
+class Exposure:
+    """Who can reach a public Vertex AI endpoint of the project, as VPC Service Controls set it."""
+
+    # RESTRICTED or PUBLIC; None when it is not known.
+    value: NetworkExposure | None
+    # Why it is unknown; empty when it is known.
+    reason: str = ""
 
 
 @dataclass(frozen=True)
@@ -314,8 +339,10 @@ class Estate:
     floor: Floor | None = None
     # By identity, as the engine or the deployed model states it. None: the policy was not read.
     grants: Mapping[str, Grants] | None = None
-    # None: the policy was not read, because no endpoint serves a model.
+    # None: the audit configuration was not read.
     audit: Audit | None = None
+    # None: the perimeters were not read.
+    exposure: Exposure | None = None
 
 
 class VertexCollector:
@@ -362,13 +389,17 @@ class VertexCollector:
         identities = [engine.identity for engine in engines if engine.identity is not None]
         identities += [model.service_account for model in deployed if model.service_account]
         members = {value for value in identities if _member(value) is not None}
-        policy = (
-            _read_policy(transport, self._project, self._max_resources)
-            if members or deployed
-            else None
-        )
-        grants = _Policy(transport).grants(policy, members) if policy and members else None
-        audit = _audit(policy) if policy and deployed else None
+        policy = _read_policy(transport, self._project, self._max_resources)
+        grants = _Policy(transport).grants(policy, members) if members else None
+        organization = _Organization(transport, self._project, self._max_resources)
+        ancestry = _ancestry(policy)
+        audit = organization.audit(policy, ancestry)
+        exposure = organization.exposure(ancestry)
+        gaps.extend(organization.gaps)
+        if policy.asset is None:
+            gaps.append(
+                CollectionGap(scope=f"vertex/{self._project}/allowPolicy", reason=policy.reason)
+            )
         estate = Estate(
             self._project,
             tuple(engines),
@@ -380,6 +411,7 @@ class VertexCollector:
             floor,
             grants,
             audit,
+            exposure,
         )
         return to_snapshot(
             estate,
@@ -545,6 +577,7 @@ class _Reader:
                     name=name or model_id or deployed_id,
                     service_account=account if isinstance(account, str) else None,
                     private=private,
+                    dedicated=_dedicated(item),
                     other_logs=_other_logs(item, deployed),
                 )
             )
@@ -590,6 +623,27 @@ def _private(endpoint: dict[str, Any]) -> bool | None:
     if not isinstance(enabled, bool):
         return None
     return enabled or older or bool(network)
+
+
+def _dedicated(endpoint: dict[str, Any]) -> bool | None:
+    """Whether the endpoint is a dedicated public endpoint; an absent field means it is not."""
+    value = endpoint.get("dedicatedEndpointEnabled", False)
+    return value if isinstance(value, bool) else None
+
+
+def _network_exposure(
+    model: DeployedModel, exposure: Exposure
+) -> tuple[NetworkExposure | None, str]:
+    """The exposure of a deployed model and why it is unknown if it is."""
+    if model.private:
+        return NetworkExposure.PRIVATE, ""
+    if model.private is None or model.dedicated is None:
+        return None, ENDPOINT_ODD
+    if exposure.value is None:
+        return None, exposure.reason
+    if model.dedicated and exposure.value is NetworkExposure.RESTRICTED:
+        return None, DEDICATED_ENDPOINT
+    return exposure.value, ""
 
 
 def _other_logs(endpoint: dict[str, Any], deployed: dict[str, Any]) -> bool:
@@ -716,25 +770,70 @@ def _inherits(asset: dict[str, Any]) -> bool:
     )
 
 
-def _audit(policy: _ProjectPolicy) -> Audit:
-    """Data Access audit logs of Vertex AI, from `auditConfigs` of the project's allow policy.
+@dataclass(frozen=True)
+class _Ancestry:
+    """The project number, the folders and the organization above the project."""
 
-    A configuration for `allServices` and one for the service apply together: the log types of
-    both are on, and the exempted members of both are exempt. Members are never kept.
+    number: str = ""
+    folders: tuple[str, ...] = ()
+    # Empty: the project has no organization, or the ancestors are not understood (see reason).
+    organization: str = ""
+    # Why the ancestors are not understood; empty when they are.
+    reason: str = ""
+
+
+_ANCESTRY_PROJECT = re.compile(r"projects/([0-9]{1,20})")
+_ANCESTRY_FOLDER = re.compile(r"folders/([0-9]{1,20})")
+_ANCESTRY_ORGANIZATION = re.compile(r"organizations/([0-9]{1,20})")
+
+
+def _ancestry(policy: _ProjectPolicy) -> _Ancestry:
+    """Read `ancestors` of the project asset: the project, its folders, then its organization.
+
+    A project with no organization lists only itself; a folder always has an organization above
+    it, so folders without one are not understood.
     """
     if policy.asset is None:
-        return Audit(None, policy.reason)
-    iam_policy = policy.asset.get("iamPolicy")
+        return _Ancestry(reason=policy.reason)
+    ancestors = policy.asset.get("ancestors")
+    if not isinstance(ancestors, list) or not ancestors:
+        return _Ancestry(reason=ANCESTORS_ODD)
+    names = cast(list[Any], ancestors)
+    first = _ANCESTRY_PROJECT.fullmatch(names[0]) if isinstance(names[0], str) else None
+    if first is None:
+        return _Ancestry(reason=ANCESTORS_ODD)
+    rest = names[1:]
+    organization = ""
+    if rest and isinstance(rest[-1], str) and (last := _ANCESTRY_ORGANIZATION.fullmatch(rest[-1])):
+        organization = last.group(1)
+        rest = rest[:-1]
+    folders: list[str] = []
+    for name in rest:
+        match = _ANCESTRY_FOLDER.fullmatch(name) if isinstance(name, str) else None
+        if match is None or not organization:
+            return _Ancestry(reason=ANCESTORS_ODD)
+        folders.append(match.group(1))
+    return _Ancestry(first.group(1), tuple(folders), organization)
+
+
+def _data_read(asset: dict[str, Any]) -> tuple[bool, bool] | None:
+    """Whether the asset's `auditConfigs` enable `DATA_READ` of Vertex AI, and exempt anyone.
+
+    A configuration for `allServices` and one for the service apply together: the log types of
+    both are on, and the exempted members of both are exempt. Members are never kept. None: a
+    field is of another shape.
+    """
+    iam_policy = asset.get("iamPolicy")
     configs = _object(iam_policy).get("auditConfigs", [])
     if not isinstance(iam_policy, dict) or not isinstance(configs, list):
-        return Audit(None, AUDIT_ODD)
+        return None
     on = exempt = False
     for entry in cast(list[Any], configs):
         config = _object(entry)
         service = config.get("service")
         logs = config.get("auditLogConfigs", [])
         if not isinstance(service, str) or not isinstance(logs, list):
-            return Audit(None, AUDIT_ODD)
+            return None
         if service not in _AUDITED_SERVICES:
             continue
         for item in cast(list[Any], logs):
@@ -742,13 +841,35 @@ def _audit(policy: _ProjectPolicy) -> Audit:
             log_type = log.get("logType")
             members = log.get("exemptedMembers", [])
             if not isinstance(log_type, str) or not isinstance(members, list):
-                return Audit(None, AUDIT_ODD)
+                return None
             if log_type == "DATA_READ":
                 on = True
                 exempt = exempt or bool(cast(list[Any], members))
+    return on, exempt
+
+
+def _combine_audit(levels: Sequence[dict[str, Any] | str]) -> Audit:
+    """Combine the levels of the hierarchy as Google does; a string is why a level was not read.
+
+    A level can enable a log type but not disable one that a higher level enables, and the
+    exempted members of all levels add up, so one exemption anywhere leaves the answer unknown.
+    """
+    on = exempt = False
+    unread = ""
+    for level in levels:
+        if isinstance(level, str):
+            unread = unread or level
+            continue
+        found = _data_read(level)
+        if found is None:
+            unread = unread or AUDIT_ODD
+            continue
+        on, exempt = on or found[0], exempt or found[1]
     if exempt:
         return Audit(None, AUDIT_EXEMPTS)
-    return Audit(on, inherits=_inherits(policy.asset))
+    if unread:
+        return Audit(None, unread)
+    return Audit(on)
 
 
 def _request_logging(model: DeployedModel, audit: Audit) -> tuple[bool | None, str]:
@@ -760,12 +881,242 @@ def _request_logging(model: DeployedModel, audit: Audit) -> tuple[bool | None, s
     if audit.on is None:
         return None, audit.reason
     if audit.on:
-        return (None, ANCESTOR_EXEMPTS) if audit.inherits else (True, "")
-    if audit.inherits:
-        return None, ANCESTOR_TURNS_ON
+        return True, ""
     if model.other_logs:
         return None, OTHER_LOGS
     return False, ""
+
+
+_POLICY_NAME = re.compile(r"accessPolicies/[0-9]{1,20}")
+_LEVEL_NAME = re.compile(r"(accessPolicies/[0-9]{1,20})/accessLevels/[A-Za-z0-9_]{1,50}")
+_REGULAR = "PERIMETER_TYPE_REGULAR"
+_BRIDGE = "PERIMETER_TYPE_BRIDGE"
+# The fields of an access level condition other than the ranges; any of them set makes the level
+# more than an IP range.
+_OTHER_CONDITIONS = (
+    "vpcNetworkSources",
+    "devicePolicy",
+    "regions",
+    "requiredAccessLevels",
+    "members",
+)
+
+
+def _only_ip_ranges(level: dict[str, Any]) -> bool:
+    """Whether the access level admits only requests from some, not all, IP ranges.
+
+    A range of prefix length 0 admits every address, so it does not restrict anything. The ranges
+    are evaluated and dropped.
+    """
+    basic = level.get("basic")
+    if level.get("custom") or not isinstance(basic, dict):
+        return False
+    conditions = cast(dict[str, Any], basic).get("conditions")
+    if not isinstance(conditions, list) or not conditions:
+        return False
+    for entry in cast(list[Any], conditions):
+        if not isinstance(entry, dict):
+            return False
+        condition = cast(dict[str, Any], entry)
+        ranges = condition.get("ipSubnetworks")
+        if condition.get("negate") or any(condition.get(key) for key in _OTHER_CONDITIONS):
+            return False
+        if not isinstance(ranges, list) or not ranges:
+            return False
+        for item in cast(list[Any], ranges):
+            try:
+                network = ip_network(cast(str, item), strict=False)
+            except (ValueError, TypeError):
+                return False
+            if network.prefixlen == 0:
+                return False
+    return True
+
+
+def _holds(config: dict[str, Any], keys: frozenset[str]) -> bool | None:
+    """Whether `resources` of a perimeter configuration lists the project or one of its folders."""
+    resources = config.get("resources", [])
+    if not isinstance(resources, list):
+        return None
+    names = cast(list[Any], resources)
+    if not all(isinstance(name, str) for name in names):
+        return None
+    return any(name in keys for name in names)
+
+
+class _Organization:
+    """Reads what the organization above the project says: audit configuration and perimeters.
+
+    Every read is made at most once per run. A failed call becomes a gap that names the operation
+    and the status, and the answers that depend on it are unknown.
+    """
+
+    def __init__(self, transport: Transport, project: str, limit: int) -> None:
+        self.transport = transport
+        self.project = project
+        self.limit = limit
+        self.gaps: list[CollectionGap] = []
+
+    def gap(self, kind: str, reason: str) -> None:
+        scope = f"vertex/{self.project}/organization/{kind}"
+        self.gaps.append(CollectionGap(scope=scope, reason=reason))
+
+    def audit(self, policy: _ProjectPolicy, ancestry: _Ancestry) -> Audit:
+        if policy.asset is None:
+            return Audit(None, policy.reason)
+        if ancestry.reason:
+            return Audit(None, ancestry.reason)
+        levels: list[dict[str, Any] | str] = [policy.asset]
+        if ancestry.organization:
+            names = [f"folders/{folder}" for folder in ancestry.folders]
+            for name in (*names, f"organizations/{ancestry.organization}"):
+                levels.append(self.ancestor_policy(ancestry.organization, name))
+        return _combine_audit(levels)
+
+    def ancestor_policy(self, organization: str, name: str) -> dict[str, Any] | str:
+        asset = f"{_RESOURCE_MANAGER_ASSET}{name}"
+        try:
+            body = self.transport.get(
+                _ASSET_HOST,
+                f"organizations/{organization}:batchGetAssetsHistory",
+                {"contentType": "IAM_POLICY", "assetNames": asset},
+            )
+        except ApiError as error:
+            reason = _failed("batchGetAssetsHistory", error)
+            self.gap("auditConfigs", reason)
+            return reason
+        found = _object(body).get("assets", [])
+        for temporal in cast(list[Any], found) if isinstance(found, list) else ():
+            current = _object(_object(temporal).get("asset"))
+            if current.get("name") == asset and isinstance(current.get("iamPolicy"), dict):
+                return current
+        self.gap("auditConfigs", ANCESTOR_POLICY_MISSING)
+        return ANCESTOR_POLICY_MISSING
+
+    def exposure(self, ancestry: _Ancestry) -> Exposure:
+        if ancestry.reason:
+            return Exposure(None, ancestry.reason)
+        if not ancestry.organization:
+            # A policy of an organization restricts only resources within it, so no perimeter
+            # holds a project that has no organization.
+            return Exposure(NetworkExposure.PUBLIC)
+        keys = frozenset(
+            {f"projects/{ancestry.number}"} | {f"folders/{f}" for f in ancestry.folders}
+        )
+        read = self.perimeters(ancestry.organization)
+        if isinstance(read, str):
+            return Exposure(None, read)
+        return self.decide(read, keys)
+
+    def perimeters(self, organization: str) -> list[tuple[str, dict[str, Any]]] | str:
+        """Every perimeter of every access policy of the organization, or why they were not read."""
+        try:
+            policies, over = _pages(
+                self.transport,
+                _ACM_HOST,
+                "accessPolicies",
+                "accessPolicies",
+                MAX_POLICIES,
+                {"parent": f"organizations/{organization}"},
+            )
+        except ApiError as error:
+            reason = _failed("accessPolicies.list", error)
+            self.gap("accessPolicies", reason)
+            return reason
+        if over:
+            self.gap("accessPolicies", PERIMETER_LIMIT)
+            return PERIMETER_LIMIT
+        found: list[tuple[str, dict[str, Any]]] = []
+        for policy in policies:
+            name = policy.get("name")
+            if not isinstance(name, str) or not _POLICY_NAME.fullmatch(name):
+                return PERIMETER_ODD
+            try:
+                listed, over = _pages(
+                    self.transport,
+                    _ACM_HOST,
+                    f"{name}/servicePerimeters",
+                    "servicePerimeters",
+                    self.limit,
+                )
+            except ApiError as error:
+                reason = _failed("servicePerimeters.list", error)
+                self.gap("servicePerimeters", reason)
+                return reason
+            if over:
+                self.gap("servicePerimeters", PERIMETER_LIMIT)
+                return PERIMETER_LIMIT
+            found.extend((name, perimeter) for perimeter in listed)
+        return found
+
+    def decide(
+        self, perimeters: Sequence[tuple[str, dict[str, Any]]], keys: frozenset[str]
+    ) -> Exposure:
+        enforced: list[tuple[str, dict[str, Any]]] = []
+        bridge = dry_run = False
+        for policy, perimeter in perimeters:
+            kind = perimeter.get("perimeterType", _REGULAR)
+            status, spec = perimeter.get("status", {}), perimeter.get("spec", {})
+            if kind not in (_REGULAR, _BRIDGE) or not isinstance(status, dict):
+                return Exposure(None, PERIMETER_ODD)
+            if not isinstance(spec, dict):
+                return Exposure(None, PERIMETER_ODD)
+            in_status = _holds(cast(dict[str, Any], status), keys)
+            in_spec = _holds(cast(dict[str, Any], spec), keys)
+            if in_status is None or in_spec is None:
+                return Exposure(None, PERIMETER_ODD)
+            if in_status and kind == _BRIDGE:
+                bridge = True
+            elif in_status:
+                enforced.append((policy, cast(dict[str, Any], status)))
+            elif in_spec:
+                dry_run = True
+        if bridge:
+            return Exposure(None, PERIMETER_BRIDGE)
+        if dry_run:
+            return Exposure(None, PERIMETER_DRY_RUN)
+        if len(enforced) > 1:
+            return Exposure(None, PERIMETER_MANY)
+        if not enforced:
+            return Exposure(NetworkExposure.PUBLIC)
+        policy, status = enforced[0]
+        services = status.get("restrictedServices", [])
+        ingress = status.get("ingressPolicies", [])
+        levels = status.get("accessLevels", [])
+        if not all(isinstance(value, list) for value in (services, ingress, levels)):
+            return Exposure(None, PERIMETER_ODD)
+        if _VERTEX_SERVICE not in cast(list[Any], services):
+            return Exposure(NetworkExposure.PUBLIC)
+        if ingress:
+            return Exposure(None, PERIMETER_INGRESS)
+        problem = self.level_problem(policy, cast(list[Any], levels)) if levels else ""
+        if problem:
+            return Exposure(None, problem)
+        return Exposure(NetworkExposure.RESTRICTED)
+
+    def level_problem(self, policy: str, names: list[Any]) -> str:
+        """Why the access levels of the perimeter are not only IP ranges; empty when they are."""
+        wanted: set[str] = set()
+        for name in names:
+            match = _LEVEL_NAME.fullmatch(name) if isinstance(name, str) else None
+            if match is None or match.group(1) != policy:
+                return PERIMETER_LEVEL
+            wanted.add(name)
+        try:
+            listed, over = _pages(
+                self.transport, _ACM_HOST, f"{policy}/accessLevels", "accessLevels", self.limit
+            )
+        except ApiError as error:
+            reason = _failed("accessLevels.list", error)
+            self.gap("accessLevels", reason)
+            return reason
+        if over:
+            self.gap("accessLevels", PERIMETER_LIMIT)
+            return PERIMETER_LIMIT
+        by_name = {item.get("name"): item for item in listed}
+        if all(name in by_name and _only_ip_ranges(by_name[name]) for name in wanted):
+            return ""
+        return PERIMETER_LEVEL
 
 
 class _Policy:
@@ -961,9 +1312,11 @@ def to_snapshot(estate: Estate, source: str, collected_at: datetime) -> Snapshot
     if floor.blocks is None and not estate.engines and not estate.deployed_models:
         gap(application, "prompt_attack_filter", floor.reason)
     audit = estate.audit or Audit(None, "the allow policy of the project was not read")
+    exposure = estate.exposure or Exposure(None, NO_PERIMETERS)
     endpoint_models: list[str] = []
     for deployed in estate.deployed_models:
         logged, unlogged_reason = _request_logging(deployed, audit)
+        reached, unreached_reason = _network_exposure(deployed, exposure)
         model_id = add(
             ModelDeployment(
                 id=f"model/{deployed.key}",
@@ -973,15 +1326,13 @@ def to_snapshot(estate: Estate, source: str, collected_at: datetime) -> Snapshot
                 # Model Armor screens only Gemini calls, so a floor setting that blocks still
                 # leaves a deployment unknown, while one that does not block leaves no filter.
                 prompt_attack_filter=False if floor.blocks is False else None,
-                network_exposure=NetworkExposure.PRIVATE if deployed.private else None,
+                network_exposure=reached,
                 request_logging=logged,
             )
         )
         endpoint_models.append(model_id)
-        if deployed.private is None:
-            gap(model_id, "network_exposure", ENDPOINT_ODD)
-        elif not deployed.private:
-            gap(model_id, "network_exposure", PUBLIC_ENDPOINT)
+        if reached is None:
+            gap(model_id, "network_exposure", unreached_reason)
         if logged is None:
             gap(model_id, "request_logging", unlogged_reason)
         gap(model_id, "threat_protection", NO_THREAT_DETECTION)

@@ -1,10 +1,12 @@
 """The Vertex AI collector, against responses written from Google's public v1 discovery documents.
 
 Intent: step F of docs/specs/mcp-delegation-memory.md, specified in docs/specs/vertex-collector.md;
-sections 10 to 13 of that specification close the gaps that were open for it. No test calls
-Google Cloud. The fixtures in tests/unit/vertex use the field names of
-<api>.googleapis.com/$discovery/rest?version=v1 for aiplatform, modelarmor, agentregistry,
-cloudasset and iam; the floor settings are the request bodies of Google's Model Armor guides, and
+sections 10 to 13 of that specification close the gaps that were open for it, and sections 14 and
+15 (VPC Service Controls and the audit configuration above the project) close the rest, as asked
+by the plan of the 0.4.0 beta. No test calls Google Cloud. The fixtures in tests/unit/vertex use
+the field names of <api>.googleapis.com/$discovery/rest?version=v1 for aiplatform, modelarmor,
+agentregistry, cloudasset, iam and accesscontextmanager; the floor settings are the request
+bodies of Google's Model Armor guides, and
 the role files hold the permissions that Google's IAM reference lists for those roles. CANARY-9c2d
 marks every field that the collector must drop.
 """
@@ -24,12 +26,13 @@ from wardscape.collectors.base import CollectionError
 from wardscape.collectors.manifest import ManifestCollector
 from wardscape.collectors.supplement import supplement
 from wardscape.collectors.vertex import (
-    ANCESTOR_EXEMPTS,
-    ANCESTOR_TURNS_ON,
+    ANCESTOR_POLICY_MISSING,
+    ANCESTORS_ODD,
     AUDIT_EXEMPTS,
     AUDIT_ODD,
     BANKS_UNLISTED,
     CONDITIONAL,
+    DEDICATED_ENDPOINT,
     ENDPOINT_ODD,
     ENDPOINT_POLICIES,
     FLOOR_BLOCKS_ENGINE,
@@ -46,13 +49,20 @@ from wardscape.collectors.vertex import (
     ODD_ROLE,
     OTHER_LOGS,
     OVER_LIMIT,
+    PERIMETER_BRIDGE,
+    PERIMETER_DRY_RUN,
+    PERIMETER_INGRESS,
+    PERIMETER_LEVEL,
+    PERIMETER_LIMIT,
+    PERIMETER_MANY,
+    PERIMETER_ODD,
     PRIVATE_AUDIT,
-    PUBLIC_ENDPOINT,
     ROLE_LIMIT,
     TOOL_NOT_READ,
     UNCLASSIFIED,
     ApiError,
     VertexCollector,
+    _GoogleTransport,  # pyright: ignore[reportPrivateUsage]
 )
 from wardscape.engine import analyze
 from wardscape.model.edges import EdgeKind
@@ -72,6 +82,8 @@ from wardscape.model.nodes import (
 from wardscape.model.snapshot import Snapshot
 
 FIXTURES = Path(__file__).parent / "vertex"
+ACM = "accesscontextmanager.googleapis.com"
+POLICY = "accessPolicies/9988776655"
 WHEN = datetime(2026, 1, 1, tzinfo=UTC)
 PROJECT = "fleet-demo-123456"
 LOCATION = "europe-west4"
@@ -104,6 +116,10 @@ class Recorded:
     def get(self, host: str, path: str, params: Mapping[str, str]) -> Any:
         self.requests.append((host, path, dict(params)))
         kind = path.rsplit("/", 1)[-1]
+        if path.endswith(":batchGetAssetsHistory"):
+            kind = "history:" + params["assetNames"].removeprefix(
+                "//cloudresourcemanager.googleapis.com/"
+            )
         token = params.get("pageToken")
         answer = self.answers[f"{kind}?{token}" if token else kind]
         if isinstance(answer, Exception):
@@ -120,6 +136,11 @@ def healthy() -> dict[str, Any]:
         "mcpServers": fixture("mcpServers"),
         "floorSetting": fixture("floorSetting"),
         "assets": fixture("assets"),
+        "accessPolicies": fixture("accessPolicies"),
+        "servicePerimeters": fixture("servicePerimeters"),
+        "accessLevels": fixture("accessLevels"),
+        "history:organizations/1234": fixture("history-organizations"),
+        "history:folders/5678": fixture("history-folders"),
         "aiplatform.user": fixture("aiplatform.user"),
         "aiplatform.reasoningEngineServiceAgent": fixture("aiplatform.reasoningEngineServiceAgent"),
         "aiplatform.viewer": fixture("aiplatform.viewer"),
@@ -291,6 +312,10 @@ def test_only_the_get_requests_of_the_specification_are_made_and_pages_are_follo
         ("iam.googleapis.com", "roles/aiplatform.reasoningEngineServiceAgent"),
         ("iam.googleapis.com", "roles/aiplatform.viewer"),
         ("iam.googleapis.com", f"projects/{PROJECT}/roles/servingReader"),
+        ("cloudasset.googleapis.com", "organizations/1234:batchGetAssetsHistory"),
+        (ACM, "accessPolicies"),
+        (ACM, f"{POLICY}/servicePerimeters"),
+        (ACM, f"{POLICY}/accessLevels"),
     ]
     assert transport.requests[2][2]["pageToken"] == "page-2"
     assert transport.requests[6][2]["contentType"] == "IAM_POLICY"
@@ -912,12 +937,6 @@ def test_a_private_service_connect_endpoint_is_private(changes: dict[str, Any]) 
 @pytest.mark.parametrize(
     ("changes", "reason"),
     [
-        pytest.param({}, PUBLIC_ENDPOINT, id="public"),
-        pytest.param(
-            {"privateServiceConnectConfig": {"enablePrivateServiceConnect": False}},
-            PUBLIC_ENDPOINT,
-            id="Private Service Connect off",
-        ),
         pytest.param({"network": 123456789012}, ENDPOINT_ODD, id="network not a name"),
         pytest.param(
             {"privateServiceConnectConfig": {"enablePrivateServiceConnect": "true"}},
@@ -926,7 +945,7 @@ def test_a_private_service_connect_endpoint_is_private(changes: dict[str, Any]) 
         ),
     ],
 )
-def test_an_endpoint_that_is_not_private_has_an_unknown_network_exposure(
+def test_an_endpoint_with_a_network_setting_that_is_not_understood_has_an_unknown_exposure(
     changes: dict[str, Any], reason: str
 ) -> None:
     snapshot, _ = collect(with_public_endpoint(healthy(), **changes))
@@ -973,16 +992,6 @@ def test_a_project_without_data_access_audit_logs_does_not_log_requests(assets: 
     ("answers", "reason"),
     [
         pytest.param(healthy(), AUDIT_EXEMPTS, id="exempted members"),
-        pytest.param(
-            {**healthy(), "assets": audited(DATA_READ, ancestors=UNDER_ORGANIZATION)},
-            ANCESTOR_EXEMPTS,
-            id="on under an organization",
-        ),
-        pytest.param(
-            {**healthy(), "assets": audited(ancestors=UNDER_ORGANIZATION)},
-            ANCESTOR_TURNS_ON,
-            id="off under an organization",
-        ),
         pytest.param(
             with_public_endpoint(
                 {**healthy(), "assets": audited()},
@@ -1058,3 +1067,503 @@ def test_every_deployed_model_has_an_unknown_threat_protection_and_placeholders_
         assert settings(snapshot, model_id) == (None, None, None)
         for field in ("network_exposure", "request_logging", "threat_protection"):
             assert gap_reason(snapshot, f"{model_id}.{field}") is None
+
+
+# VPC Service Controls and the audit configuration above the project
+#
+# docs/specs/vertex-collector.md, sections 14 and 15. The fixture's public endpoint is the
+# FALLBACK model; the project is in an organization, and one enforced regular perimeter holds it,
+# restricts Vertex AI and names an access level of two IP ranges.
+
+WITH_FOLDER = ["projects/123456789012", "folders/5678", "organizations/1234"]
+DENIED = ApiError(403, "PERMISSION_DENIED")
+RANGES = ("203.0.113", "198.51.100")
+
+
+def perimeters(*, status: dict[str, Any] | None = None, **changes: Any) -> dict[str, Any]:
+    """The healthy answers with the project's perimeter changed (`status` is merged into it)."""
+    listed = fixture("servicePerimeters")
+    fleet = listed["servicePerimeters"][1]
+    fleet.update(changes)
+    fleet["status"].update(status or {})
+    return {**healthy(), "servicePerimeters": listed}
+
+
+def with_level(*conditions: dict[str, Any], **changes: Any) -> dict[str, Any]:
+    levels = fixture("accessLevels")
+    level = levels["accessLevels"][0]
+    if conditions:
+        level["basic"]["conditions"] = list(conditions)
+    level.update(changes)
+    return {**healthy(), "accessLevels": levels}
+
+
+def exposure_of(answers: dict[str, Any]) -> tuple[Any, str | None]:
+    snapshot, _ = collect(answers)
+    return settings(snapshot, FALLBACK)[0], gap_reason(snapshot, f"{FALLBACK}.network_exposure")
+
+
+def test_a_public_endpoint_in_an_enforced_perimeter_that_restricts_vertex_ai_is_restricted() -> (
+    None
+):
+    exposure, reason = exposure_of(healthy())
+    assert exposure is NetworkExposure.RESTRICTED
+    assert reason is None
+
+
+def test_a_perimeter_without_access_levels_restricts_too() -> None:
+    assert exposure_of(perimeters(status={"accessLevels": []}))[0] is NetworkExposure.RESTRICTED
+
+
+def test_a_perimeter_that_holds_a_folder_above_the_project_holds_the_project() -> None:
+    answers = perimeters(status={"resources": ["folders/5678"]})
+    answers["assets"] = audited(ancestors=WITH_FOLDER)
+    assert exposure_of(answers)[0] is NetworkExposure.RESTRICTED
+
+
+@pytest.mark.parametrize(
+    "answers",
+    [
+        pytest.param(
+            perimeters(status={"resources": ["projects/210987654322"]}), id="other project"
+        ),
+        pytest.param(
+            perimeters(status={"restrictedServices": ["storage.googleapis.com"]}),
+            id="does not restrict Vertex AI",
+        ),
+        pytest.param(
+            {**healthy(), "accessPolicies": {}, "servicePerimeters": {}}, id="no access policy"
+        ),
+        pytest.param(
+            {**healthy(), "servicePerimeters": {"servicePerimeters": []}}, id="no perimeter"
+        ),
+    ],
+)
+def test_a_public_endpoint_that_no_enforced_perimeter_restricts_is_public(
+    answers: dict[str, Any],
+) -> None:
+    exposure, reason = exposure_of(answers)
+    assert exposure is NetworkExposure.PUBLIC
+    assert reason is None
+
+
+@pytest.mark.parametrize(
+    ("answers", "reason"),
+    [
+        pytest.param(
+            perimeters(
+                useExplicitDryRunSpec=True,
+                status={"resources": []},
+                spec={"resources": ["projects/123456789012"]},
+            ),
+            PERIMETER_DRY_RUN,
+            id="dry run only",
+        ),
+        pytest.param(
+            perimeters(perimeterType="PERIMETER_TYPE_BRIDGE"), PERIMETER_BRIDGE, id="bridge"
+        ),
+        pytest.param(
+            perimeters(status={"ingressPolicies": [{"title": "CANARY-9c2d"}]}),
+            PERIMETER_INGRESS,
+            id="ingress policy",
+        ),
+        pytest.param(
+            perimeters(status={"accessLevels": [f"{POLICY}/accessLevels/missing"]}),
+            PERIMETER_LEVEL,
+            id="level not listed",
+        ),
+        pytest.param(
+            perimeters(
+                status={"accessLevels": ["accessPolicies/1/accessLevels/CANARY_9c2d_office"]}
+            ),
+            PERIMETER_LEVEL,
+            id="level of another policy",
+        ),
+        pytest.param(
+            with_level({"ipSubnetworks": ["203.0.113.0/24"], "members": ["user:CANARY-9c2d@x.io"]}),
+            PERIMETER_LEVEL,
+            id="level with members",
+        ),
+        pytest.param(
+            with_level({"ipSubnetworks": ["203.0.113.0/24"], "regions": ["DE"]}),
+            PERIMETER_LEVEL,
+            id="level with regions",
+        ),
+        pytest.param(
+            with_level(
+                {"ipSubnetworks": ["203.0.113.0/24"], "devicePolicy": {"requireScreenlock": True}}
+            ),
+            PERIMETER_LEVEL,
+            id="level with a device policy",
+        ),
+        pytest.param(
+            with_level({"ipSubnetworks": ["203.0.113.0/24"], "negate": True}),
+            PERIMETER_LEVEL,
+            id="level that negates the ranges",
+        ),
+        pytest.param(
+            with_level({"requiredAccessLevels": [f"{POLICY}/accessLevels/other"]}),
+            PERIMETER_LEVEL,
+            id="level that needs another level",
+        ),
+        pytest.param(
+            with_level({"ipSubnetworks": ["0.0.0.0/0"]}), PERIMETER_LEVEL, id="every IPv4"
+        ),
+        pytest.param(with_level({"ipSubnetworks": ["::/0"]}), PERIMETER_LEVEL, id="every IPv6"),
+        pytest.param(
+            with_level({"ipSubnetworks": ["CANARY-9c2d"]}), PERIMETER_LEVEL, id="no range"
+        ),
+        pytest.param(
+            with_level(basic=None, custom={"expr": {"expression": "CANARY-9c2d"}}),
+            PERIMETER_LEVEL,
+            id="custom level",
+        ),
+        pytest.param(perimeters(status={"restrictedServices": "x"}), PERIMETER_ODD, id="services"),
+        pytest.param(perimeters(perimeterType="CANARY-9c2d"), PERIMETER_ODD, id="unknown type"),
+        pytest.param(perimeters(status={"resources": "projects/1"}), PERIMETER_ODD, id="resources"),
+        pytest.param(
+            {**healthy(), "accessPolicies": {"accessPolicies": [{"name": "x"}]}},
+            PERIMETER_ODD,
+            id="policy name",
+        ),
+    ],
+)
+def test_a_perimeter_that_is_not_understood_leaves_the_exposure_unknown(
+    answers: dict[str, Any], reason: str
+) -> None:
+    exposure, found = exposure_of(answers)
+    assert exposure is None
+    assert found == reason
+
+
+def test_two_regular_perimeters_that_hold_the_project_leave_the_exposure_unknown() -> None:
+    answers = perimeters()
+    listed = answers["servicePerimeters"]
+    listed["servicePerimeters"][0]["status"]["resources"].append("projects/123456789012")
+    assert exposure_of(answers) == (None, PERIMETER_MANY)
+
+
+@pytest.mark.parametrize(
+    ("kind", "operation"),
+    [
+        ("accessPolicies", "accessPolicies.list"),
+        ("servicePerimeters", "servicePerimeters.list"),
+        ("accessLevels", "accessLevels.list"),
+    ],
+)
+def test_a_denied_perimeter_read_is_a_gap_naming_the_operation_and_the_status(
+    kind: str, operation: str
+) -> None:
+    snapshot, _ = collect({**healthy(), kind: DENIED})
+    reason = f"{operation} failed: 403 PERMISSION_DENIED"
+    assert settings(snapshot, FALLBACK)[0] is None
+    assert gap_reason(snapshot, f"{FALLBACK}.network_exposure") == reason
+    assert gap_reason(snapshot, f"vertex/{PROJECT}/organization/{kind}") == reason
+    assert CANARY not in snapshot.model_dump_json()
+
+
+def test_more_policies_than_the_limit_leave_the_exposure_unknown() -> None:
+    many = {"accessPolicies": [{"name": f"accessPolicies/{number}"} for number in range(1, 52)]}
+    snapshot, _ = collect({**healthy(), "accessPolicies": many})
+    assert settings(snapshot, FALLBACK)[0] is None
+    assert gap_reason(snapshot, f"{FALLBACK}.network_exposure") == PERIMETER_LIMIT
+    assert gap_reason(snapshot, f"vertex/{PROJECT}/organization/accessPolicies") == PERIMETER_LIMIT
+
+
+def test_a_project_without_an_organization_is_public_and_nothing_above_it_is_read() -> None:
+    answers = {**healthy(), "assets": audited(DATA_READ, ancestors=PROJECT_ONLY)}
+    snapshot, transport = collect(answers)
+    assert settings(snapshot, FALLBACK)[0] is NetworkExposure.PUBLIC
+    assert not [host for host, _, _ in transport.requests if host == ACM]
+    assert not [path for _, path, _ in transport.requests if path.endswith("batchGetAssetsHistory")]
+
+
+@pytest.mark.parametrize(
+    "ancestors",
+    [
+        pytest.param(["projects/123456789012", "folders/5678"], id="folder without organization"),
+        pytest.param(["folders/5678", "organizations/1234"], id="no project first"),
+        pytest.param(["projects/123456789012", "buckets/1", "organizations/1234"], id="odd name"),
+        pytest.param([], id="empty"),
+    ],
+)
+def test_ancestors_that_are_not_understood_leave_exposure_and_audit_unknown(
+    ancestors: list[str],
+) -> None:
+    answers = {**healthy(), "assets": audited(DATA_READ, ancestors=ancestors)}
+    snapshot, transport = collect(answers)
+    assert settings(snapshot, FALLBACK)[:2] == (None, None)
+    assert gap_reason(snapshot, f"{FALLBACK}.network_exposure") == ANCESTORS_ODD
+    assert not [host for host, _, _ in transport.requests if host == ACM]
+
+
+def test_a_private_endpoint_stays_private_whatever_the_perimeters_say() -> None:
+    snapshot, _ = collect({**healthy(), "accessPolicies": DENIED})
+    assert settings(snapshot, CLASSIFIER)[0] is NetworkExposure.PRIVATE
+    assert gap_reason(snapshot, f"{CLASSIFIER}.network_exposure") is None
+
+
+def test_a_dedicated_public_endpoint_is_never_restricted_because_perimeters_do_not_cover_it() -> (
+    None
+):
+    # Google's table of endpoint types: VPC Service Controls is not supported for them.
+    dedicated = with_public_endpoint(healthy(), dedicatedEndpointEnabled=True)
+    assert exposure_of(dedicated) == (None, DEDICATED_ENDPOINT)
+    open_perimeter = perimeters(status={"restrictedServices": ["storage.googleapis.com"]})
+    assert exposure_of(with_public_endpoint(open_perimeter, dedicatedEndpointEnabled=True)) == (
+        NetworkExposure.PUBLIC,
+        None,
+    )
+    assert exposure_of(with_public_endpoint(healthy(), dedicatedEndpointEnabled=False))[0] is (
+        NetworkExposure.RESTRICTED
+    )
+
+
+def test_a_dedicated_endpoint_flag_that_is_not_a_boolean_leaves_the_exposure_unknown() -> None:
+    answers = with_public_endpoint(healthy(), dedicatedEndpointEnabled="true")
+    assert exposure_of(answers) == (None, ENDPOINT_ODD)
+
+
+class FailedSession:
+    """The signed session, refusing every request with a message that holds a canary."""
+
+    class Response:
+        status_code = 403
+
+        def json(self) -> Any:
+            return {
+                "error": {
+                    "code": 403,
+                    "message": f"{CANARY} permission denied on accessPolicies/{CANARY}",
+                    "status": "PERMISSION_DENIED",
+                }
+            }
+
+    def get(self, url: str, params: Mapping[str, str], timeout: int) -> Any:
+        return self.Response()
+
+
+def test_the_message_of_a_refused_call_never_reaches_the_gap_or_the_snapshot() -> None:
+    transport = _GoogleTransport.__new__(_GoogleTransport)
+    transport._session = FailedSession()  # pyright: ignore[reportPrivateUsage]
+    with pytest.raises(ApiError) as refused:
+        transport.get(ACM, "accessPolicies", {"parent": "organizations/1234"})
+    assert (refused.value.http_status, refused.value.status) == (403, "PERMISSION_DENIED")
+    snapshot = VertexCollector(PROJECT, [LOCATION], _Refusing(healthy()), WHEN).collect()
+    assert gap_reason(snapshot, f"vertex/{PROJECT}/organization/accessPolicies") == (
+        "accessPolicies.list failed: 403 PERMISSION_DENIED"
+    )
+    assert CANARY not in snapshot.model_dump_json()
+
+
+class _Refusing(Recorded):
+    """Recorded answers, except that the access policies come from the refused session."""
+
+    def get(self, host: str, path: str, params: Mapping[str, str]) -> Any:
+        if host == ACM and path == "accessPolicies":
+            real = _GoogleTransport.__new__(_GoogleTransport)
+            real._session = FailedSession()  # pyright: ignore[reportPrivateUsage]
+            return real.get(host, path, params)
+        return super().get(host, path, params)
+
+
+def test_a_perimeter_that_cannot_be_read_is_unknown_when_the_policy_is_not_read_at_all() -> None:
+    snapshot, _ = collect({**healthy(), "assets": DENIED})
+    assert gap_reason(snapshot, f"{FALLBACK}.network_exposure") == (
+        "assets.list failed: 403 PERMISSION_DENIED"
+    )
+    assert gap_reason(snapshot, f"vertex/{PROJECT}/allowPolicy") == (
+        "assets.list failed: 403 PERMISSION_DENIED"
+    )
+
+
+def test_the_organization_is_read_once_per_run_with_no_deployed_model() -> None:
+    answers: dict[str, Any] = {
+        **healthy(),
+        "endpoints": {"endpoints": []},
+        "assets": audited(ancestors=WITH_FOLDER),
+    }
+    transport = Recorded(answers)
+    VertexCollector(PROJECT, [LOCATION, "us-central1"], transport, WHEN).collect()
+    org_calls = [
+        (host, path)
+        for host, path, _ in transport.requests
+        if host == ACM or path.endswith("batchGetAssetsHistory")
+    ]
+    assert org_calls == [
+        ("cloudasset.googleapis.com", "organizations/1234:batchGetAssetsHistory"),
+        ("cloudasset.googleapis.com", "organizations/1234:batchGetAssetsHistory"),
+        (ACM, "accessPolicies"),
+        (ACM, f"{POLICY}/servicePerimeters"),
+        (ACM, f"{POLICY}/accessLevels"),
+    ]
+    assert transport.requests[-1][2] == {"pageSize": "100"}
+    parents = [params for _, path, params in transport.requests if path == "accessPolicies"]
+    assert parents == [{"parent": "organizations/1234", "pageSize": "100"}]
+    history = [
+        params for _, path, params in transport.requests if path.endswith("batchGetAssetsHistory")
+    ]
+    assert [params["assetNames"] for params in history] == [
+        "//cloudresourcemanager.googleapis.com/folders/5678",
+        "//cloudresourcemanager.googleapis.com/organizations/1234",
+    ]
+    assert {params["contentType"] for params in history} == {"IAM_POLICY"}
+    assert all("readTimeWindow.startTime" not in params for params in history)
+
+
+def test_a_denied_organization_read_with_no_deployed_model_is_still_a_gap() -> None:
+    answers: dict[str, Any] = {
+        **healthy(),
+        "endpoints": {"endpoints": []},
+        "accessPolicies": DENIED,
+        "history:organizations/1234": DENIED,
+    }
+    snapshot, _ = collect(answers)
+    assert gap_scopes(snapshot) >= {
+        f"vertex/{PROJECT}/organization/accessPolicies",
+        f"vertex/{PROJECT}/organization/auditConfigs",
+    }
+
+
+def test_nothing_of_the_perimeters_or_the_audit_levels_reaches_the_snapshot() -> None:
+    answers = {**healthy(), "assets": audited(ancestors=WITH_FOLDER)}
+    snapshot, _ = collect(answers)
+    text = snapshot.model_dump_json()
+    for kept in (
+        "CANARY",
+        "9988776655",
+        "accessPolicies/",
+        "203.0.113",
+        "198.51.100",
+        "210987654321",
+    ):
+        assert kept not in text
+    assert snapshot.schema_version == "0.8"
+
+
+# Audit configuration of the folders and the organization above the project.
+
+ENABLED_ABOVE = [
+    {"service": "allServices", "auditLogConfigs": [{"logType": "DATA_READ"}]},
+]
+EXEMPTING = [
+    {
+        "service": "aiplatform.googleapis.com",
+        "auditLogConfigs": [
+            {"logType": "DATA_READ", "exemptedMembers": ["user:CANARY-9c2d-exempt@example.com"]}
+        ],
+    }
+]
+
+
+def above(*, folder: Any = None, organization: Any = None, project: Any = None) -> dict[str, Any]:
+    """The healthy answers with `auditConfigs` at each level; `project` is as in `audited`."""
+    answers = {**healthy(), "assets": project or audited(ancestors=WITH_FOLDER)}
+    for key, name, configs in (
+        ("history:folders/5678", "history-folders", folder),
+        ("history:organizations/1234", "history-organizations", organization),
+    ):
+        recorded = fixture(name)
+        if isinstance(configs, Exception):
+            answers[key] = configs
+            continue
+        if configs is not None:
+            recorded["assets"][0]["asset"]["iamPolicy"]["auditConfigs"] = configs
+        answers[key] = recorded
+    return answers
+
+
+def logging_of(answers: dict[str, Any]) -> tuple[Any, str | None]:
+    snapshot, _ = collect(answers)
+    return settings(snapshot, FALLBACK)[1], gap_reason(snapshot, f"{FALLBACK}.request_logging")
+
+
+@pytest.mark.parametrize(
+    "answers",
+    [
+        pytest.param(above(organization=ENABLED_ABOVE), id="organization enables"),
+        pytest.param(above(folder=ENABLED_ABOVE), id="folder enables"),
+        pytest.param(
+            above(project=audited(DATA_READ, ancestors=WITH_FOLDER)), id="project enables"
+        ),
+        pytest.param(
+            above(
+                organization=ENABLED_ABOVE,
+                project=audited({"logType": "DATA_WRITE"}, ancestors=WITH_FOLDER),
+            ),
+            id="a lower level that lists only writes does not turn reads off",
+        ),
+    ],
+)
+def test_a_level_that_enables_data_access_logs_with_no_exemption_anywhere_logs_requests(
+    answers: dict[str, Any],
+) -> None:
+    assert logging_of(answers) == (True, None)
+
+
+def test_no_level_that_enables_data_access_logs_means_off_when_every_level_was_read() -> None:
+    assert logging_of(above(project=audited(ancestors=WITH_FOLDER))) == (False, None)
+
+
+@pytest.mark.parametrize(
+    "answers",
+    [
+        pytest.param(
+            above(organization=EXEMPTING, project=audited(DATA_READ, ancestors=WITH_FOLDER)),
+            id="organization",
+        ),
+        pytest.param(above(folder=EXEMPTING, organization=ENABLED_ABOVE), id="folder"),
+        pytest.param(above(folder=EXEMPTING), id="folder that is the only level with logs"),
+    ],
+)
+def test_an_exemption_at_any_level_leaves_request_logging_unknown(answers: dict[str, Any]) -> None:
+    logged, reason = logging_of(answers)
+    assert logged is None
+    assert reason == AUDIT_EXEMPTS
+
+
+def test_an_ancestor_that_is_denied_is_a_gap_naming_the_operation_and_the_status() -> None:
+    answers = above(organization=DENIED, project=audited(DATA_READ, ancestors=WITH_FOLDER))
+    snapshot, _ = collect(answers)
+    reason = "batchGetAssetsHistory failed: 403 PERMISSION_DENIED"
+    assert settings(snapshot, FALLBACK)[1] is None
+    assert gap_reason(snapshot, f"{FALLBACK}.request_logging") == reason
+    assert gap_reason(snapshot, f"vertex/{PROJECT}/organization/auditConfigs") == reason
+    assert CANARY not in snapshot.model_dump_json()
+
+
+@pytest.mark.parametrize(
+    ("recorded", "reason"),
+    [
+        pytest.param({}, ANCESTOR_POLICY_MISSING, id="no asset"),
+        pytest.param(
+            {"assets": [{"asset": {"name": "//x/folders/9"}}]},
+            ANCESTOR_POLICY_MISSING,
+            id="another asset",
+        ),
+        pytest.param(
+            {"assets": [{"asset": {"name": "//cloudresourcemanager.googleapis.com/folders/5678"}}]},
+            ANCESTOR_POLICY_MISSING,
+            id="no policy",
+        ),
+    ],
+)
+def test_an_ancestor_whose_policy_is_not_returned_is_not_read_as_having_no_logs(
+    recorded: dict[str, Any], reason: str
+) -> None:
+    answers = above(project=audited(ancestors=WITH_FOLDER))
+    answers["history:folders/5678"] = recorded
+    assert logging_of(answers) == (None, reason)
+
+
+def test_an_audit_configuration_of_another_shape_at_an_ancestor_is_unknown() -> None:
+    answers = above(organization=[{"service": 7, "auditLogConfigs": []}])
+    assert logging_of(answers) == (None, AUDIT_ODD)
+
+
+def test_other_request_logging_still_needs_every_level_read_before_off() -> None:
+    answers = with_public_endpoint(
+        above(project=audited(ancestors=WITH_FOLDER)),
+        predictRequestResponseLoggingConfig={"enabled": True},
+    )
+    assert logging_of(answers) == (None, OTHER_LOGS)

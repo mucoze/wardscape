@@ -12,7 +12,8 @@ models an endpoint serves.
 The first version left five things unread: whether Model Armor screens the prompts of the project,
 the MCP servers and tools that Agent Registry lists, the roles that the identities of engines hold,
 models that no endpoint serves, and the logging and network settings around them. Sections 10 to 13
-of the design close the first four; the last stays out of scope.
+of the design close the first four; sections 14 and 15 close the last, for projects in an
+organization.
 
 ## Scope
 
@@ -22,17 +23,23 @@ of the design close the first four; the last stays out of scope.
 - In the same run: the Model Armor floor setting of the project, the MCP servers that Agent
   Registry lists in each location, the allow policy of the project with the permissions of its
   roles, and the models of the Model Registry that no endpoint serves.
+- In the same run, when the ancestors of the project name an organization: the VPC Service Controls
+  perimeters of the organization and the audit configuration of the folders and the organization
+  above the project (14 and 15). Both are read also when the project has no deployed model.
 - An optional dependency on `google-auth` and `requests`, installed with
   `pip install wardscape[gcp]`. Both are imported only by the transport that signs requests.
 - Tests that use recorded responses behind a fake transport. No test or CI job calls Google Cloud.
   The fixtures are written from the field names of the public discovery documents of the five APIs
   (`<api>.googleapis.com/$discovery/rest?version=v1` for `aiplatform`, `modelarmor`,
-  `agentregistry`, `cloudasset` and `iam`) and from the permissions that Google's IAM reference
+  `agentregistry`, `cloudasset`, `iam` and `accesscontextmanager`) and from the permissions that Google's IAM reference
   lists for its predefined roles, not recorded from an account.
 - A least-privilege custom role in the documentation with seven permissions:
   `aiplatform.reasoningEngines.list`, `aiplatform.endpoints.list`, `aiplatform.models.list`,
   `modelarmor.floorSettings.get`, `agentregistry.mcpServers.list`,
-  `cloudasset.assets.listIamPolicy` and `iam.roles.get`. The predefined `roles/aiplatform.viewer`
+  `cloudasset.assets.listIamPolicy` and `iam.roles.get`; a second role at the organization adds
+  `accesscontextmanager.policies.list`, `accesscontextmanager.servicePerimeters.list`,
+  `accesscontextmanager.accessLevels.list` and `cloudasset.assets.exportIamPolicy`, which
+  `batchGetAssetsHistory` needs for the content type `IAM_POLICY`, for the reads of 14 and 15. The predefined `roles/aiplatform.viewer`
   is not enough and grants more: it can also query engines and RAG corpora.
 
 ## Out of scope
@@ -40,13 +47,11 @@ of the design close the first four; the last stays out of scope.
 - Several projects in one snapshot. Collect each and scan them separately.
 - Validation against more real projects. One read-only run is recorded in
   [CHANGELOG.md](../../CHANGELOG.md).
-- VPC Service Controls. Perimeters belong to an access policy of the organization, so a model on a
-  public endpoint keeps an unknown `network_exposure`
-  ([deployment-settings-collectors.md](deployment-settings-collectors.md)).
-- The Cloud Audit Logs configuration of folders and the organization. Data Access logs record who
-  called an engine, not the tool calls it made, so they can never make `audit_logging` true. The
-  project's own configuration sets `request_logging` of deployed models
-  ([deployment-settings-collectors.md](deployment-settings-collectors.md)).
+- Data Access logs record who called an engine, not the tool calls it made, so they can never make
+  `audit_logging` true. They set only `request_logging` of deployed models (15).
+- Dry-run perimeters, perimeter bridges, ingress policies, access levels that are not IP ranges,
+  `lookupConfiguredServicePerimeter` and the traffic that a perimeter allows out of the project:
+  a model behind any of them keeps an unknown `network_exposure` (14).
 - Model Armor templates. A template protects a call only when the caller names it in that call,
   which is code; only the floor setting, which the project applies to every call, counts (see 10).
 - Which agent uses which MCP server. Agent Registry has `bindings` from an agent to a server, but
@@ -74,6 +79,10 @@ of the design close the first four; the last stays out of scope.
    | floor setting | `projects.locations.getFloorSetting`, location `global` | `modelarmor.googleapis.com` | run |
    | allow policy | `assets.list` of the project, `contentType=IAM_POLICY`, `assetTypes=cloudresourcemanager.googleapis.com/Project` | `cloudasset.googleapis.com` | run |
    | role | `roles.get`, `projects.roles.get` or `organizations.roles.get` | `iam.googleapis.com` | role |
+   | access policies | `accessPolicies.list`, `parent=organizations/<id>` | `accesscontextmanager.googleapis.com` | run, only with an organization |
+   | service perimeters | `accessPolicies.servicePerimeters.list` | `accesscontextmanager.googleapis.com` | policy |
+   | access levels | `accessPolicies.accessLevels.list`, only for the policy of the perimeter that holds the project and names levels | `accesscontextmanager.googleapis.com` | run |
+   | ancestor audit configuration | `batchGetAssetsHistory`, `contentType=IAM_POLICY`, one `assetNames` value, no time window (the current state) | `cloudasset.googleapis.com` | folder or organization above the project |
 
 2. **Engine to agent.** The key is `<project>/<location>/<engine id>`, the node `agent/<key>`, the
    name `displayName`. The identity is `spec.effectiveIdentity`, else `spec.serviceAccount`, and
@@ -119,8 +128,8 @@ of the design close the first four; the last stays out of scope.
    no location can be read, the command stops with exit code 2. Messages name the operation and the
    status code, not the message text of Google, which can repeat input. A name of an unexpected
    shape is skipped with a gap. The run reads at most 500 resources of each kind per location; more
-   gives a gap. The calls made once per run (10 and 12) never stop it: a failure becomes the gaps
-   that those sections name.
+   gives a gap. The calls made once per run (10, 12, 14 and 15) never stop it: a failure becomes the
+   gaps that those sections name.
 9. **Input checks.** `--project` must match the shape of a project id and `--location` that of a
    location (`europe-west4`, `global`); a value of another shape stops the run without being
    repeated.
@@ -174,8 +183,9 @@ of the design close the first four; the last stays out of scope.
     kept. No engine is linked to a server (see Out of scope).
 
 12. **Allow policy and roles.** The allow policy of the project is read once per run, with its
-    `ancestors`, when the run collects an identity or a deployed model; its `auditConfigs` set
-    `request_logging` ([deployment-settings-collectors.md](deployment-settings-collectors.md)). Every role that a binding names for a collected identity is read once per run, at
+    `ancestors`, also when the run collects no identity and no deployed model, because 14 and 15
+    need the ancestors; its `auditConfigs` set `request_logging`
+    ([deployment-settings-collectors.md](deployment-settings-collectors.md)). Every role that a binding names for a collected identity is read once per run, at
     most 100 roles; only its `includedPermissions` are kept, and title and description are dropped.
     A binding applies to an identity when a member is `serviceAccount:<email>` of a service account,
     `principal://<identity>` of an agent identity, `allUsers` or `allAuthenticatedUsers`. The
@@ -212,9 +222,67 @@ of the design close the first four; the last stays out of scope.
     it and no request reaches it, so it has no `prompt_attack_filter` gap. It shows in a bill of
     materials and as a target of roles.
 
+14. **VPC Service Controls.** A perimeter can refuse requests to a public endpoint from outside
+    it, so it decides `network_exposure` of a model on a public endpoint. It is read once per run
+    when the `ancestors` of the project asset (12) end with `organizations/<id>`, whether or not
+    the project has a deployed model. `ancestors` is a list from the project to the organization,
+    such as `projects/<number>`, `folders/<id>`, `organizations/<id>`; any other shape gives
+    unknown. The reads are `accessPolicies.list` with `parent=organizations/<id>`, then
+    `servicePerimeters.list` of each policy, then `accessLevels.list` of the one policy of the
+    perimeter that decides, only when that perimeter names levels. At most 50 policies and 500
+    perimeters or levels are read; more gives unknown. A `resources` entry of a perimeter holds the
+    project when it is `projects/<number>` of the project or `folders/<id>` of a folder among its
+    ancestors. The decision uses `status`, which is enforced, and never `spec`, which is a dry run:
+
+    | State | When |
+    |---|---|
+    | restricted | the endpoint is not a dedicated public endpoint, exactly one regular perimeter holds the project in `status.resources`, `status.restrictedServices` lists `aiplatform.googleapis.com`, `status.ingressPolicies` is empty, and each name of `status.accessLevels` is a basic access level whose every condition sets only `ipSubnetworks`, without `negate`, and none of them is a range of prefix length 0 |
+    | public | the project has no folder or organization above it (see below), or every policy and perimeter was read and no perimeter holds the project in `status`, or the one that holds it does not list `aiplatform.googleapis.com` as restricted |
+    | unknown | the endpoint is a dedicated public endpoint (`dedicatedEndpointEnabled` is `true`) and a perimeter would give `restricted`, because Google's table of endpoint types says VPC Service Controls is not supported for it; a perimeter holds the project only in `spec`; a bridge holds it; the perimeter has an ingress policy; an access level is custom, is missing from the list, or has a condition on members, regions, a device policy, required levels, VPC networks or `negate`, or admits every address; any field that decides has another type or value; a call failed or was over the limit; the `ancestors` are not understood |
+
+    Perimeter and level names, titles, resources, ranges, members and egress policies are read
+    for the decision and dropped. A perimeter that Google's responses show to a caller is the
+    only one that is read: a policy that the identity may not list does not appear in
+    `accessPolicies.list`, and the project then reads as public although a hidden perimeter may
+    hold it. That limit is in the threat model.
+
+    A project with no folder and no organization, whose `ancestors` are only `projects/<number>`,
+    is public without a read. Google's page "Troubleshoot services within perimeter" says: "A
+    perimeter can only contain projects from its parent organization." A project outside every
+    organization is therefore in no perimeter.
+
+    A failed call gives the gap `vertex/<project>/organization/accessPolicies`,
+    `.../servicePerimeters` or `.../accessLevels`, with the operation and the status. The model's
+    gap `network_exposure` names the state that made it unknown, never a name or value from a
+    response.
+
+15. **Inherited audit configuration.** Google combines the audit configuration of the hierarchy:
+    a lower level can enable a log type but cannot disable one that a higher level enables, and
+    the exempted principals of every level add up. The `auditConfigs` of the project (12) and of
+    each folder and the organization among its `ancestors` are read once per run, whether or not
+    the project has a deployed model, with `batchGetAssetsHistory` for the asset name
+    `//cloudresourcemanager.googleapis.com/folders/<id>` or `.../organizations/<id>`, the content
+    type `IAM_POLICY` and no time window, which returns the current state. The call is a `GET`;
+    `getIamPolicy` is a `POST`. A response that does not hold the asset or its `iamPolicy` is not
+    read; no policy at all is not the same as an empty one. The configurations of `allServices`
+    and `aiplatform.googleapis.com` of all levels together give one of four states:
+
+    | State | When |
+    |---|---|
+    | on | some level enables `DATA_READ` for them and no `exemptedMembers` appears at any level |
+    | exempt | any level lists an exempted member in a `DATA_READ` configuration of them: unknown |
+    | off | every level was read and none enables `DATA_READ` for them |
+    | unknown | a level could not be read, was not returned or has a field of another shape |
+
+    `request_logging` of a model on a public endpoint is then as in
+    [deployment-settings-collectors.md](deployment-settings-collectors.md), section 6. Members are
+    never kept. A failed call gives the gap `vertex/<project>/organization/auditConfigs`, with the
+    operation and the status.
+
 ## Threat model
 
-New input: responses from the Vertex AI, Agent Registry, Model Armor, Cloud Asset and IAM APIs,
+New input: responses from the Vertex AI, Agent Registry, Model Armor, Cloud Asset, IAM and Access
+Context Manager APIs,
 which anyone who can edit a resource can shape. A registered MCP server's publisher controls its
 tool names and hints. Every name passes through the same checks as other collectors: ids are
 limited to a safe alphabet, names are escaped on output, and no value from a response appears in an
@@ -240,3 +308,13 @@ collector cannot change the project. The threat model is updated.
 - [x] Models without an endpoint become model nodes.
 - [x] Every new call is a `GET`, and a canary in every dropped field of the new responses never
       appears in the snapshot, an error or a gap.
+- [x] A model on a public endpoint is `restricted`, `public` or unknown by the table of 14, with a
+      recorded response for each state, and a dry-run perimeter, a bridge, an ingress policy and a
+      level that is not an IP range give unknown.
+- [x] `request_logging` follows 15: a higher level cannot be turned off by a lower one, and an
+      exemption at any level gives unknown.
+- [x] A denied or failed call of 14 or 15 gives a gap that names the operation and the status.
+- [x] The reads of 14 and 15 are made once per run, only with `GET`, also with no deployed model,
+      and not at all for a project with no organization above it.
+- [x] A canary in every dropped field of the new responses never appears in the snapshot, an error
+      or a gap, and `schema_version` stays `0.8`.

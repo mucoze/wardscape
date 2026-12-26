@@ -4,6 +4,20 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 and the package follows [Semantic Versioning](https://semver.org/). What a version change promises
 for each interface is in [docs/versioning.md](docs/versioning.md).
 
+## Unreleased
+
+### Added
+
+- `collect vertex` reads the VPC Service Controls perimeters of the organization and the audit
+  configuration of the folders and the organization above the project, with `GET` requests, once per
+  run and also when the project has no deployed model. A model on a public endpoint gets
+  `network_exposure` `restricted` or `public`, and `request_logging` combines the project and its
+  ancestors as Google does, where 0.3.0 left them unknown. Dry-run perimeters, bridges, ingress
+  policies, dedicated public endpoints, other access-level conditions, exempted callers, and any
+  call that was denied or not understood stay unknown with a gap. The collector needs four more read
+  permissions at the organization (see the guide) and `schema_version` stays `0.8`. It is tested on
+  responses written from Google's discovery documents, not yet on a real organization.
+
 ## 0.3.0 - alpha
 
 Still an alpha. The command line gains the options `--history`, `--format ocsf`, `--rules` and
