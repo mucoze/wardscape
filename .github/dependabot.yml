@@ -8,3 +8,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+  # The Action's hash-pinned requirements, including action/aws-requirements.txt, are not in
+  # uv.lock's format, so uv's updates do not reach them.
+  - package-ecosystem: pip
+    directory: /action
+    schedule:
+      interval: weekly

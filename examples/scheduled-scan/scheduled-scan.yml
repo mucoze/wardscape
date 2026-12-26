@@ -1,0 +1,86 @@
+# Scans AWS accounts with wardscape every Monday and reports what changed since the last run.
+# Put this file in a private repository at .github/workflows/, replace WARDSCAPE_COMMIT with the
+# commit of wardscape to run. The other actions are pinned to commits, so no tag can move under
+# the job; Dependabot updates them in a repository that enables it.
+# Secrets: WARDSCAPE_AWS_ROLE (the role wardscape-ci) and WARDSCAPE_AWS_ACCOUNTS, one NAME=ID
+# line per account. Create the roles with aws-setup.sh in this folder. No AWS key is stored.
+# GitHub removes a cache entry that nobody used for 7 days, and a Monday run can start later than
+# the last one saved it. On Thursday a job without AWS access therefore only restores the history,
+# which keeps it.
+name: wardscape scan
+on:
+  schedule:
+    - cron: "0 5 * * 1"
+    - cron: "0 5 * * 4"
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: scheduled-scan
+  cancel-in-progress: false
+jobs:
+  keep-history:
+    if: github.event.schedule == '0 5 * * 4'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: wardscape-history
+          key: wardscape-history-${{ github.run_id }}
+          restore-keys: wardscape-history-
+  scan:
+    if: github.event.schedule != '0 5 * * 4'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: wardscape-history
+          key: wardscape-history-${{ github.run_id }}
+          restore-keys: wardscape-history-
+      - name: Write the AWS configuration
+        id: aws-config
+        env:
+          ACCOUNTS: ${{ secrets.WARDSCAPE_AWS_ACCOUNTS }}
+        run: |
+          set -euo pipefail
+          config="$RUNNER_TEMP/aws-config"
+          : >"$config"
+          names=""
+          while IFS= read -r line; do
+            [[ -z "$line" ]] && continue
+            if [[ ! $line =~ ^([A-Za-z0-9_-]{1,64})=([0-9]{12})$ ]]; then
+              echo "::error::WARDSCAPE_AWS_ACCOUNTS needs one NAME=ID line per account" >&2
+              exit 2
+            fi
+            name="${BASH_REMATCH[1]}"
+            printf '[profile %s]\nrole_arn = arn:aws:iam::%s:role/wardscape-read\ncredential_source = Environment\nduration_seconds = 900\n\n' \
+              "$name" "${BASH_REMATCH[2]}" >>"$config"
+            names+="$name"$'\n'
+          done <<<"$ACCOUNTS"
+          [[ -n "$names" ]] || { echo "::error::WARDSCAPE_AWS_ACCOUNTS lists no account" >&2; exit 2; }
+          echo "AWS_CONFIG_FILE=$config" >>"$GITHUB_ENV"
+          { echo "profiles<<END_OF_PROFILES"; printf '%s' "$names"; echo "END_OF_PROFILES"; } >>"$GITHUB_OUTPUT"
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ secrets.WARDSCAPE_AWS_ROLE }}
+          aws-region: eu-north-1
+          role-duration-seconds: 900
+          role-skip-session-tagging: true
+      - uses: mucoze/wardscape@WARDSCAPE_COMMIT
+        with:
+          aws-profiles: ${{ steps.aws-config.outputs.profiles }}
+          aws-regions: eu-north-1
+          history-dir: wardscape-history
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: always()
+        with:
+          path: wardscape-history
+          key: wardscape-history-${{ github.run_id }}

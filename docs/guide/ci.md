@@ -5,8 +5,8 @@
 The repository's `action.yml` is a composite action. It installs wardscape from the checkout of the
 tag or commit that your `uses:` line names, with the dependencies and build backend listed with
 hashes in `action/requirements.txt` and `action/build-requirements.txt`, then runs `wardscape scan`
-on each file you list. The package index is its only network access, and wardscape itself is never
-taken from it. It needs a Linux or macOS runner with Python 3.12 or newer (`ubuntu-latest` has it;
+on each file you list. The package index is its only network access, besides the AWS read calls that
+`aws-regions` adds, and wardscape itself is never taken from it. It needs a Linux or macOS runner with Python 3.12 or newer (`ubuntu-latest` has it;
 otherwise run `actions/setup-python` first).
 
 ```yaml
@@ -21,7 +21,8 @@ otherwise run `actions/setup-python` first).
     sarif_file: wardscape-results
 ```
 
-Inputs: `paths` (one file per line), `format`, `output-dir` (default `wardscape-results`), `fail-on`, `fail-on-unknown`, `evidence`, `prowler`
+Inputs: `paths` (one file per line; optional when `aws-regions` is set), `aws-profiles` and `aws-regions` (see
+[Scan AWS accounts every week](#scan-aws-accounts-every-week)), `format`, `output-dir` (default `wardscape-results`), `fail-on`, `fail-on-unknown`, `evidence`, `prowler`
 and `accept`, which work as the options of `wardscape scan`, and `history-dir`, described in
 [Report what changed since the last run](#report-what-changed-since-the-last-run). `fail-on-unknown` takes `true` or
 `false`. Reports other than `text` are written
@@ -133,7 +134,43 @@ jobs:
 ```
 
 A cache key that includes the run id saves the folder after every run, and `restore-keys` finds the
-latest one. See [the specification](../specs/finding-history.md).
+latest one. GitHub removes a cache entry that nobody used for 7 days, so a job that runs less often
+than weekly, or a weekly run that starts late, loses the history; add a second schedule that only
+restores the cache, as the [weekly AWS workflow](#scan-aws-accounts-every-week) does. See
+[the specification](../specs/finding-history.md).
+
+## Scan AWS accounts every week
+
+With `aws-regions` the Action reads AWS accounts before it scans. It installs boto3 (hash-pinned in
+`action/aws-requirements.txt`, and only for this input), runs `wardscape collect bedrock` with every
+profile in `aws-profiles` and every region in `aws-regions`, one value per line, writes the snapshot
+to `wardscape-aws.json` and scans it together with `paths`. A collection that fails exits with 2
+after the other files are scanned. The Action never holds an AWS key of its own: the workflow gives
+it credentials, and the install step removes `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and
+`AWS_SESSION_TOKEN` first, and the two variables with which a process asks GitHub for the job's token.
+
+With `history-dir`, the step summary of the run lists, for each scanned file, how many failures are
+new, returning, unchanged, resolved, no longer present and now unknown, and the date of the run it
+compared with, or that the history started.
+
+[`examples/scheduled-scan/scheduled-scan.yml`](../../examples/scheduled-scan/scheduled-scan.yml) is a
+workflow that does this every Monday. It holds no AWS key. GitHub gives each
+run a token, and AWS turns it into 15-minute credentials for the role `wardscape-ci`, which can do
+nothing but take the read-only role `wardscape-read` in each account:
+
+1. In each account, in AWS CloudShell, run
+   [`examples/scheduled-scan/aws-setup.sh`](../../examples/scheduled-scan/aws-setup.sh). Run
+   `bash aws-setup.sh ci OWNER/REPO NAME` in the first account (AWS then trusts only that
+   repository's `main`) and `bash aws-setup.sh read CI_ACCOUNT_ID NAME` in each further one.
+   `remove` deletes what the script created.
+2. Store the printed role as the repository secret `WARDSCAPE_AWS_ROLE`, and one `NAME=ID` line per
+   account as `WARDSCAPE_AWS_ACCOUNTS`.
+3. Copy the workflow to `.github/workflows/` and replace `WARDSCAPE_COMMIT` with the commit of
+   wardscape to run. Its other actions are already pinned to commits.
+
+Keep the repository private: the reports describe your accounts. The cache that holds the history
+is readable by any job of the repository, so run the workflow only where you trust every job. See
+[the specification](../specs/scheduled-scan.md).
 
 ## Send findings to a SIEM
 

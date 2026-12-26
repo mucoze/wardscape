@@ -7,8 +7,17 @@ branding:
 
 inputs:
   paths:
-    description: Manifest (.yaml, .yml) or snapshot (.json) files to scan, one per line.
-    required: true
+    description: Manifest (.yaml, .yml) or snapshot (.json) files to scan, one per line. Required unless aws-regions is set.
+    required: false
+    default: ""
+  aws-profiles:
+    description: AWS profiles to read with aws-regions, one per line; each is one account. Default is the standard credential chain.
+    required: false
+    default: ""
+  aws-regions:
+    description: AWS regions to read with wardscape collect bedrock, one per line. The result is scanned with the listed paths. Installs boto3, and needs AWS credentials in the environment or a profile.
+    required: false
+    default: ""
   format:
     description: Output format, one of text, json, sarif or html. Anything but text is written to a file in output-dir.
     required: false
@@ -54,6 +63,7 @@ runs:
       shell: bash
       env:
         VENV_DIR: ${{ runner.temp }}/wardscape-venv
+        INPUT_AWS_REGIONS: ${{ inputs.aws-regions }}
       run: bash "$GITHUB_ACTION_PATH/action/install.sh"
     - name: Scan
       id: scan
@@ -61,6 +71,8 @@ runs:
       env:
         VENV_DIR: ${{ runner.temp }}/wardscape-venv
         INPUT_PATHS: ${{ inputs.paths }}
+        INPUT_AWS_PROFILES: ${{ inputs.aws-profiles }}
+        INPUT_AWS_REGIONS: ${{ inputs.aws-regions }}
         INPUT_FORMAT: ${{ inputs.format }}
         INPUT_OUTPUT_DIR: ${{ inputs.output-dir }}
         INPUT_FAIL_ON: ${{ inputs.fail-on }}

@@ -2,8 +2,11 @@
 # Runs `wardscape scan` once per listed file. Inputs arrive as environment variables so that
 # their values are never parsed as shell code. Every file is scanned before the step fails, and
 # the worst exit code is returned. With history-dir, each file has its own history file there.
+# With aws-regions, `wardscape collect bedrock` first reads the accounts into wardscape-aws.json,
+# which is then scanned like a listed file; a failed collection exits 2 after the others.
 set -uo pipefail
 
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 venv="${VENV_DIR:?VENV_DIR is not set}"
 format="${INPUT_FORMAT:-text}"
 out_dir="${INPUT_OUTPUT_DIR:-wardscape-results}"
@@ -33,6 +36,43 @@ history_dir="${INPUT_HISTORY_DIR:-}"
 
 worst=0
 count=0
+paths="${INPUT_PATHS:-}"
+aws_failed=""
+profiles="${INPUT_AWS_PROFILES:-}"
+regions="${INPUT_AWS_REGIONS:-}"
+
+if [[ -n "${profiles//[[:space:]]/}" && -z "${regions//[[:space:]]/}" ]]; then
+  echo "::error::aws-profiles needs aws-regions" >&2
+  exit 2
+fi
+if [[ -n "${regions//[[:space:]]/}" ]]; then
+  # --option=value cannot be read as another option, whatever the value starts with.
+  collect=()
+  while IFS= read -r region; do
+    [[ -n "$region" ]] && collect+=("--region=$region")
+  done <<<"$regions"
+  while IFS= read -r profile; do
+    [[ -n "$profile" ]] && collect+=("--profile=$profile")
+  done <<<"$profiles"
+  if "$venv/bin/wardscape" collect bedrock "${collect[@]}" --output wardscape-aws.json; then
+    paths+=$'\nwardscape-aws.json'
+  else
+    echo "::error::collecting the AWS accounts failed" >&2
+    worst=2
+    aws_failed=1
+  fi
+fi
+
+summary="${GITHUB_STEP_SUMMARY:-}"
+if [[ -n "$history_dir" && -n "$summary" ]]; then
+  {
+    echo "### wardscape: what changed since the last run"
+    echo
+    echo "| Scanned file | New | Returning | Unchanged | Resolved | No longer present | Now unknown | Compared with |"
+    echo "|---|---|---|---|---|---|---|---|"
+  } >>"$summary"
+fi
+
 while IFS= read -r path; do
   [[ -z "$path" ]] && continue
   count=$((count + 1))
@@ -47,9 +87,17 @@ while IFS= read -r path; do
   fi
   code=$?
   ((code > worst)) && worst=$code
-done <<<"${INPUT_PATHS:-}"
+  if [[ -n "$history_dir" && -n "$summary" ]] && ((code < 2)); then
+    # The same snapshot scanned again repeats the recorded run and leaves the history unchanged.
+    report="$(mktemp)"
+    "$venv/bin/wardscape" scan "$path" "${common[@]}" --format json \
+      --history "$history_dir/$name.history.json" >"$report" 2>/dev/null
+    "$venv/bin/python" "$here/summary.py" "$report" "$path" >>"$summary"
+    rm -f "$report"
+  fi
+done <<<"$paths"
 
-if ((count == 0)); then
+if ((count == 0)) && [[ -z "$aws_failed" ]]; then
   echo "::error::paths lists no file to scan" >&2
   exit 2
 fi

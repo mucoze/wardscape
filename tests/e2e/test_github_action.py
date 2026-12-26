@@ -2,7 +2,7 @@
 
 Intent: teams add wardscape to a workflow with one `uses:` line; the action installs the code of
 its own checkout, scans the given files with the usual options, can write SARIF and reaches no
-network beyond installing hash-pinned dependencies.
+network beyond installing hash-pinned dependencies and, with `aws-regions`, the AWS read calls.
 """
 
 import json
@@ -10,6 +10,7 @@ import os
 import re
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -245,3 +246,215 @@ def test_without_history_dir_no_history_is_written(tmp_path: Path) -> None:
     result = run_with_defaults(tmp_path, paths=fleet(tmp_path), format="json")
     assert result.returncode == 0, result.stderr
     assert sorted(p.name for p in tmp_path.iterdir() if "history" in p.name) == []
+
+
+# Intent (docs/specs/scheduled-scan.md): the action reads AWS accounts with collect bedrock and
+# scans the snapshot with the listed files. AWS is a stand-in collect command that records its
+# arguments and writes a recorded snapshot; scan is the real one.
+DESK = ROOT / "examples" / "service-desk"
+
+
+def stand_in_venv(tmp_path: Path, *, collect_exit: int = 0) -> dict[str, str]:
+    venv = tmp_path / "venv"
+    (venv / "bin").mkdir(parents=True)
+    (venv / "bin" / "python").symlink_to(sys.executable)
+    real = Path(sys.prefix) / "bin" / "wardscape"
+    wrapper = venv / "bin" / "wardscape"
+    wrapper.write_text(
+        "#!/usr/bin/env bash\n"
+        'if [ "$1" = collect ]; then\n'
+        '  printf "%s\\n" "$*" >> "$CALLS"\n'
+        f"  [ {collect_exit} -ne 0 ] && exit {collect_exit}\n"
+        '  for a in "$@"; do case "$a" in --output) next=1 ;; *) '
+        '[ -n "${next:-}" ] && cp "$SNAPSHOT" "$a" && next= ;; esac; done\n'
+        "  exit 0\n"
+        "fi\n"
+        f'exec "{real}" "$@"\n'
+    )
+    wrapper.chmod(0o755)
+    return {
+        "PATH": os.environ["PATH"],
+        "VENV_DIR": str(venv),
+        "CALLS": str(tmp_path / "calls"),
+        "SNAPSHOT": str(FLEET / "vulnerable.json"),
+        "GITHUB_OUTPUT": str(tmp_path / "github_output"),
+    }
+
+
+def run_with_env(
+    tmp_path: Path, env: dict[str, str], **inputs: str
+) -> subprocess.CompletedProcess[str]:
+    env = {**env, **{f"INPUT_{k.upper()}": v for k, v in inputs.items()}}
+    return subprocess.run(  # noqa: S603
+        ["bash", str(SCAN)],  # noqa: S607
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def test_each_profile_and_region_reaches_collect_and_the_snapshot_is_scanned_with_the_paths(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / "desk.yaml").write_bytes((DESK / "hardened.yaml").read_bytes())
+    result = run_with_env(
+        tmp_path,
+        stand_in_venv(tmp_path),
+        paths="desk.yaml",
+        aws_profiles="sandbox\nsecond\n",
+        aws_regions="eu-north-1\neu-central-1",
+        format="json",
+        output_dir="out",
+    )
+    assert result.returncode == 0, result.stderr
+    assert (tmp_path / "calls").read_text().splitlines() == [
+        "collect bedrock --region=eu-north-1 --region=eu-central-1"
+        " --profile=sandbox --profile=second --output wardscape-aws.json"
+    ]
+    assert sorted(p.name for p in (tmp_path / "out").iterdir()) == [
+        "desk.yaml.json",
+        "wardscape-aws.json.json",
+    ]
+
+
+def test_a_failed_collection_exits_two_after_the_listed_files_are_scanned(tmp_path: Path) -> None:
+    result = run_with_env(
+        tmp_path,
+        stand_in_venv(tmp_path, collect_exit=2),
+        paths=str(DESK / "hardened.yaml"),
+        aws_regions="eu-north-1",
+        format="json",
+        output_dir="out",
+    )
+    assert result.returncode == 2
+    assert len(list((tmp_path / "out").iterdir())) == 1
+    assert "collecting the AWS accounts failed" in result.stderr
+
+
+def test_aws_regions_alone_is_enough_and_profiles_without_regions_is_an_error(
+    tmp_path: Path,
+) -> None:
+    alone = run_with_env(tmp_path, stand_in_venv(tmp_path), aws_regions="eu-north-1")
+    assert alone.returncode == 0, alone.stderr
+    other = tmp_path / "other"
+    other.mkdir()
+    lonely = run_with_env(other, stand_in_venv(other), aws_profiles="sandbox")
+    assert lonely.returncode == 2
+    assert not (other / "calls").exists()
+
+
+def test_a_profile_that_does_not_exist_exits_two_and_is_not_repeated(tmp_path: Path) -> None:
+    canary = "CANARY-profile-7f3a"
+    env = {
+        "PATH": os.environ["PATH"],
+        "VENV_DIR": str(Path(sys.prefix)),
+        "AWS_CONFIG_FILE": str(tmp_path / "empty-config"),
+        "AWS_SHARED_CREDENTIALS_FILE": str(tmp_path / "empty-credentials"),
+    }
+    result = run_with_env(tmp_path, env, aws_profiles=canary, aws_regions="eu-north-1")
+    assert result.returncode == 2
+    assert canary not in result.stdout + result.stderr
+
+
+# Intent (docs/specs/scheduled-scan.md): with history-dir the step summary holds the six history
+# counts and the date of the compared run, here for a real two-run history of the service desk
+# example.
+def test_summary_holds_the_counts_of_two_runs_of_the_service_desk_example(tmp_path: Path) -> None:
+    env = {**stand_in_venv(tmp_path), "GITHUB_STEP_SUMMARY": str(tmp_path / "summary.md")}
+    for example in ("vulnerable", "hardened"):
+        (tmp_path / "desk.yaml").write_bytes((DESK / f"{example}.yaml").read_bytes())
+        result = run_with_env(tmp_path, env, paths="desk.yaml", history_dir="memory")
+        assert result.returncode == 0, result.stderr
+    rows = [
+        line
+        for line in (tmp_path / "summary.md").read_text().splitlines()
+        if line.startswith("| `")
+    ]
+    assert rows == [
+        "| `desk.yaml` | 29 | 0 | 0 | 0 | 0 | 0 | history started |",
+        "| `desk.yaml` | 0 | 0 | 0 | 29 | 0 | 0 | 2026-01-01T00:00:00Z |",
+    ]
+
+
+def test_without_history_dir_the_summary_stays_empty(tmp_path: Path) -> None:
+    env = {**stand_in_venv(tmp_path), "GITHUB_STEP_SUMMARY": str(tmp_path / "summary.md")}
+    result = run_with_env(tmp_path, env, paths=str(DESK / "hardened.yaml"))
+    assert result.returncode == 0, result.stderr
+    assert not (tmp_path / "summary.md").exists()
+
+
+def test_a_file_that_cannot_be_scanned_gets_no_summary_row_and_no_traceback(
+    tmp_path: Path,
+) -> None:
+    env = {**stand_in_venv(tmp_path), "GITHUB_STEP_SUMMARY": str(tmp_path / "summary.md")}
+    result = run_with_env(tmp_path, env, paths="missing.yaml", history_dir="memory")
+    assert result.returncode == 2
+    assert "Traceback" not in result.stderr
+    assert "| `missing.yaml`" not in (tmp_path / "summary.md").read_text()
+
+
+def install(tmp_path: Path, **inputs: str) -> list[str]:
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    (fake_bin / "python3").write_text(
+        "#!/usr/bin/env bash\n"
+        '[ "$1" = -c ] && exit 0\n'
+        '[ "$1" = -m ] && [ "$2" = venv ] && mkdir -p "$3/bin" && cp "$0" "$3/bin/python"'
+        " && exit 0\n"
+        'echo "keys=${AWS_ACCESS_KEY_ID-}${AWS_SECRET_ACCESS_KEY-}${AWS_SESSION_TOKEN-}'
+        '${ACTIONS_ID_TOKEN_REQUEST_URL-}${ACTIONS_ID_TOKEN_REQUEST_TOKEN-} $@"'
+        ' >> "$CALLS"\n'
+    )
+    (fake_bin / "python3").chmod(0o755)
+    env = {
+        "PATH": f"{fake_bin}:{os.environ['PATH']}",
+        "VENV_DIR": str(tmp_path / "venv"),
+        "CALLS": str(tmp_path / "calls"),
+        "AWS_ACCESS_KEY_ID": "AKIACANARY",
+        "AWS_SECRET_ACCESS_KEY": "secretcanary",
+        "AWS_SESSION_TOKEN": "tokencanary",
+        "ACTIONS_ID_TOKEN_REQUEST_URL": "https://canary.invalid/token",
+        "ACTIONS_ID_TOKEN_REQUEST_TOKEN": "idtokencanary",
+        **{f"INPUT_{k.upper()}": v for k, v in inputs.items()},
+    }
+    subprocess.run(["bash", str(ROOT / "action" / "install.sh")], env=env, check=True)  # noqa: S603, S607
+    return (tmp_path / "calls").read_text().splitlines()
+
+
+def test_install_without_aws_regions_skips_boto3_but_still_removes_the_variables(
+    tmp_path: Path,
+) -> None:
+    hashed, _own = install(tmp_path)
+    assert "aws-requirements.txt" not in hashed
+    assert hashed.startswith("keys= ")
+
+
+def test_install_with_aws_regions_adds_the_hash_pinned_boto3_and_removes_the_variables(
+    tmp_path: Path,
+) -> None:
+    hashed, _own = install(tmp_path, aws_regions="eu-north-1")
+    assert hashed.startswith("keys= ")
+    assert "--require-hashes" in hashed
+    assert f"-r {ROOT}/action/aws-requirements.txt" in hashed
+    text = (ROOT / "action" / "aws-requirements.txt").read_text()
+    pinned = re.findall(r"^([a-z0-9-]+)==", text, flags=re.MULTILINE)
+    assert {"boto3", "botocore", "s3transfer", "jmespath"} <= set(pinned)
+    assert text.count("--hash=sha256:") >= len(pinned)
+
+
+# Intent (docs/specs/scheduled-scan.md, Install): pip --require-hashes refuses an install whose
+# requirements leave out a dependency, so the file must list the whole closure.
+def test_aws_requirements_list_every_unconditional_dependency_that_uv_lock_records() -> None:
+    lock = {p["name"]: p for p in tomllib.loads((ROOT / "uv.lock").read_text())["package"]}
+    text = (ROOT / "action" / "aws-requirements.txt").read_text()
+    listed = set(re.findall(r"^([A-Za-z0-9_.-]+)==", text, flags=re.MULTILINE))
+    needed = {
+        dependency["name"]
+        for name in listed
+        for dependency in lock[name].get("dependencies", [])
+        if "marker" not in dependency
+    }
+    assert needed <= listed
+    assert "boto3" in listed

@@ -7,12 +7,18 @@ for each interface is in [docs/versioning.md](docs/versioning.md).
 ## Unreleased
 
 The command line gains the options `--history`, `--format ocsf`, `--rules` and `--policy` for
-`scan`, repeated `--profile` for `collect bedrock`, and one Action input. `schema_version` `0.8`
+`scan`, repeated `--profile` for `collect bedrock`, and the Action inputs `history-dir`, `aws-profiles` and `aws-regions`. `schema_version` `0.8`
 and `report_version` `0.5` are unchanged: the report and the diff only gain keys, and a scan
 changes only when one of these options is given.
 
 ### Added
 
+- The GitHub Action reads AWS accounts with the new inputs `aws-profiles` and `aws-regions`
+  (`paths` is optional when `aws-regions` is set), installs boto3 from a hash-pinned
+  `action/aws-requirements.txt` only for that input, and with `history-dir` writes the six history
+  counts and the compared run's date to the step summary. `examples/scheduled-scan/` holds a
+  weekly scan workflow and the script that creates its read-only AWS roles.
+  Existing workflows are unchanged.
 - The container lab attacks the example application with PyRIT: 20 variants of each of the two
   injections, 12 rule-based and 8 written by the local model, against the application with and
   without controls, scored only by what the application did. `lab.py --variants` adds the trials
