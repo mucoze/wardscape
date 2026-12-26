@@ -490,7 +490,13 @@ class _Build:
             tool_id = f"{base}-{number}"
         tool_ids[key] = tool_id
         self.nodes[tool_id] = Tool(
-            id=tool_id, name=tool.name, provenance=Provenance.DECLARED, origin=tool.origin
+            id=tool_id,
+            name=tool.name,
+            provenance=Provenance.DECLARED,
+            origin=tool.origin,
+            effect=tool.effect,
+            file_access=tool.file_access,
+            network_access=tool.network_access,
         )
         for field in ("reads", "writes", "sends_to"):
             self.gap(tool_id, field, TOOL_EFFECTS)

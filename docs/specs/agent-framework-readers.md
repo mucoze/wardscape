@@ -1,6 +1,6 @@
 # Specification: read more agent frameworks and Agents SDK sessions
 
-Status: accepted for parts 1 to 7, all six framework readers (LangGraph and LangChain, Claude Agent SDK, Strands Agents, Google ADK, Pydantic AI and Microsoft Agent Framework) included. A later step of phase 2 of the [roadmap](../roadmap.md) that extends
+Status: accepted for parts 1 to 8, all seven framework readers (LangGraph and LangChain, Claude Agent SDK, Strands Agents, Google ADK, Pydantic AI, Microsoft Agent Framework and smolagents) included. A later step of phase 2 of the [roadmap](../roadmap.md) that extends
 [mcp-framework-collector.md](mcp-framework-collector.md). It fills the model of
 [mcp-delegation-memory.md](mcp-delegation-memory.md) and adds no snapshot attribute.
 
@@ -28,7 +28,8 @@ code states them.
 
 **Parts 2 to 5**, each its own step with a mapping table in this document: LangGraph and LangChain,
 the Claude Agent SDK, Strands Agents, Google ADK, Pydantic AI (part 6) and Microsoft Agent Framework
-(part 7). LlamaIndex, smolagents, AutoGen and Semantic Kernel stay gaps until someone asks.
+(part 7) and smolagents (part 8). LlamaIndex, AutoGen and Semantic Kernel stay gaps until someone
+asks.
 
 ## Out of scope
 
@@ -292,6 +293,46 @@ is not read: a file that imports it gives the gap `frameworks`.
 - *Kept.* Only names. Instructions, descriptions, ids of the run, model names, URLs, headers,
   commands, arguments, environment and paths are read to decide and never kept.
 
+## Part 8: smolagents
+
+Read by `agent_code/smolagents.py`, checked against smolagents 1.26.0. The import root is
+`smolagents`. A subclass of `CodeAgent`, `ToolCallingAgent` or `MultiStepAgent` is not read.
+
+| Source | Snapshot |
+|---|---|
+| `CodeAgent(tools, model, ...)`, `ToolCallingAgent(tools, model, ...)` | `agent`, named by `name`, else its variable; a positional argument after `model`, or unpacked arguments, keep the gaps `tools` and `delegates_to` |
+| A function decorated with `@tool`, a class of the file that extends `Tool` and is called in `tools` | `tool`, origin `application`, linked to the agent; a function without `@tool` is not a tool, and gives the gap `tools` |
+| `DuckDuckGoSearchTool()` and the other tools of the library | `tool` named as the agent calls it (`web_search`, `visit_webpage`, `wikipedia_search`, `user_input`, `final_answer`, `transcriber`), origin unknown |
+| `Tool.from_space(..., name="x")` | `tool`, origin `third_party`; `from_hub`, `from_langchain`, `from_gradio` and `from_code` give the gap `tools` |
+| `add_base_tools=True` | `web_search` and `visit_webpage`, and for `ToolCallingAgent` also `python_interpreter`; a value that is not written out gives the gap `tools` |
+| `managed_agents=[a, b]` | `delegates_to` each; a list that is not written out gives the gap `delegates_to` |
+| `CodeAgent(...)` | `tool` `python_executor`, origin `application`, effect `code_execution`, one per agent |
+| `PythonInterpreterTool()` and `add_base_tools` of a `ToolCallingAgent` | `tool` `python_interpreter`, origin `application`, effect `code_execution` |
+| `MCPClient(StdioServerParameters(command, args))` | `mcp_server`, `local_process`, `version_pinned` from the launcher as for `.mcp.json` |
+| `MCPClient({"url": ...})` | `mcp_server`, `remote`; any other parameters leave transport and pin unknown |
+| `ToolCollection.from_mcp(params)` | the same as `MCPClient` |
+
+- *Servers of an agent.* An agent has the tools of a server when `tools=` is `client.get_tools()`,
+  `collection.tools` or the name that `with MCPClient(...) as tools` binds, alone, unpacked with `*`
+  in a list or added with `+`. Their names come from `--mcp-tools`; otherwise the agent keeps the
+  gap `tools`. An `MCPClient` of a list of servers is not read and gives the gap `frameworks`.
+- *Code execution.* The code that the model writes runs in the interpreter of the library when
+  `executor_type` is absent or `"local"`. That interpreter limits imports and is no sandbox, so
+  `additional_authorized_imports=["*"]` (or `authorized_imports=["*"]` of `PythonInterpreterTool`)
+  gives `file_access` `full` and `network_access` `open`. Every other `CodeAgent`, including those
+  with `executor_type` `docker`, `e2b`, `modal` or `blaxel` or an `executor=` of their own, keeps
+  both values unknown, because how a container or remote sandbox is bounded is not in the source of
+  the agent. The rule `unconfined_code_execution` then fails or gives unknown as for other tools.
+- *Gaps.* A relationship assigned after creation (`agent.tools[...] =`, `agent.managed_agents =`)
+  keeps the gap `tools` or `delegates_to`.
+- *Memory.* `agent.memory` and `run(reset=False)` are not read, so the gaps `reads_memory` and
+  `writes_memory` stay.
+- *Out of scope.* Subclasses of the agent classes, `CodeAgent.from_hub` and `from_dict`, the
+  Gradio UI, and the tools that `managed_agents` of an agent bring to its manager.
+- *Kept.* Only names. Prompts, `instructions`, descriptions, model names, URLs, headers, commands,
+  arguments, environment, `executor_kwargs` and the names of authorized imports are read to decide
+  and never kept.
+
 ## Acceptance criteria
 
 - [x] The tests of `collect project` pass without a change to a test that does not concern the
@@ -327,3 +368,9 @@ is not read: a file that imports it gives the gap `frameworks`.
   the tests are in `tests/unit/test_agent_framework_reader.py`, and
   `examples/support-agents/returns_desk.py` has a passing, a failing and an unknown case of
   `mcp_server_not_pinned`.
+- [x] Part 8: a file of smolagents gives agents, tools, managed agents, MCP clients and the code
+  execution of a `CodeAgent` as the table above states, and a canary in prompts, URLs, commands,
+  imports and `executor_kwargs` is not in the snapshot; the tests are in
+  `tests/unit/test_smolagents_reader.py`, and `examples/support-agents/ledger_desk.py` has a passing,
+  a failing and an unknown case of `mcp_server_not_pinned` and a failing case of
+  `unconfined_code_execution`.

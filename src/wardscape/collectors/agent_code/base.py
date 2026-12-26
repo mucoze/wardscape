@@ -30,7 +30,15 @@ SERVERS = {
     "MCPServerStreamableHttp": McpTransport.REMOTE,
 }
 TOOL_DECORATORS = frozenset({"function_tool", "tool"})
-RELATIONS = ("tools", "handoffs", "mcp_servers", "sub_agents", "toolsets", "capabilities")
+RELATIONS = (
+    "tools",
+    "handoffs",
+    "mcp_servers",
+    "sub_agents",
+    "toolsets",
+    "capabilities",
+    "managed_agents",
+)
 DELEGATES = "delegates_to"
 
 
@@ -443,7 +451,7 @@ class SourceReader:
                 continue
             if not isinstance(node.value, ast.Name) or node.value.id not in bound:
                 continue
-            if node.attr in ("handoffs", "sub_agents"):
+            if node.attr in ("handoffs", "sub_agents", "managed_agents"):
                 bound[node.value.id].gaps.add(DELEGATES)
             else:
                 bound[node.value.id].gaps.add("tools")

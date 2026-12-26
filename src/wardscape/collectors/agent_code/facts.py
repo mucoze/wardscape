@@ -2,7 +2,14 @@
 
 from dataclasses import dataclass, field
 
-from wardscape.model.nodes import McpTransport, MemoryScope, ToolOrigin
+from wardscape.model.nodes import (
+    FileAccess,
+    McpTransport,
+    MemoryScope,
+    NetworkAccess,
+    ToolEffect,
+    ToolOrigin,
+)
 
 
 @dataclass(eq=False)
@@ -13,6 +20,10 @@ class ToolFact:
     key: str
     # The file that defines the tool; code of the project is told apart by file.
     file: str = ""
+    # Set where the source states that the tool runs code written by the model, and what bounds it.
+    effect: ToolEffect | None = None
+    file_access: FileAccess | None = None
+    network_access: NetworkAccess | None = None
 
 
 @dataclass(eq=False)

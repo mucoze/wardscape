@@ -23,6 +23,7 @@ from wardscape.collectors.agent_code.frameworks import unread_frameworks
 from wardscape.collectors.agent_code.langgraph import LangGraphReader
 from wardscape.collectors.agent_code.openai_agents import OpenAIAgentsReader
 from wardscape.collectors.agent_code.pydantic_ai import PydanticAIReader
+from wardscape.collectors.agent_code.smolagents import SmolagentsReader
 from wardscape.collectors.agent_code.strands import StrandsReader
 from wardscape.collectors.base import CollectionError
 
@@ -46,6 +47,7 @@ _READERS: tuple[type[SourceReader], ...] = (
     AdkReader,
     PydanticAIReader,
     AgentFrameworkReader,
+    SmolagentsReader,
 )
 
 

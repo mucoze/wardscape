@@ -71,6 +71,19 @@ are snapshot `schema_version` `0.8` and `report_version` `0.5`.
   Sessions are not read, so the memory gaps stay. A file of Agent Framework no longer gives the
   gap `frameworks`, so `--fail-on-unknown` can now fail on its agents. Only names are kept. See
   [the specification](docs/specs/agent-framework-readers.md).
+- `wardscape collect project` reads smolagents 1.x. `CodeAgent(...)` and `ToolCallingAgent(...)` are
+  agents named by `name` or their variable. Functions with `@tool` and classes of the project are
+  tools of origin `application`; the tools of the library such as `DuckDuckGoSearchTool()` and
+  `add_base_tools=True` are tools of unknown origin; `Tool.from_space(..., name=)` is `third_party`.
+  `managed_agents` is delegation. A `CodeAgent` runs code that its model writes, so it has a tool
+  with the effect `code_execution`; with the local interpreter and
+  `additional_authorized_imports=["*"]` its file and network access are `full` and `open`, and
+  otherwise they stay unknown, so `unconfined_code_execution` can now judge it. `MCPClient` and
+  `ToolCollection.from_mcp` are servers (`StdioServerParameters` is `local_process` with
+  `version_pinned` from the launcher, a dict with `url` is `remote`). Agent memory is not read, so the
+  memory gaps stay. A file of smolagents no longer gives the gap `frameworks`, so
+  `--fail-on-unknown` can now fail on its agents. Only names are kept. See
+  [the specification](docs/specs/agent-framework-readers.md).
 - `wardscape collect project` reads Google ADK. `Agent`, `LlmAgent`, `SequentialAgent`,
   `ParallelAgent` and `LoopAgent` are agents; functions, `FunctionTool(func=f)` and classes of the
   project are tools of origin `application`, tools of the library such as `google_search`,

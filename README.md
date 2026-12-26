@@ -231,7 +231,7 @@ $ uv run wardscape scan snapshot.json
 
 It reads `.mcp.json`, `mcp.json` and `claude_desktop_config.json` (the entries of `mcpServers` or
 `servers`), and Python files that use the OpenAI Agents SDK, CrewAI, Strands Agents, LangChain,
-LangGraph, the Claude Agent SDK, Google ADK, Pydantic AI or Microsoft Agent Framework: agents, their tools, delegation (`handoffs`, `as_tool`, CrewAI `allow_delegation`, Strands
+LangGraph, the Claude Agent SDK, Google ADK, Pydantic AI, Microsoft Agent Framework or smolagents: agents, their tools, delegation (`handoffs`, `as_tool`, CrewAI `allow_delegation`, Strands
 `Swarm` and `GraphBuilder`, ADK `sub_agents` and `AgentTool`, LangGraph supervisors and swarm handoff tools), CrewAI crew memory,
 LangGraph checkpointers and stores (whose scope stays unknown, because the `thread_id` is chosen when
 the graph is invoked), the servers of a literal `MultiServerMCPClient({...})`, stored Claude conversations (`resume=`, `session_id=`, `continue_conversation=True`), and Agents SDK
@@ -242,7 +242,7 @@ is read to decide the scope and never kept. Google ADK memory is the memory serv
 (scope `user`; read by agents with `load_memory` or `PreloadMemoryTool`, written where the code calls
 `add_session_to_memory`) and its session service (scope unknown, because `user:` and `app:` state
 outlives a session); an `McpToolset` gives a server. A name imported from another file under the given
-directory is resolved. Pydantic AI tools (functions, `@agent.tool`, toolsets and capabilities), tools that run another agent and `MCPToolset` servers are read, but not memory. Microsoft Agent Framework agents, tools (functions, `FunctionTool`, hosted tools such as `get_web_search_tool()`), `as_tool()`, the orchestration builders (`SequentialBuilder`, `HandoffBuilder`, `GroupChatBuilder`, `MagenticBuilder`, `WorkflowBuilder` edges) and MCP tools (`MCPStdioTool`, `MCPStreamableHTTPTool`) are read, but not sessions. A file that imports another agent framework, such as LlamaIndex or Smolagents, or builds a
+directory is resolved. Pydantic AI tools (functions, `@agent.tool`, toolsets and capabilities), tools that run another agent and `MCPToolset` servers are read, but not memory. Microsoft Agent Framework agents, tools (functions, `FunctionTool`, hosted tools such as `get_web_search_tool()`), `as_tool()`, the orchestration builders (`SequentialBuilder`, `HandoffBuilder`, `GroupChatBuilder`, `MagenticBuilder`, `WorkflowBuilder` edges) and MCP tools (`MCPStdioTool`, `MCPStreamableHTTPTool`) are read, but not sessions. smolagents agents, tools (`@tool`, library tools, `add_base_tools`), `managed_agents`, `MCPClient` and `ToolCollection.from_mcp` servers are read, and a `CodeAgent` is a tool that runs code (unconfined when it authorizes every import), but not memory. A file that imports another agent framework, such as LlamaIndex or AutoGen, or builds a
 LangGraph graph by hand (`StateGraph`), is not read and gives the gap `frameworks` that names it, so
 such a project does not scan with no gap. The tools of a Claude Agent SDK in-process server
 (`create_sdk_mcp_server`) are stated from its `@tool` functions. It states the

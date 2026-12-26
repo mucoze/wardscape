@@ -13,7 +13,17 @@ from wardscape.collectors.mcp_config import launcher_pins_version
 from wardscape.collectors.project import MAX_PYTHON_BYTES, ProjectCollector
 from wardscape.collectors.supplement import supplement
 from wardscape.model.edges import EdgeKind
-from wardscape.model.nodes import Agent, AgentMemory, McpServer, McpTransport, ToolOrigin
+from wardscape.model.nodes import (
+    Agent,
+    AgentMemory,
+    FileAccess,
+    McpServer,
+    McpTransport,
+    NetworkAccess,
+    Tool,
+    ToolEffect,
+    ToolOrigin,
+)
 from wardscape.model.snapshot import Snapshot
 
 EXAMPLE = Path(__file__).parents[2] / "examples" / "support-agents"
@@ -79,6 +89,8 @@ def test_example_project_states_servers_delegation_tools_and_memory() -> None:
         (agent + "Claims", agent + "Adjuster"),
         # returns_desk.py reads Agent Framework: a sequential workflow.
         (agent + "Inspector", agent + "Refunder"),
+        # ledger_desk.py reads smolagents: Bookkeeper manages Auditor.
+        (agent + "Bookkeeper", agent + "Auditor"),
     }
     tool = f"tool/{scope}/"
     # ops_assistant.py has its own test in test_claude_sdk.py and in the checks below.
@@ -106,7 +118,17 @@ def test_example_project_states_servers_delegation_tools_and_memory() -> None:
         (agent + "Adjuster", tool + "close_claim"),
         (agent + "Inspector", tool + "web_search"),
         (agent + "Refunder", tool + "approve_return"),
+        (agent + "Bookkeeper", tool + "post_entry"),
+        (agent + "Bookkeeper", tool + "python_executor"),
     }
+    # Bookkeeper authorizes every import locally, so its code reaches any file and host.
+    executor = nodes[tool + "python_executor"]
+    assert isinstance(executor, Tool)
+    assert (executor.effect, executor.file_access, executor.network_access) == (
+        ToolEffect.CODE_EXECUTION,
+        FileAccess.FULL,
+        NetworkAccess.OPEN,
+    )
     assert nodes[tool + "WebSearchTool"].model_dump()["origin"] == ToolOrigin.PLATFORM
     memory = nodes[f"memory/{scope}/crew"]
     assert isinstance(memory, AgentMemory) and memory.scope == "shared"
