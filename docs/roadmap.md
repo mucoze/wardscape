@@ -5,9 +5,10 @@ can change. The direction is in the [vision](vision.md); each phase lists its op
 
 ## Where it stands
 
-Version 0.2.0 can describe an application in a manifest or read Bedrock agents from templates
-and from AWS, checked on one account. It finds attack paths and weak settings with twenty rules,
-ranks fixes, compares versions in CI, and reports as text, JSON, SARIF or HTML.
+Version 0.2.0 can describe an application in a manifest, or read agents from templates, AWS,
+Google Vertex AI, Azure AI Foundry, MCP configurations, saved MCP tool lists and agent framework
+code. It finds attack paths and weak settings with twenty rules, ranks fixes, compares versions in
+CI, reports as text, JSON, SARIF or HTML, and writes a CycloneDX bill of materials.
 
 What is missing is breadth and continuity: no history, no continuous scan, and collection covers
 Bedrock, AgentCore, Vertex AI, Azure AI Foundry and agent framework code only.
@@ -16,13 +17,11 @@ Bedrock, AgentCore, Vertex AI, Azure AI Foundry and agent framework code only.
 
 Release 0.2, alpha.
 
-Work:
-
-- Tag and publish release 0.2.0
+Work: none open.
 
 Done: the published repository, private vulnerability reporting that the security policy points to,
 a GitHub Action that runs `wardscape scan` in other projects' CI; the collector run on a sandbox AWS
-account, reading IAM permissions, logging and Bedrock AgentCore; accepted risks with an owner and an expiry; a stable JSON report format with a schema;
+account, reading IAM permissions, logging and Bedrock AgentCore; accepted risks with an owner and an expiry; a versioned JSON report format with a schema;
 changelog, versioning policy and governance files; a release workflow that checks and builds the
 package, which passed for tag 0.2.0; mappings of the rules to the OWASP agentic list, MITRE ATLAS and the NIST AI RMF ([coverage](coverage.md));
 Prowler results shown next to findings; reading Bedrock resources from CloudFormation
@@ -38,7 +37,7 @@ prerelease, titled "wardscape 0.2.0 - alpha".
 
 ## 2. Agents everywhere
 
-Releases 0.3 to 0.5.
+Shipped in release 0.2.0.
 
 Work:
 
@@ -70,11 +69,11 @@ Open:
 
 ## 3. Continuous posture
 
-Releases 0.6 to 0.9.
+Releases 0.3 to 0.9, then a beta that closes the phase.
 
 Work:
 
-- Many accounts and regions per run, and history with new, fixed and returning findings
+- Many accounts per run, and history with new, fixed and returning findings
 - An organization policy file and a stable API for custom rules
 - OCSF output for SIEMs
 - More attack variants through garak or PyRIT, and a reference application that runs in containers
@@ -84,6 +83,10 @@ Done: a local lab for two attack paths, with and without protection.
 Done when: a scheduled CI job scans an organization and reports what changed since the last run.
 A test that does not succeed is never reported as proof of safety.
 
+Closed by: the beta, released once the finish condition above holds. From the beta on, the snapshot
+and report formats change only by addition. Additions still follow the [versioning](versioning.md)
+rules, so a new snapshot attribute still raises `schema_version`.
+
 ## 4. Version 1.0: an open specification
 
 Release 1.0.
@@ -91,12 +94,15 @@ Release 1.0.
 Work:
 
 - Publish the snapshot format as an open specification with conformance tests
-- A reviewed rule catalog, and maintainers from two organizations
-- An independent security review, the OpenSSF Best Practices badge, and measured performance
-  limits
+- A reviewed rule catalog
+- Maintainers from two organizations, and an independent security review
 
-Done when: another tool writes the snapshot format, and other organizations run wardscape in
-production.
+Done when: all four checks in [What 1.0 means](vision.md#what-10-means) hold:
+
+- The snapshot format is published as an open specification with conformance tests.
+- Another tool writes the snapshot format.
+- Other organizations run wardscape in production.
+- Maintainers come from two organizations, and an independent security review has been done.
 
 ## Decided late
 

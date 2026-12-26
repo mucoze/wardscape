@@ -8,6 +8,34 @@ wardscape uses [Semantic Versioning](https://semver.org/) for the package. The p
 snapshot `schema_version` and the report `report_version` are three separate numbers. A release can
 change one without the others.
 
+Each section says which number its "1.0" and "below 1.0" refer to. In the command line section they
+mean the package version. In the snapshot and report sections they mean `schema_version` and
+`report_version`, so the format can reach 1.0 in a different release from the package.
+
+## Beta
+
+The beta named in the [roadmap](roadmap.md) closes phase 3. It is a 0.x release, so the rules below
+for versions below 1.0 apply to it. As with alpha for 0.2.0, the word beta is a label and not part of
+the version number.
+
+From the beta on, the snapshot and report formats change only by addition: no attribute or key is
+removed, renamed or changed in meaning. An addition still follows the rules of the
+[snapshot](#snapshot) and [report](#report) sections, so a new snapshot attribute raises
+`schema_version`, and a new report key does not raise `report_version`. An older tool still exits
+with 2 on a newer snapshot. The promise does not make a newer snapshot readable by an older tool.
+
+The promise covers the snapshot and report formats only. The command line keeps the rules of its
+table.
+
+## Pre-release spelling
+
+A pre-release that carries a suffix, such as a first release candidate of 1.0, is spelled in the
+PEP 440 form that Python packaging uses: `1.0.0rc1`, not `1.0.0-rc.1`. The package version in
+`pyproject.toml` and the release tag are both spelled this way, as `v1.0.0rc1`. Python packaging reads
+`1.0.0-rc.1` as `1.0.0rc1`, so the built package would carry a different version from its tag. The
+release workflow compares the tag with the raw `pyproject.toml` string, so the same spelling must be
+used in both places. The beta has no suffix: it is a 0.x version, as described above.
+
 ## Command line
 
 The commands, options and exit codes are the interface.
