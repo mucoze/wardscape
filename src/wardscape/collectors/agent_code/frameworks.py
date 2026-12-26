@@ -6,7 +6,6 @@ import ast
 # a project built with it does not scan clean. A reader that is added removes its framework here.
 UNREAD = {
     "autogen_agentchat": ("autogen_agentchat",),
-    "semantic_kernel": ("semantic_kernel",),
 }
 
 

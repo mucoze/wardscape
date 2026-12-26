@@ -1,6 +1,6 @@
 # Specification: read more agent frameworks and Agents SDK sessions
 
-Status: accepted for parts 1 to 9, all eight framework readers (LangGraph and LangChain, Claude Agent SDK, Strands Agents, Google ADK, Pydantic AI, Microsoft Agent Framework, smolagents and LlamaIndex) included. A later step of phase 2 of the [roadmap](../roadmap.md) that extends
+Status: accepted for parts 1 to 10, all nine framework readers (LangGraph and LangChain, Claude Agent SDK, Strands Agents, Google ADK, Pydantic AI, Microsoft Agent Framework, smolagents, LlamaIndex and Semantic Kernel) included. A later step of phase 2 of the [roadmap](../roadmap.md) that extends
 [mcp-framework-collector.md](mcp-framework-collector.md). It fills the model of
 [mcp-delegation-memory.md](mcp-delegation-memory.md) and adds no snapshot attribute.
 
@@ -28,8 +28,8 @@ code states them.
 
 **Parts 2 to 5**, each its own step with a mapping table in this document: LangGraph and LangChain,
 the Claude Agent SDK, Strands Agents, Google ADK, Pydantic AI (part 6) and Microsoft Agent Framework
-(part 7) and smolagents (part 8). LlamaIndex, AutoGen and Semantic Kernel stay gaps until someone
-asks.
+(part 7), smolagents (part 8), LlamaIndex (part 9) and Semantic Kernel (part 10). AutoGen stays a
+gap, because Microsoft archived it.
 
 ## Out of scope
 
@@ -371,6 +371,45 @@ adds `retrieves_from` to a `knowledge_source`. A subclass of the agent classes i
   environment, paths of document readers and the stores of an index are read to decide and never
   kept.
 
+## Part 10: Semantic Kernel
+
+Read by `agent_code/semantic_kernel.py`, checked against semantic-kernel 1.48.0. The import root is
+`semantic_kernel`. Agents get their tools as plugins, in `plugins=` or in the `Kernel` they are given.
+Memory (chat threads, memory plugins) is not read, so the memory gaps stay, and so does the gap
+`knowledge`. A subclass of the agent classes is not read.
+
+| Source | Snapshot |
+|---|---|
+| `ChatCompletionAgent(...)` | `agent`, named by `name`, else its variable |
+| `AzureAIAgent`, `AzureAssistantAgent`, `OpenAIAssistantAgent`, `OpenAIResponsesAgent`, `AzureResponsesAgent`, `BedrockAgent`, `CopilotStudioAgent` | `agent` that also keeps the gap `tools`, because the service can hold tools that the source does not state |
+| An object of a class of the file in `plugins=` (a list, or the values of a dictionary), `KernelPlugin.from_object(...)` of one | `tool`, origin `application`, one tool for the class |
+| `KernelPlugin(name, ...)`, `KernelPlugin.from_directory(...)`, `KernelPlugin.from_python_file(...)` | `tool` named by the plugin; origin `application` only for the first |
+| `TimePlugin()` and other plugins of the library or of another package | `tool` named by the class, origin unknown |
+| `SessionsPythonTool(...)` | `tool` with the effect `code_execution`; file and network access unknown because the session pool is not bounded in the source |
+| `MCPStdioPlugin(name, command, args=[...])` | `mcp_server`, `local_process`, `version_pinned` from the launcher as for `.mcp.json` |
+| `MCPSsePlugin`, `MCPStreamableHttpPlugin`, `MCPWebsocketPlugin` | `mcp_server`, `remote`; pin unknown |
+| `SequentialOrchestration(members=[...])` | `delegates_to` from each member to the next |
+| `HandoffOrchestration(members, handoffs)` with `OrchestrationHandoffs().add(a, b)` and `.add_many(a, [b])`, or a dictionary | `delegates_to` and a handoff for each connection; an agent or its `name` can be the end of one |
+| `ConcurrentOrchestration`, `GroupChatOrchestration`, `MagenticOrchestration`, `AgentGroupChat` | none for the first (members run side by side); the gap `delegates_to` on each member of the others, because a manager that is not an agent picks who speaks |
+
+- *Kernels.* `kernel=Kernel(plugins=[...])`, held in a variable or written in the call, gives the
+  agent its plugins, and so do `kernel.add_plugin(x)` and `kernel.add_plugins([...])` on it. A kernel
+  that is not made in the file, `add_function`, `add_functions` and `add_plugin_from_openapi` on it,
+  and plugins added to `agent.kernel` after the agent is built give the gap `tools`.
+- *Servers of an agent.* The tools of an MCP plugin come from `--mcp-tools`; without a list the
+  agent keeps the gap `tools`. `load_tools=` marks the server as filtered.
+- *Delegation by a plugin.* A plugin class of the file whose methods call `get_response`,
+  `invoke` or `invoke_stream` on another agent of the file is delegation, and the plugin stays a
+  tool.
+- *Unresolved.* Members or handoffs that are not written out, or name an agent that is not read,
+  give the gap `delegates_to`: on the members that are read, or on every agent of the file where the
+  members themselves are not known.
+- *Out of scope.* Subclasses of the agent classes, `Kernel` functions that are prompts, OpenAPI
+  plugins, text memory and vector store search functions, the AutoGen agent wrapper, and agents
+  served as MCP servers.
+- *Kept.* Only names. Instructions, descriptions, model names, URLs, headers, commands, arguments,
+  environment and paths of plugin directories are read to decide and never kept.
+
 ## Acceptance criteria
 
 - [x] The tests of `collect project` pass without a change to a test that does not concern the
@@ -412,3 +451,8 @@ adds `retrieves_from` to a `knowledge_source`. A subclass of the agent classes i
   `tests/unit/test_smolagents_reader.py`, and `examples/support-agents/ledger_desk.py` has a passing,
   a failing and an unknown case of `mcp_server_not_pinned` and a failing case of
   `unconfined_code_execution`.
+- [x] Part 10: a file of Semantic Kernel gives agents, plugins, MCP plugins and delegation as the
+  table above states, and a canary in an MCP launcher argument and an instruction is not in the
+  snapshot; the tests are in `tests/unit/test_semantic_kernel_reader.py`, and
+  `examples/support-agents/intake_desk.py` has a passing, a failing and an unknown case of
+  `mcp_server_not_pinned`.

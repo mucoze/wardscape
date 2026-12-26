@@ -95,6 +95,17 @@ are snapshot `schema_version` `0.8` and `report_version` `0.5`.
   understood. Memory is not read, so the memory gaps stay. A file of LlamaIndex no longer gives the
   gap `frameworks`, so `--fail-on-unknown` can now fail on its agents. Only names are kept. See
   [the specification](docs/specs/agent-framework-readers.md).
+- `wardscape collect project` reads Semantic Kernel 1.48. `ChatCompletionAgent` and the agents of
+  the services are agents; an object of a plugin class of the file, `KernelPlugin` and the plugins of
+  the library are tools, whether in `plugins=` or in the `Kernel` that the agent is given, and
+  `SessionsPythonTool` has the effect `code_execution` whose access stays unknown. `MCPStdioPlugin`,
+  `MCPSsePlugin`, `MCPStreamableHttpPlugin` and `MCPWebsocketPlugin` are servers. Delegation is read
+  from `SequentialOrchestration`, `HandoffOrchestration` with `OrchestrationHandoffs` and plugins
+  that run another agent; a group chat or Magentic orchestration, whose manager picks the speaker,
+  gives its members the gap `delegates_to`. An agent that a service defines keeps the gap `tools`.
+  Memory is not read, so the memory gaps stay. A file of Semantic Kernel no longer gives the gap
+  `frameworks`, so `--fail-on-unknown` can now fail on its agents. Only names are kept. See
+  [the specification](docs/specs/agent-framework-readers.md).
 - `wardscape collect project` reads Google ADK. `Agent`, `LlmAgent`, `SequentialAgent`,
   `ParallelAgent` and `LoopAgent` are agents; functions, `FunctionTool(func=f)` and classes of the
   project are tools of origin `application`, tools of the library such as `google_search`,
