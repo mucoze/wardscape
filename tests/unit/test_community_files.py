@@ -19,6 +19,15 @@ MARKDOWN = [
     "README.md",
     "CONTRIBUTING.md",
     "SECURITY.md",
+    "docs/guide/azure.md",
+    "docs/guide/aws.md",
+    "docs/guide/ci.md",
+    "docs/guide/cloudformation.md",
+    "docs/guide/manifest.md",
+    "docs/guide/project-files.md",
+    "docs/guide/role-access.md",
+    "docs/guide/vertex.md",
+    "examples/fleet-finance/README.md",
 ]
 # Top-level fields GitHub requires in an issue form, and its body element types.
 FORM_KEYS = {"name", "description", "body"}
