@@ -117,16 +117,31 @@ $ uv run wardscape scan wardscape.yaml --format json --fail-on high --fail-on-un
 | `ocsf` | SIEMs and data lakes: one OCSF Detection Finding event per line |
 
 ```yaml
-- uses: mucoze/wardscape@v0.3.0
-  with:
-    paths: wardscape.yaml
-    format: sarif
-    fail-on: high
-- uses: github/codeql-action/upload-sarif@v4
-  if: always()
-  with:
-    sarif_file: wardscape-results
+name: wardscape
+on: [push, pull_request]
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+      # actions: read # only in private repositories
+    steps:
+      - uses: actions/checkout@v7
+      - uses: mucoze/wardscape@b234362cfd1bb6d7712b93d36a39c26bd46d872a # v0.3.0
+        with:
+          paths: wardscape.yaml
+          format: sarif
+          fail-on: high
+      - uses: github/codeql-action/upload-sarif@v4
+        if: always()
+        with:
+          sarif_file: wardscape-results
 ```
+
+Before you copy the example, read the notes in the [CI guide](docs/guide/ci.md): the required `paths`
+input, the checkout step, the permissions, the warning for public repositories and the runner
+requirements.
 
 Inputs, the pull request `diff`, the AI bill of materials and accepting a risk are in the
 [CI guide](docs/guide/ci.md).

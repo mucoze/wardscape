@@ -10,16 +10,37 @@ on each file you list. The package index is its only network access, besides the
 otherwise run `actions/setup-python` first).
 
 ```yaml
-- uses: mucoze/wardscape@v0.3.0
-  with:
-    paths: wardscape.yaml
-    format: sarif
-    fail-on: high
-- uses: github/codeql-action/upload-sarif@v4
-  if: always()
-  with:
-    sarif_file: wardscape-results
+name: wardscape
+on: [push, pull_request]
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+      # actions: read # only in private repositories
+    steps:
+      - uses: actions/checkout@v7
+      - uses: mucoze/wardscape@b234362cfd1bb6d7712b93d36a39c26bd46d872a # v0.3.0
+        with:
+          paths: wardscape.yaml
+          format: sarif
+          fail-on: high
+      - uses: github/codeql-action/upload-sarif@v4
+        if: always()
+        with:
+          sarif_file: wardscape-results
 ```
+
+`paths` (or `aws-regions`) is required: a `uses:` line without it stops with exit code 2. Write
+`wardscape.yaml` first, as [manifest.md](manifest.md) describes, and commit
+it so `actions/checkout` brings it onto the runner. Without the checkout step the scan also stops
+with exit code 2, because it cannot read `wardscape.yaml`. The job needs `security-events: write`
+for the upload, and `actions: read` as well in private repositories, where code scanning also
+needs GitHub Code Security.
+
+In a public repository, results uploaded to code scanning describe weaknesses in your architecture
+and may be readable by anyone; scan sensitive applications in a private repository.
 
 Inputs: `paths` (one file per line; optional when `aws-regions` is set), `aws-profiles` and `aws-regions` (see
 [Scan AWS accounts every week](#scan-aws-accounts-every-week)), `format`, `output-dir` (default `wardscape-results`), `fail-on`, `fail-on-unknown`, `evidence`, `prowler`
@@ -28,6 +49,12 @@ and `accept`, which work as the options of `wardscape scan`, and `history-dir`, 
 `false`. Reports other than `text` are written
 to `output-dir`, one file per scanned file. Every file is scanned before the step fails. Pin the
 `uses:` line to a commit to pin the action itself.
+
+The Action collects only AWS accounts itself. For agent code, a CloudFormation template, Vertex AI or Azure, run
+`wardscape collect ... -o snapshot.json` in an earlier step and list the snapshot in `paths`. Install the release that
+the `uses:` line names in that step: a snapshot from a release with another snapshot format stops the scan with exit
+code 2. Vertex AI and Azure also need the `gcp` or `azure` extra and a sign-in to that cloud; see
+[Vertex AI](vertex.md) and [Azure](azure.md).
 
 To list what an application is made of instead, `wardscape bom wardscape.yaml` writes a CycloneDX 1.6
 AI bill of materials. It holds names and settings, no findings.
@@ -113,12 +140,17 @@ and save the folder with `actions/cache`; a lost cache starts a new history, in 
 is new once:
 
 ```yaml
+name: wardscape
 on:
   schedule:
     - cron: "0 5 * * 1"
 jobs:
   scan:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+      # actions: read # only in private repositories
     steps:
       - uses: actions/checkout@v7
       - uses: actions/cache@v4
@@ -126,11 +158,15 @@ jobs:
           path: wardscape-history
           key: wardscape-history-${{ github.run_id }}
           restore-keys: wardscape-history-
-      - uses: mucoze/wardscape@v0.3.0
+      - uses: mucoze/wardscape@b234362cfd1bb6d7712b93d36a39c26bd46d872a # v0.3.0
         with:
           paths: wardscape.yaml
           history-dir: wardscape-history
           format: sarif
+      - uses: github/codeql-action/upload-sarif@v4
+        if: always()
+        with:
+          sarif_file: wardscape-results
 ```
 
 A cache key that includes the run id saves the folder after every run, and `restore-keys` finds the
