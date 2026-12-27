@@ -73,6 +73,14 @@ if [[ -n "$history_dir" && -n "$summary" ]]; then
   } >>"$summary"
 fi
 
+# GitHub refuses a folder upload whose SARIF files share an automation id, so with two or more
+# files each run gets its own category. A single file keeps none, so that the alerts of a
+# repository that already uploads it keep matching.
+total=0
+while IFS= read -r path; do
+  [[ -n "$path" ]] && total=$((total + 1))
+done <<<"$paths"
+
 while IFS= read -r path; do
   [[ -z "$path" ]] && continue
   count=$((count + 1))
@@ -80,8 +88,10 @@ while IFS= read -r path; do
   name="${name//\//__}"
   history=()
   [[ -n "$history_dir" ]] && history=(--history "$history_dir/$name.history.json")
+  category=()
+  [[ "$format" == sarif ]] && ((total > 1)) && category=(--sarif-category "wardscape/$name")
   if [[ -n "$ext" ]]; then
-    "$venv/bin/wardscape" scan "$path" "${common[@]}" ${history[@]+"${history[@]}"} >"$out_dir/$name.$ext"
+    "$venv/bin/wardscape" scan "$path" "${common[@]}" ${category[@]+"${category[@]}"} ${history[@]+"${history[@]}"} >"$out_dir/$name.$ext"
   else
     "$venv/bin/wardscape" scan "$path" "${common[@]}" ${history[@]+"${history[@]}"}
   fi

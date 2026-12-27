@@ -35,6 +35,18 @@ def test_sarif_lists_failures_with_stable_fingerprints(
     assert {item["level"] for item in results if item["kind"] == "fail"} == {"error", "warning"}
 
 
+def test_sarif_category_becomes_the_run_automation_id(vulnerable: dict[str, Any]) -> None:
+    """a category keeps the runs of several files in one upload apart."""
+    document = json.loads(
+        render_sarif(run(vulnerable), load_rules(), Path("app.yaml"), "wardscape/app.yaml")
+    )
+    assert document["runs"][0]["automationDetails"] == {"id": "wardscape/app.yaml/"}
+
+
+def test_sarif_without_category_has_no_automation_id(vulnerable: dict[str, Any]) -> None:
+    assert "automationDetails" not in sarif_run(vulnerable)
+
+
 def test_sarif_marks_undecided_rules_as_open(hardened: dict[str, Any]) -> None:
     del next(node for node in hardened["nodes"] if node["kind"] == "agent")["audit_logging"]
     (result,) = sarif_run(hardened)["results"]

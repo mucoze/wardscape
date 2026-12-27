@@ -49,7 +49,8 @@ The commands, options and exit codes are the interface.
 | Error messages on standard error | Not stable. Do not parse them | Same |
 
 SARIF output follows SARIF 2.1.0. Its `partialFingerprints` entry `wardscape/v1` holds the finding
-fingerprint and follows the fingerprint rules below.
+fingerprint and follows the fingerprint rules below. `--sarif-category` adds `automationDetails.id` to the run, a new
+option that does not change output given without it.
 
 The history file written by `--history` states its format in `history_version`; see
 [History file](#history-file). The accepted-risk file read by `--accept` states its format in `version`, which is `1`. A change to

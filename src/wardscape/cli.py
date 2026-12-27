@@ -205,6 +205,15 @@ def scan(
             )
         ),
     ] = None,
+    sarif_category: Annotated[
+        str | None,
+        typer.Option(
+            help=(
+                "SARIF only: the code scanning category of this run, written as the run's "
+                "automation id. Give each file of one upload its own."
+            )
+        ),
+    ] = None,
 ) -> None:
     """Analyze a manifest or snapshot. Exits with 2 if a file cannot be read or written."""
     earlier = None if history is None else _read_history(history)
@@ -233,7 +242,7 @@ def scan(
         case OutputFormat.JSON:
             typer.echo(report.model_dump_json(indent=2, ensure_ascii=True))
         case OutputFormat.SARIF:
-            typer.echo(render_sarif(report, (*load_rules(), *custom_rules), path))
+            typer.echo(render_sarif(report, (*load_rules(), *custom_rules), path, sarif_category))
         case OutputFormat.HTML:
             typer.echo(render_html(report))
         case OutputFormat.OCSF:

@@ -98,6 +98,34 @@ def test_sarif_is_written_per_file_without_touching_stdout(tmp_path: Path) -> No
     assert (tmp_path / "github_output").read_text() == "results-dir=out\n"
 
 
+def test_sarif_files_of_one_upload_get_distinct_automation_ids(tmp_path: Path) -> None:
+    """GitHub refuses a folder upload whose SARIF files share an automation id."""
+    second = tmp_path / "sub" / "vulnerable.json"
+    second.parent.mkdir()
+    second.write_bytes((FLEET / "vulnerable.json").read_bytes())
+    (tmp_path / "a.json").write_bytes((FLEET / "vulnerable.json").read_bytes())
+    result = run_scan(
+        tmp_path, paths="a.json\nsub/vulnerable.json\n", format="sarif", output_dir="out"
+    )
+    assert result.returncode == 0, result.stderr
+    ids = {
+        p.name: json.loads(p.read_text())["runs"][0]["automationDetails"]["id"]
+        for p in (tmp_path / "out").iterdir()
+    }
+    assert ids == {
+        "a.json.sarif": "wardscape/a.json/",
+        "sub__vulnerable.json.sarif": "wardscape/sub__vulnerable.json/",
+    }
+
+
+def test_single_sarif_file_keeps_no_automation_id(tmp_path: Path) -> None:
+    """A repository that uploads one file today keeps its alerts, so the run gets no id."""
+    result = run_scan(tmp_path, paths=fleet(tmp_path), format="sarif", output_dir="out")
+    assert result.returncode == 0, result.stderr
+    (report,) = (tmp_path / "out").iterdir()
+    assert "automationDetails" not in json.loads(report.read_text())["runs"][0]
+
+
 def test_unreadable_file_exits_two_after_scanning_every_other_file(tmp_path: Path) -> None:
     missing = tmp_path / "missing.yaml"
     result = run_scan(

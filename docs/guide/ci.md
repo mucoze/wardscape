@@ -47,7 +47,12 @@ Inputs: `paths` (one file per line; optional when `aws-regions` is set), `aws-pr
 and `accept`, which work as the options of `wardscape scan`, and `history-dir`, described in
 [Report what changed since the last run](#report-what-changed-since-the-last-run). `fail-on-unknown` takes `true` or
 `false`. Reports other than `text` are written
-to `output-dir`, one file per scanned file. Every file is scanned before the step fails. Pin the
+to `output-dir`, one file per scanned file. With `format: sarif` and two or more files, each run gets
+the category `wardscape/<file name>` (the file name is the report's, with `/` written as `__`) as its
+`automationDetails.id`, so that `upload-sarif` accepts the whole folder; GitHub refuses a folder
+whose SARIF files share an id. A single file gets no category, so alerts already uploaded keep
+matching. Adding a second file gives both a category once, which GitHub shows as new alerts. Outside
+the Action, `wardscape scan --format sarif --sarif-category <category>` writes the same field. Every file is scanned before the step fails. Pin the
 `uses:` line to a commit to pin the action itself.
 
 The Action collects only AWS accounts itself. For agent code, a CloudFormation template, Vertex AI or Azure, run

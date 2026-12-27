@@ -27,8 +27,14 @@ _SCORES = {
 }
 
 
-def render_sarif(report: Report, rules: tuple[Rule, ...], path: Path) -> str:
-    """Report failures as ``fail`` results and undecided rules as ``open`` results."""
+def render_sarif(
+    report: Report, rules: tuple[Rule, ...], path: Path, category: str | None = None
+) -> str:
+    """Report failures as ``fail`` results and undecided rules as ``open`` results.
+
+    A category becomes ``automationDetails.id`` (SARIF ``runAutomationDetails``), so that code
+    scanning keeps the runs of several files from one upload apart. Without it the run has no id.
+    """
     findings = (*report.with_status(Status.FAIL), *report.with_status(Status.UNKNOWN))
     indexes = {rule.metadata.id: index for index, rule in enumerate(rules)}
     run: dict[str, Any] = {
@@ -44,6 +50,9 @@ def render_sarif(report: Report, rules: tuple[Rule, ...], path: Path) -> str:
             for finding in findings
         ],
     }
+    if category:
+        # The trailing slash ends the id after its category, leaving no run id part.
+        run["automationDetails"] = {"id": f"{sanitize(category)}/"}
     notices = [
         *(notice for _, notice in report.gap_notices),
         *report.evidence_issues,

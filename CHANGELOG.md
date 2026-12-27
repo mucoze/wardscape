@@ -21,6 +21,10 @@ for each interface is in [docs/versioning.md](docs/versioning.md).
 
 ### Changed
 
+- `wardscape scan --format sarif` takes `--sarif-category`, which writes the run's
+  `automationDetails.id`. The Action passes `wardscape/<file name>` when it scans two or more files,
+  so `upload-sarif` accepts the whole folder. One file gets no category; output without the option
+  is unchanged.
 - A `collect vertex` gap for a refused call now names the reason that Google gives with it. A call
   to an API that is turned off in the project, such as Agent Registry or Model Armor, reads
   `403 PERMISSION_DENIED (SERVICE_DISABLED)`, where it read `403 PERMISSION_DENIED`, the same as a
