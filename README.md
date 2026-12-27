@@ -9,6 +9,13 @@ an attacker a route from a hidden instruction to a business transaction.
 wardscape models agents, tools, knowledge sources and the systems behind them as a graph. It
 then reports the routes that untrusted content can take, and what would break them.
 
+![Animated diagram of one wardscape scan. A manifest, code and MCP files, and templates and clouds become one versioned JSON snapshot. Deterministic code builds a graph from it, runs the rules and writes a report of findings and ranked fixes. One route the rules found runs from Customer email (untrusted input) through Credit assistant (agent) and Update credit terms (tool, no approval) to Credit API (business system). It is marked CRITICAL: untrusted input reaches a business write.](docs/images/architecture.gif)
+
+Collectors turn a manifest, agent code and MCP files, or templates and cloud accounts into one
+versioned snapshot. Deterministic code builds the graph, runs the rules and reports each route,
+such as the one from the example below: a customer email reaches the Credit API through a tool
+that needs no approval.
+
 ## Try it
 
 You need [uv](https://docs.astral.sh/uv/). It installs a suitable Python version if necessary.

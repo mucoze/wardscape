@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy"
+  content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>wardscape architecture animation</title>
+<!--
+  Source of docs/images/architecture.gif and docs/images/architecture.png.
+
+  scripts/build_architecture_demo.py opens this page, calls renderFrame(n) for
+  n = 0 .. FRAME_COUNT - 1 and captures each frame. Every state below is a
+  function of the frame number alone. Nothing reads a clock, so every run gives
+  the same frames and the last frame matches the first.
+
+  Open the file with #frame=162 at the end of its address to see one frame.
+
+  Colours are the dark theme of src/wardscape/reporting/report.html.j2 and
+  blends of them. Red always comes with a second cue: a dashed border, a double
+  border, a warning triangle or the word CRITICAL.
+-->
+<style>
+html, body { margin: 0; background: #12161d; }
+svg { display: block; }
+text { font-family: system-ui, sans-serif; }
+</style>
+</head>
+<body>
+<svg id="stage" xmlns="http://www.w3.org/2000/svg" width="1200" height="675"
+  viewBox="0 0 1200 675" role="img"
+  aria-label="A manifest, code and MCP files, and templates and clouds become one versioned snapshot. Deterministic code turns it into a graph and runs rules, then writes a report of findings and ranked fixes. One route the rules found runs from a customer email, which is untrusted input, through the credit assistant agent and the update credit terms tool, which has no approval, to the credit API. That route is critical: untrusted input reaches a business write."></svg>
+<script>
+"use strict";
+
+const FPS = 15;
+const FRAME_COUNT = 180;
+// 10.8 s: the critical route with its label. It becomes architecture.png.
+const HIGHLIGHT_FRAME = 162;
+
+// Dark theme of src/wardscape/reporting/report.html.j2.
+const PAGE = "#12161d";
+const CARD = "#1a2029";
+const LINE = "#333c4a";
+const TEXT = "#e5e9f0";
+const MUTED = "#a0a9b8";
+const LIT = "#8fc0ee";
+const CRITICAL = "#ff8aa5";
+
+const FONT_SIZE = 22;
+const LABEL_SIZE = 26;
+
+// ---------------------------------------------------------------- colour and easing
+
+function rgb(hex) {
+  return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+}
+
+function mix(a, b, t) {
+  const x = rgb(a);
+  const y = rgb(b);
+  const channel = (i) => Math.round(x[i] + (y[i] - x[i]) * t).toString(16).padStart(2, "0");
+  return "#" + channel(0) + channel(1) + channel(2);
+}
+
+function lerp(a, b, t) {
+  return a + (b - a) * t;
+}
+
+// cubic-bezier(0.4, 0, 0.2, 1), solved for x by bisection.
+function cubicBezier(x1, y1, x2, y2) {
+  const curve = (p1, p2, s) => 3 * p1 * s * (1 - s) ** 2 + 3 * p2 * s * s * (1 - s) + s ** 3;
+  return (x) => {
+    if (x <= 0) return 0;
+    if (x >= 1) return 1;
+    let low = 0;
+    let high = 1;
+    for (let i = 0; i < 40; i += 1) {
+      const middle = (low + high) / 2;
+      if (curve(x1, x2, middle) < x) low = middle;
+      else high = middle;
+    }
+    return curve(y1, y2, (low + high) / 2);
+  };
+}
+
+const ease = cubicBezier(0.4, 0, 0.2, 1);
+
+// Eased progress of a step that starts at `start` seconds and lasts `duration`.
+function progress(t, start, duration) {
+  return ease((t - start) / duration);
+}
+
+const ARROW_REST = mix(LINE, MUTED, 0.3);
+const SUB_REST = mix(MUTED, PAGE, 0.22);
+
+// A node at rest, lit and critical. Nodes in the route panel sit on CARD, so
+// their own fill is PAGE.
+function nodeStyles(fill) {
+  return {
+    rest: { fill, stroke: LINE, width: 2, title: MUTED, sub: SUB_REST },
+    lit: { fill: mix(fill, LIT, 0.16), stroke: LIT, width: 2.5, title: TEXT, sub: MUTED },
+    critical: { fill: mix(fill, CRITICAL, 0.16), stroke: CRITICAL, width: 3, title: TEXT, sub: MUTED },
+  };
+}
+
+function blendStyle(a, b, t) {
+  return {
+    fill: mix(a.fill, b.fill, t),
+    stroke: mix(a.stroke, b.stroke, t),
+    width: lerp(a.width, b.width, t),
+    title: mix(a.title, b.title, t),
+    sub: mix(a.sub, b.sub, t),
+  };
+}
+
+// ---------------------------------------------------------------- layout
+
+// Boxes fit their longest label at 22 px plus 18 px on each side. Credit API
+// sits under Report, so the packet climbs straight up between them.
+const NODES = {
+  manifest: { x: 32, y: 78, w: 268, h: 52, title: "Manifest" },
+  code: { x: 32, y: 142, w: 268, h: 52, title: "Code and MCP files" },
+  templates: { x: 32, y: 206, w: 268, h: 52, title: "Templates and clouds" },
+  snapshot: { x: 374, y: 114, w: 196, h: 108, title: "Snapshot", sub: "versioned JSON" },
+  graph: { x: 626, y: 114, w: 228, h: 108, title: "Graph and rules", sub: "deterministic code" },
+  report: { x: 910, y: 114, w: 258, h: 108, title: "Report", sub: "findings, ranked fixes" },
+  email: { x: 56, y: 372, w: 210, h: 108, title: "Customer email", sub: "untrusted input", dashed: true, inPanel: true },
+  assistant: { x: 334, y: 372, w: 208, h: 108, title: "Credit assistant", sub: "agent", inPanel: true },
+  tool: { x: 610, y: 372, w: 258, h: 108, title: "Update credit terms", sub: "tool, no approval", inPanel: true },
+  api: { x: 936, y: 372, w: 206, h: 108, title: "Credit API", sub: "business system", inPanel: true },
+};
+
+const PANEL = { x: 32, y: 300, w: 1136, h: 240 };
+const BRACKET_X = 318;
+const ROW_Y = 168;
+const ROUTE_Y = 426;
+const LABEL_Y = 604;
+
+const cx = (n) => n.x + n.w / 2;
+const right = (n) => n.x + n.w;
+const bottom = (n) => n.y + n.h;
+
+// Arrows the packet travels, from start to the tip that touches the next box.
+const ARROWS = {
+  toSnapshot: { from: [BRACKET_X, ROW_Y], to: [NODES.snapshot.x - 2, ROW_Y] },
+  toGraph: { from: [right(NODES.snapshot), ROW_Y], to: [NODES.graph.x - 2, ROW_Y] },
+  toAssistant: { from: [right(NODES.email), ROUTE_Y], to: [NODES.assistant.x - 2, ROUTE_Y] },
+  toTool: { from: [right(NODES.assistant), ROUTE_Y], to: [NODES.tool.x - 2, ROUTE_Y] },
+  toApi: { from: [right(NODES.tool), ROUTE_Y], to: [NODES.api.x - 2, ROUTE_Y] },
+  toReport: { from: [cx(NODES.api), NODES.api.y], to: [cx(NODES.report), bottom(NODES.report) + 2], dashed: true },
+};
+// The dashed line from Graph and rules into the route panel. No packet runs on it.
+const OPEN_PANEL = { from: [cx(NODES.graph), bottom(NODES.graph)], to: [cx(NODES.graph), PANEL.y - 2], dashed: true };
+
+// ---------------------------------------------------------------- timeline (seconds)
+
+const LIGHT = 0.3; // a node lights or a packet lands
+const APPEAR = 0.12; // a packet appears at the start of an arrow
+
+// One packet at a time: it appears, glides along its arrow and lands while the
+// next node lights.
+const HOPS = [
+  { arrow: "toSnapshot", appear: 1.3, glide: 0.6, target: "snapshot" },
+  { arrow: "toGraph", appear: 2.5, glide: 0.55, target: "graph" },
+  { arrow: "toAssistant", appear: 4.88, glide: 0.45, target: "assistant" },
+  { arrow: "toTool", appear: 5.83, glide: 0.45, target: "tool" },
+  { arrow: "toApi", appear: 6.78, glide: 0.45, target: "api" },
+  { arrow: "toReport", appear: 8.0, glide: 0.7, target: "report" },
+];
+for (const hop of HOPS) {
+  hop.start = hop.appear + APPEAR;
+  hop.land = hop.start + hop.glide;
+}
+
+const LIGHTS = { manifest: 0.25, code: 0.6, templates: 0.95, email: 4.5 };
+for (const hop of HOPS) LIGHTS[hop.target] = hop.land;
+
+const OPEN_LINE = [3.55, 0.5]; // the dashed line grows into the panel
+const OPEN_PANEL_LIGHT = [4.05, 0.3]; // then the panel lights
+const DIM = [9.5, 0.25]; // everything off the route dims
+// The route turns red hop by hop: each step recolours one arrow and the node it reaches.
+const RED_STEPS = [
+  { at: 9.75, node: "email" },
+  { at: 9.88, node: "assistant", arrow: "toAssistant" },
+  { at: 10.01, node: "tool", arrow: "toTool" },
+  { at: 10.14, node: "api", arrow: "toApi" },
+];
+const RED_STEP = 0.13;
+const BADGE = [10.27, 0.17]; // double border and warning triangle on Credit API
+const LABEL = [10.44, 0.16]; // CRITICAL · Untrusted input reaches a business write
+const RESET = [11.6, 0.3]; // after a one-second hold, back to the rest frame
+
+// ---------------------------------------------------------------- drawing
+
+const NS = "http://www.w3.org/2000/svg";
+const svg = document.getElementById("stage");
+
+function add(name, attributes, parent = drawing) {
+  const element = document.createElementNS(NS, name);
+  for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+  parent.appendChild(element);
+  return element;
+}
+
+// Everything sits 12 px lower than the layout numbers, which centres the
+// drawing on the canvas.
+const drawing = svg.appendChild(document.createElementNS(NS, "g"));
+drawing.setAttribute("transform", "translate(0 12)");
+
+function addText(parent, x, y, words, attributes) {
+  const element = add("text", { x, y, "font-size": FONT_SIZE, "text-anchor": "middle", ...attributes }, parent);
+  element.textContent = words;
+  return element;
+}
+
+function line(parent, [x1, y1], [x2, y2], attributes) {
+  return add("line", { x1, y1, x2, y2, "stroke-width": 3, "stroke-linecap": "butt", ...attributes }, parent);
+}
+
+// An arrow is a shaft plus a head whose tip is `to`. Over them lie `trail`,
+// which grows behind the packet, and a second head that lights on arrival.
+const HEAD = 13;
+function arrowGeometry({ from, to }) {
+  const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+  const ux = (to[0] - from[0]) / length;
+  const uy = (to[1] - from[1]) / length;
+  const base = [to[0] - ux * HEAD, to[1] - uy * HEAD];
+  const head = [to, [base[0] - uy * 7.5, base[1] + ux * 7.5], [base[0] + uy * 7.5, base[1] - ux * 7.5]];
+  return { length, ux, uy, base, head: head.map((p) => p.join(",")).join(" ") };
+}
+
+function drawArrow(spec) {
+  const geometry = arrowGeometry(spec);
+  const dash = spec.dashed ? { "stroke-dasharray": "8 7" } : {};
+  const group = add("g", {});
+  line(group, spec.from, geometry.base, { stroke: ARROW_REST, ...dash });
+  add("polygon", { points: geometry.head, fill: ARROW_REST }, group);
+  const trail = line(group, spec.from, spec.from, { stroke: LIT, opacity: 0, ...dash });
+  const head = add("polygon", { points: geometry.head, fill: LIT, opacity: 0 }, group);
+  return { spec, geometry, trail, head };
+}
+
+// Static frame: the route panel, headings and the collector bracket.
+const panel = add("rect", { x: PANEL.x, y: PANEL.y, width: PANEL.w, height: PANEL.h, rx: 12, fill: CARD, stroke: LINE, "stroke-width": 2 });
+const headingStyle = { "text-anchor": "start", "font-weight": 600, "letter-spacing": 1.5 };
+addText(drawing, NODES.manifest.x, 60, "COLLECT", { ...headingStyle, fill: MUTED });
+const panelHeading = addText(drawing, PANEL.x + 24, PANEL.y + 42, "ONE ROUTE THE RULES FOUND", { ...headingStyle, fill: MUTED });
+
+const bracket = add("g", { stroke: ARROW_REST, "stroke-width": 3, fill: "none" });
+for (const id of ["manifest", "code", "templates"]) {
+  const n = NODES[id];
+  add("line", { x1: right(n), y1: n.y + n.h / 2, x2: BRACKET_X, y2: n.y + n.h / 2 }, bracket);
+}
+add("line", { x1: BRACKET_X, y1: NODES.manifest.y + 26 - 1.5, x2: BRACKET_X, y2: NODES.templates.y + 26 + 1.5 }, bracket);
+
+const arrows = {};
+for (const [id, spec] of Object.entries(ARROWS)) arrows[id] = drawArrow(spec);
+const openLine = drawArrow(OPEN_PANEL);
+
+// Nodes: a box, a title and, for two-line nodes, a sub-label.
+for (const [id, n] of Object.entries(NODES)) {
+  const group = add("g", { id });
+  n.styles = nodeStyles(n.inPanel ? PAGE : CARD);
+  n.box = add("rect", { x: n.x, y: n.y, width: n.w, height: n.h, rx: 8, ...(n.dashed ? { "stroke-dasharray": "10 7" } : {}) }, group);
+  const titleY = n.sub ? n.y + 47 : n.y + 34;
+  n.titleText = addText(group, cx(n), titleY, n.title, { "font-weight": 600 });
+  if (n.sub) n.subText = addText(group, cx(n), n.y + 79, n.sub, {});
+}
+
+// Credit API's critical cues: a second border and a warning triangle.
+const api = NODES.api;
+const outerBorder = add("rect", { x: api.x - 7, y: api.y - 7, width: api.w + 14, height: api.h + 14, rx: 12, fill: "none", stroke: CRITICAL, "stroke-width": 2, opacity: 0 });
+
+function warningTriangle(x, y, size) {
+  const group = add("g", { opacity: 0 });
+  const h = size * 0.88;
+  add("polygon", { points: `${x},${y - h / 2} ${x + size / 2},${y + h / 2} ${x - size / 2},${y + h / 2}`, fill: CRITICAL, stroke: PAGE, "stroke-width": 3, "stroke-linejoin": "round" }, group);
+  add("rect", { x: x - 2, y: y - h / 2 + size * 0.3, width: 4, height: size * 0.3, rx: 1, fill: PAGE }, group);
+  add("circle", { cx: x, cy: y + h / 2 - size * 0.16, r: 2.4, fill: PAGE }, group);
+  return group;
+}
+const apiTriangle = warningTriangle(right(api) - 4, api.y - 2, 36);
+
+// The label under the panel, centred on the canvas, with its own triangle.
+const label = add("g", { opacity: 0 });
+const labelText = add("text", { x: 0, y: LABEL_Y, "font-size": LABEL_SIZE, fill: TEXT }, label);
+const labelStrong = add("tspan", { "font-weight": 700, fill: CRITICAL }, labelText);
+labelStrong.textContent = "CRITICAL";
+const labelRest = add("tspan", {}, labelText);
+labelRest.textContent = " · Untrusted input reaches a business write";
+const labelWidth = labelText.getComputedTextLength();
+const labelIcon = 34;
+const labelGap = 14;
+const labelStart = 600 - (labelIcon + labelGap + labelWidth) / 2;
+labelText.setAttribute("x", labelStart + labelIcon + labelGap);
+label.appendChild(warningTriangle(labelStart + labelIcon / 2, LABEL_Y - 9, labelIcon));
+label.lastChild.setAttribute("opacity", 1);
+
+const packet = add("circle", { cx: 0, cy: 0, r: 0, fill: LIT, stroke: PAGE, "stroke-width": 3 });
+
+// ---------------------------------------------------------------- one frame
+
+function stateAt(t) {
+  const dim = progress(t, ...DIM);
+  const reset = progress(t, ...RESET);
+  const lit = {};
+  for (const [id, start] of Object.entries(LIGHTS)) lit[id] = progress(t, start, LIGHT);
+  const red = {};
+  const redArrow = {};
+  for (const step of RED_STEPS) {
+    red[step.node] = progress(t, step.at, RED_STEP);
+    if (step.arrow) redArrow[step.arrow] = red[step.node];
+  }
+  return { t, dim, reset, lit, red, redArrow };
+}
+
+function renderFrame(frame) {
+  const s = stateAt(frame / FPS);
+  const offRoute = 1 - s.dim; // lit things off the route fade back to rest
+  const onRoute = 1 - s.reset; // the route keeps its colour until the reset
+
+  for (const [id, n] of Object.entries(NODES)) {
+    let style;
+    if (n.inPanel) {
+      style = blendStyle(n.styles.rest, n.styles.lit, s.lit[id]);
+      style = blendStyle(style, n.styles.critical, s.red[id]);
+      style = blendStyle(style, n.styles.rest, s.reset);
+    } else {
+      style = blendStyle(n.styles.rest, n.styles.lit, s.lit[id] * offRoute);
+    }
+    n.box.setAttribute("fill", style.fill);
+    n.box.setAttribute("stroke", style.stroke);
+    n.box.setAttribute("stroke-width", style.width);
+    n.titleText.setAttribute("fill", style.title);
+    if (n.subText) n.subText.setAttribute("fill", style.sub);
+  }
+
+  // The bracket lights with the packet's first appearance.
+  const bracketLit = progress(s.t, HOPS[0].appear, APPEAR) * offRoute;
+  bracket.setAttribute("stroke", mix(ARROW_REST, LIT, bracketLit));
+
+  // Arrow overlays follow the packet, then keep their colour.
+  for (const hop of HOPS) {
+    const arrow = arrows[hop.arrow];
+    const travelled = progress(s.t, hop.start, hop.glide);
+    const landed = progress(s.t, hop.land, LIGHT);
+    const { from } = arrow.spec;
+    const { geometry } = arrow;
+    const red = s.redArrow[hop.arrow] ?? 0;
+    const visible = hop.arrow in s.redArrow ? onRoute : offRoute;
+    // A hidden overlay goes back to its first state, so the last frame
+    // matches the first one exactly.
+    const shown = travelled > 0 ? visible : 0;
+    const reach = shown > 0 ? Math.min(travelled * geometry.length, geometry.length - HEAD) : 0;
+    const colour = mix(LIT, CRITICAL, shown > 0 ? red : 0);
+    arrow.trail.setAttribute("x2", from[0] + geometry.ux * reach);
+    arrow.trail.setAttribute("y2", from[1] + geometry.uy * reach);
+    arrow.trail.setAttribute("stroke", colour);
+    arrow.trail.setAttribute("stroke-width", lerp(3, 4, shown > 0 ? red : 0));
+    arrow.trail.setAttribute("opacity", shown);
+    arrow.head.setAttribute("fill", landed * visible > 0 ? colour : LIT);
+    arrow.head.setAttribute("opacity", landed * visible);
+  }
+
+  // The dashed line into the route panel, then the panel itself.
+  const opened = progress(s.t, ...OPEN_LINE);
+  const openShown = opened > 0 ? offRoute : 0;
+  const reachDown = openShown > 0 ? opened * (openLine.geometry.length - HEAD) : 0;
+  openLine.trail.setAttribute("y2", OPEN_PANEL.from[1] + reachDown);
+  openLine.trail.setAttribute("opacity", openShown);
+  openLine.head.setAttribute("opacity", progress(s.t, OPEN_LINE[0] + OPEN_LINE[1] - 0.1, 0.1) * offRoute);
+  const panelLit = progress(s.t, ...OPEN_PANEL_LIGHT) * offRoute;
+  panel.setAttribute("stroke", mix(LINE, mix(LINE, LIT, 0.55), panelLit));
+  panelHeading.setAttribute("fill", mix(MUTED, TEXT, panelLit));
+
+  // Critical cues.
+  const badge = progress(s.t, ...BADGE) * onRoute;
+  outerBorder.setAttribute("opacity", badge);
+  apiTriangle.setAttribute("opacity", badge);
+  label.setAttribute("opacity", progress(s.t, ...LABEL) * onRoute);
+
+  // The packet: appears, glides, lands.
+  packet.setAttribute("cx", 0);
+  packet.setAttribute("cy", 0);
+  packet.setAttribute("r", 0);
+  for (const hop of HOPS) {
+    if (s.t < hop.appear || s.t >= hop.land + LIGHT) continue;
+    const { from, to } = arrows[hop.arrow].spec;
+    let scale = 1;
+    let along = 0;
+    if (s.t < hop.start) scale = progress(s.t, hop.appear, APPEAR);
+    else if (s.t < hop.land) along = progress(s.t, hop.start, hop.glide);
+    else {
+      along = 1;
+      scale = 1 - progress(s.t, hop.land, LIGHT);
+    }
+    packet.setAttribute("cx", lerp(from[0], to[0], along));
+    packet.setAttribute("cy", lerp(from[1], to[1], along));
+    packet.setAttribute("r", 10 * scale);
+  }
+}
+
+// ---------------------------------------------------------------- checks the build reads
+
+// Text that breaks the readability rules: smaller than 22 px, outside its box
+// with less than 12 px to spare, or overlapping other text.
+function layoutProblems() {
+  renderFrame(HIGHLIGHT_FRAME);
+  const problems = [];
+  const texts = [...svg.querySelectorAll("text")];
+  for (const text of texts) {
+    const size = Number(text.getAttribute("font-size"));
+    if (!(size >= FONT_SIZE)) problems.push(`"${text.textContent}" is smaller than ${FONT_SIZE} px`);
+  }
+  for (const n of Object.values(NODES)) {
+    for (const text of [n.titleText, n.subText].filter(Boolean)) {
+      const b = text.getBBox();
+      if (b.x < n.x + 12 || b.x + b.width > right(n) - 12 || b.y < n.y + 4 || b.y + b.height > bottom(n) - 4) {
+        problems.push(`"${text.textContent}" does not fit its box`);
+      }
+    }
+  }
+  const boxes = texts.map((text) => [text.textContent, text.getBBox()]);
+  for (let i = 0; i < boxes.length; i += 1) {
+    for (let j = i + 1; j < boxes.length; j += 1) {
+      const [a, p] = boxes[i];
+      const [b, q] = boxes[j];
+      if (p.x < q.x + q.width && q.x < p.x + p.width && p.y < q.y + q.height && q.y < p.y + p.height) {
+        problems.push(`"${a}" overlaps "${b}"`);
+      }
+    }
+  }
+  return problems;
+}
+
+window.FPS = FPS;
+window.FRAME_COUNT = FRAME_COUNT;
+window.HIGHLIGHT_FRAME = HIGHLIGHT_FRAME;
+window.renderFrame = renderFrame;
+window.layoutProblems = layoutProblems;
+
+const requested = /frame=(\d+)/.exec(location.hash);
+renderFrame(requested ? Number(requested[1]) % FRAME_COUNT : 0);
+</script>
+</body>
+</html>
