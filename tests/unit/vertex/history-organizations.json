@@ -8,7 +8,6 @@
         "name": "//cloudresourcemanager.googleapis.com/organizations/1234",
         "assetType": "cloudresourcemanager.googleapis.com/Organization",
         "ancestors": [
-          "organizations/1234",
           "organizations/1234"
         ],
         "updateTime": "2026-12-01T10:00:00Z",

@@ -187,6 +187,9 @@ organization.
     need the ancestors; its `auditConfigs` set `request_logging`
     ([deployment-settings-collectors.md](deployment-settings-collectors.md)). Every role that a binding names for a collected identity is read once per run, at
     most 100 roles; only its `includedPermissions` are kept, and title and description are dropped.
+    An allow policy that failed to read gives the gap `vertex/<project>/allowPolicy`, naming
+    the operation and the status; one that was not returned gives it with that reason. A refused
+    credential (401) stops the run with no gap.
     A binding applies to an identity when a member is `serviceAccount:<email>` of a service account,
     `principal://<identity>` of an agent identity, `allUsers` or `allAuthenticatedUsers`. The
     targets are the model nodes of endpoints (`aiplatform.endpoints.*`) and of models without an

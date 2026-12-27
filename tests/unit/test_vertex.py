@@ -1180,7 +1180,9 @@ def test_a_public_endpoint_that_no_enforced_perimeter_restricts_is_public(
             id="level of another policy",
         ),
         pytest.param(
-            with_level({"ipSubnetworks": ["203.0.113.0/24"], "members": ["user:CANARY-9c2d@x.io"]}),
+            with_level(
+                {"ipSubnetworks": ["203.0.113.0/24"], "members": ["user:CANARY-9c2d@example.com"]}
+            ),
             PERIMETER_LEVEL,
             id="level with members",
         ),
