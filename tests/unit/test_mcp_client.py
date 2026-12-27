@@ -203,8 +203,9 @@ def alive(pid: int) -> bool:
     # A child of this test that was killed stays a zombie until its parent reaps it.
     try:
         return Path(f"/proc/{pid}/stat").read_text().split(") ")[1][0] != "Z"
-    except FileNotFoundError:
-        # init reaped the zombie between the kill and the read.
+    except (FileNotFoundError, ProcessLookupError):
+        # init reaped the zombie between the kill and the read; the read of a process that
+        # has just exited can fail with ESRCH, which Python raises as ProcessLookupError.
         return False
 
 
@@ -215,6 +216,20 @@ def test_alive_is_false_when_the_process_is_reaped_after_the_signal(
         return None
 
     monkeypatch.setattr(os, "kill", signal_delivered)
+    assert not alive(2**22 + 12345)
+
+
+def test_alive_is_false_when_the_proc_read_fails_after_the_process_exits(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def signal_delivered(pid: int, sig: int) -> None:
+        return None
+
+    def read_refused(self: Path, *args: object, **kwargs: object) -> str:
+        raise ProcessLookupError(3, "No such process")
+
+    monkeypatch.setattr(os, "kill", signal_delivered)
+    monkeypatch.setattr(Path, "read_text", read_refused)
     assert not alive(2**22 + 12345)
 
 
