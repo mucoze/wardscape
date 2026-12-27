@@ -7,7 +7,9 @@ by the plan of the 0.4.0 beta. No test calls Google Cloud. The fixtures in tests
 the field names of <api>.googleapis.com/$discovery/rest?version=v1 for aiplatform, modelarmor,
 agentregistry, cloudasset, iam and accesscontextmanager; the floor settings are the request
 bodies of Google's Model Armor guides, and
-the role files hold the permissions that Google's IAM reference lists for those roles. CANARY-9c2d
+the role files hold the permissions that Google's IAM reference lists for those roles. disabled.json
+is the JSON error of AIP-193 with the SERVICE_DISABLED ErrorInfo of google/api/error_reason.proto,
+the status and reason that Google gives for an API that is turned off. CANARY-9c2d
 marks every field that the collector must drop.
 """
 
@@ -66,6 +68,7 @@ from wardscape.collectors.vertex import (
 )
 from wardscape.engine import analyze
 from wardscape.model.edges import EdgeKind
+from wardscape.model.finding import Status
 from wardscape.model.nodes import (
     AccessLevel,
     Agent,
@@ -502,14 +505,71 @@ def test_two_tools_of_one_name_are_both_kept() -> None:
     assert effects[f"tool/{TICKET_TOOLS}/search_tickets-2"] is ToolEffect.IRREVERSIBLE
 
 
-def test_an_unreadable_registry_is_a_gap_while_vertex_ai_is_read() -> None:
-    # Specification, section 8: Agent Registry is its own API and may be off.
-    snapshot, _ = collect({**healthy(), "mcpServers": ApiError(403, "SERVICE_DISABLED")})
+class Refusal:
+    """The signed session, refusing every request with one recorded body; it is its own response."""
+
+    status_code = 403
+
+    def __init__(self, body: Any) -> None:
+        self.body = body
+
+    def get(self, url: str, params: Mapping[str, str], timeout: int) -> Any:
+        return self
+
+    def json(self) -> Any:
+        return self.body
+
+
+def signed(session: Any) -> _GoogleTransport:
+    transport = _GoogleTransport.__new__(_GoogleTransport)
+    transport._session = session  # pyright: ignore[reportPrivateUsage]
+    return transport
+
+
+class TurnedOff(Recorded):
+    """Recorded answers, except that Agent Registry and Model Armor answer through the transport
+    that signs requests, with Google's answer for an API that is turned off in the project."""
+
+    def get(self, host: str, path: str, params: Mapping[str, str]) -> Any:
+        if host in {"agentregistry.googleapis.com", "modelarmor.googleapis.com"}:
+            return signed(Refusal(fixture("disabled"))).get(host, path, params)
+        return super().get(host, path, params)
+
+
+def test_an_api_that_is_turned_off_is_a_gap_naming_service_disabled_never_a_pass() -> None:
+    # Specification, section 8: Agent Registry and Model Armor are their own APIs and may be off.
+    # Google then answers 403 PERMISSION_DENIED, as for a missing permission, and only the reason
+    # SERVICE_DISABLED of its ErrorInfo tells them apart.
+    snapshot = VertexCollector(PROJECT, [LOCATION], TurnedOff(healthy()), WHEN).collect()
     assert gap_reason(snapshot, f"vertex/{PROJECT}/{LOCATION}/mcpServers") == (
-        "mcpServers.list failed: 403 SERVICE_DISABLED"
+        "mcpServers.list failed: 403 PERMISSION_DENIED (SERVICE_DISABLED)"
+    )
+    assert gap_reason(snapshot, f"{CLASSIFIER}.prompt_attack_filter") == (
+        "getFloorSetting failed: 403 PERMISSION_DENIED (SERVICE_DISABLED)"
     )
     assert not any(isinstance(node, McpServer) for node in snapshot.nodes)
     assert any(isinstance(node, Agent) for node in snapshot.nodes)
+    classifier = next(node for node in snapshot.nodes if node.id == CLASSIFIER)
+    assert isinstance(classifier, ModelDeployment) and classifier.prompt_attack_filter is None
+    filters = {
+        finding.status
+        for finding in analyze(snapshot).findings
+        if finding.rule_id == "model_without_prompt_attack_filter"
+    }
+    assert filters == {Status.UNKNOWN}
+    assert CANARY not in snapshot.model_dump_json()
+
+
+def test_a_reason_of_another_shape_is_dropped() -> None:
+    # AGENTS.md: error messages must not repeat input values. AIP-193 allows a reason only in
+    # UPPER_SNAKE_CASE, so a reason that holds a resource name is not Google's and is not kept.
+    body = fixture("disabled")
+    body["error"]["details"][0]["reason"] = f"projects/{CANARY}"
+    with pytest.raises(ApiError) as refused:
+        signed(Refusal(body)).get(
+            "modelarmor.googleapis.com", f"projects/{PROJECT}/locations/global/floorSetting", {}
+        )
+    assert str(refused.value) == "403 PERMISSION_DENIED"
 
 
 def test_project_grants_give_each_identity_its_level_on_every_model() -> None:

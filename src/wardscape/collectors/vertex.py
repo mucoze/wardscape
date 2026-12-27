@@ -139,6 +139,11 @@ _ID = re.compile(r"[A-Za-z0-9_-]{1,100}")
 _EMAIL = re.compile(r"[A-Za-z0-9._-]{1,100}@[A-Za-z0-9.-]{1,100}")
 _PRINCIPAL = re.compile(r"agents\.global\.[A-Za-z0-9.-]+\.system\.id\.goog/resources/.+")
 _UNSAFE = re.compile(r"[^A-Za-z0-9_-]+")
+# AIP-193 limits the reason of an ErrorInfo to UPPER_SNAKE_CASE of at most 63 characters and allows
+# one ErrorInfo per error. A reason of another shape is dropped, so a gap never carries a project
+# id, a resource name or a message in its place.
+_ERROR_INFO = "type.googleapis.com/google.rpc.ErrorInfo"
+_REASON = re.compile(r"[A-Z][A-Z0-9_]{1,61}[A-Z0-9]")
 # A role name from a policy becomes a request path, so it must have one of the three shapes that
 # roles.get accepts and no other character. A role id may hold periods, so it must not start with
 # one: a segment of only periods would move the request to another path.
@@ -172,12 +177,19 @@ _PROJECT_ADMIN = "resourcemanager.projects.setIamPolicy"
 
 
 class ApiError(Exception):
-    """A request failed. Only the status is kept: the message of Google can repeat input."""
+    """A request failed. Only the status and the reason are kept: the message can repeat input.
 
-    def __init__(self, http_status: int, status: str = "") -> None:
-        super().__init__(f"{http_status} {status}".strip())
+    Google answers `403 PERMISSION_DENIED` both for a missing permission and for an API that is
+    turned off in the project; only the reason of its `ErrorInfo`, such as SERVICE_DISABLED, tells
+    them apart.
+    """
+
+    def __init__(self, http_status: int, status: str = "", reason: str = "") -> None:
+        parts = (str(http_status), status, f"({reason})" if reason else "")
+        super().__init__(" ".join(part for part in parts if part))
         self.http_status = http_status
         self.status = status
+        self.reason = reason
 
 
 class Transport(Protocol):
@@ -215,28 +227,42 @@ class _GoogleTransport:
         except requests.RequestException as error:
             raise CollectionError(f"cannot reach Google Cloud: {type(error).__name__}") from error
         if response.status_code >= 400:
-            raise ApiError(response.status_code, _status_of(response))
+            raise ApiError(response.status_code, *_error_of(response))
         try:
             return response.json()
         except ValueError as error:
             raise CollectionError("a response of Google Cloud is not JSON") from error
 
 
-def _status_of(response: Any) -> str:
-    """The `error.status` of a failed response, such as PERMISSION_DENIED; never its message."""
+def _error_of(response: Any) -> tuple[str, str]:
+    """The `error.status` of a failed response and the reason of its `ErrorInfo`.
+
+    Never its message or the metadata of the `ErrorInfo`, which name the project, the service
+    and the resource of the request.
+    """
     try:
         body = response.json()
     except ValueError:
-        return ""
+        return "", ""
     error = cast(dict[str, Any], body).get("error") if isinstance(body, dict) else None
-    status = cast(dict[str, Any], error).get("status") if isinstance(error, dict) else None
-    return status if isinstance(status, str) and re.fullmatch(r"[A-Z_]{1,40}", status) else ""
+    if not isinstance(error, dict):
+        return "", ""
+    fields = cast(dict[str, Any], error)
+    status = fields.get("status")
+    status = status if isinstance(status, str) and re.fullmatch(r"[A-Z_]{1,40}", status) else ""
+    details = fields.get("details")
+    for detail in cast(list[Any], details) if isinstance(details, list) else []:
+        info = cast(dict[str, Any], detail) if isinstance(detail, dict) else {}
+        reason = info.get("reason")
+        if info.get("@type") == _ERROR_INFO and isinstance(reason, str):
+            return status, reason if _REASON.fullmatch(reason) else ""
+    return status, ""
 
 
 def _failed(operation: str, error: ApiError) -> str:
     if error.http_status == 401:
         raise CollectionError(f"{operation}: the credentials were refused") from error
-    return f"{operation} failed: {error.http_status} {error.status}".strip()
+    return f"{operation} failed: {error}"
 
 
 @dataclass(frozen=True)

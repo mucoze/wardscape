@@ -19,6 +19,13 @@ for each interface is in [docs/versioning.md](docs/versioning.md).
   responses written from Google's discovery documents, and the organization reads were also tested
   on a Google Cloud organization.
 
+### Changed
+
+- A `collect vertex` gap for a refused call now names the reason that Google gives with it. A call
+  to an API that is turned off in the project, such as Agent Registry or Model Armor, reads
+  `403 PERMISSION_DENIED (SERVICE_DISABLED)`, where it read `403 PERMISSION_DENIED`, the same as a
+  missing permission. The field stays unknown.
+
 ## 0.3.0 - alpha
 
 Still an alpha. The command line gains the options `--history`, `--format ocsf`, `--rules` and

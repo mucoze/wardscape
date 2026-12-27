@@ -1,0 +1,23 @@
+{
+  "error": {
+    "code": 403,
+    "message": "CANARY-9c2d API has not been used in project CANARY-9c2d before or it is disabled.",
+    "status": "PERMISSION_DENIED",
+    "details": [
+      {
+        "@type": "type.googleapis.com/google.rpc.ErrorInfo",
+        "reason": "SERVICE_DISABLED",
+        "domain": "googleapis.com",
+        "metadata": {
+          "consumer": "projects/CANARY-9c2d",
+          "service": "CANARY-9c2d.googleapis.com"
+        }
+      },
+      {
+        "@type": "type.googleapis.com/google.rpc.LocalizedMessage",
+        "locale": "en-US",
+        "message": "CANARY-9c2d API has not been used in project CANARY-9c2d before or it is disabled."
+      }
+    ]
+  }
+}

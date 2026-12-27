@@ -124,9 +124,13 @@ organization.
 8. **Failures.** Missing credentials, an unknown project or a response of `401` stop the command
    with exit code 2. A call that fails for one location or one resource kind, such as `403`
    (`PERMISSION_DENIED` or a disabled API) or `404`, becomes a gap with the scope
-   `vertex/<project>/<location>/<kind>` that names the operation and the status, never `pass`. If
-   no location can be read, the command stops with exit code 2. Messages name the operation and the
-   status code, not the message text of Google, which can repeat input. A name of an unexpected
+   `vertex/<project>/<location>/<kind>` that names the operation and the status, never `pass`.
+   Google answers `403 PERMISSION_DENIED` for a missing permission and for an API that is turned
+   off in the project alike, so the gap also names the reason of the `ErrorInfo` in the answer
+   when it has the shape that AIP-193 allows: `403 PERMISSION_DENIED (SERVICE_DISABLED)`. If
+   no location can be read, the command stops with exit code 2. Messages name the operation, the
+   status code and that reason, not the message text of Google or the metadata of the
+   `ErrorInfo`, which can repeat input. A name of an unexpected
    shape is skipped with a gap. The run reads at most 500 resources of each kind per location; more
    gives a gap. The calls made once per run (10, 12, 14 and 15) never stop it: a failure becomes the
    gaps that those sections name.
@@ -302,6 +306,8 @@ collector cannot change the project. The threat model is updated.
 - [x] A canary placed in every dropped field never appears in the snapshot, an error or a gap.
 - [x] A denied or failed call gives a gap or exit code 2 as above, never an empty list that reads
       as none.
+- [x] A call to an API that is turned off gives a gap that names `SERVICE_DISABLED`, so it does not
+      read as a missing permission, and a reason of another shape is dropped.
 - [x] Nothing in the tests contacts Google Cloud, and `google-auth` stays an extra.
 - [x] A floor setting that does not block makes deployed models fail; one that blocks or cannot be
       read leaves them unknown with a gap.

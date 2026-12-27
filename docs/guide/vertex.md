@@ -22,7 +22,9 @@ iam.roles.get
 ```
 
 `roles/aiplatform.viewer` lacks the last four and can also query engines and RAG corpora. A
-permission that is missing becomes a gap, never a pass.
+permission that is missing becomes a gap, never a pass. So does an API that is turned off in the
+project, such as Agent Registry or Model Armor. Google refuses both with `403 PERMISSION_DENIED`,
+so the gap adds the reason that Google gives, such as `(SERVICE_DISABLED)` for an API that is off.
 
 When the project is in an organization, the run also reads the VPC Service Controls perimeters and
 the audit configuration of its folders and organization. That needs four more permissions, granted
