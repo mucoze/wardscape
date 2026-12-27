@@ -16,7 +16,8 @@ for each interface is in [docs/versioning.md](docs/versioning.md).
   policies, dedicated public endpoints, other access-level conditions, exempted callers, and any
   call that was denied or not understood stay unknown with a gap. The collector needs four more read
   permissions at the organization (see the guide) and `schema_version` stays `0.8`. It is tested on
-  responses written from Google's discovery documents, not yet on a real organization.
+  responses written from Google's discovery documents, and the organization reads were also tested
+  on a Google Cloud organization.
 
 ## 0.3.0 - alpha
 

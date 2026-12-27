@@ -73,16 +73,10 @@ it gives the gap `frameworks`.
 
 Releases 0.3 to 0.9, then a beta that closes the phase.
 
-Work:
-
-- Run the Vertex AI reads of VPC Service Controls and of the audit configuration above a project
-  against a real Google Cloud organization, which needs one; they are tested on recorded responses
-  (moved from phase 2)
-
 Done: a local lab for two attack paths, with and without protection; finding history, where
 `wardscape scan --history FILE` labels each failure new, returning or unchanged against the previous
 run, lists what stopped failing and records the run, with a `history-dir` input for the Action
-([specification](specs/finding-history.md)); and `wardscape scan --format ocsf`, which prints OCSF Detection Finding events for SIEMs ([specification](specs/ocsf-output.md)); and several AWS accounts in one run, with one `--profile` per account ([specification](specs/aws-accounts.md)); and an organization policy file that can only make a run stricter (`--policy`) with custom rules written as data (`--rules`) ([specification](specs/policy-and-custom-rules.md)); and the fleet finance lab as a reference application in containers on an internal network, run with Podman or Docker ([specification](specs/container-lab.md), [ADR 0016](adr/0016-lab-in-containers.md)); and 20 PyRIT variants of each of the two injections, rule-based and written by the local model, scored by the application's recorded actions ([specification](specs/pyrit-variants.md)); and a weekly scan example in which the Action reads AWS accounts with no stored key ([specification](specs/scheduled-scan.md)); and the reads of VPC Service Controls perimeters and of the audit configuration of folders and the organization for Vertex AI, which set the network exposure and request logging of a model on a public endpoint ([specification](specs/vertex-collector.md)).
+([specification](specs/finding-history.md)); and `wardscape scan --format ocsf`, which prints OCSF Detection Finding events for SIEMs ([specification](specs/ocsf-output.md)); and several AWS accounts in one run, with one `--profile` per account ([specification](specs/aws-accounts.md)); and an organization policy file that can only make a run stricter (`--policy`) with custom rules written as data (`--rules`) ([specification](specs/policy-and-custom-rules.md)); and the fleet finance lab as a reference application in containers on an internal network, run with Podman or Docker ([specification](specs/container-lab.md), [ADR 0016](adr/0016-lab-in-containers.md)); and 20 PyRIT variants of each of the two injections, rule-based and written by the local model, scored by the application's recorded actions ([specification](specs/pyrit-variants.md)); and a weekly scan example in which the Action reads AWS accounts with no stored key ([specification](specs/scheduled-scan.md)); and the reads of VPC Service Controls perimeters and of the audit configuration of folders and the organization for Vertex AI, which set the network exposure and request logging of a model on a public endpoint ([specification](specs/vertex-collector.md)). Their organization reads were also tested on a Google Cloud organization.
 
 Released in 0.3.0, an alpha: everything in the Done paragraph above after the local lab, which shipped in 0.2.0. The beta closes phase 3.
 

@@ -70,9 +70,8 @@ organization above the project, also when no endpoint serves a model.
   condition are not read, so they leave the identity's roles a gap.
 
 The tools, sub-agents, knowledge and model of an engine are chosen in its code, which is not read,
-so each is a gap that a manifest can fill. The network exposure and request logging that come from
-the organization are tested only with responses written from Google's documents, not against a
-real organization.
+so each is a gap that a manifest can fill. The organization reads were also tested on a
+Google Cloud organization.
 It is tested with responses written from Google's API documents. On Dec 24, 2026 it ran read-only
 against a real Google Cloud project, and no call was refused. The collector also has three changes: a
 Memory Bank without engine code, which was read as an agent, is now agent memory with no agent; the
