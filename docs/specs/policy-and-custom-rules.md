@@ -18,8 +18,8 @@ know.
   stricter.
 - `--rules FILE` (repeatable) for `wardscape scan` and `wardscape diff`, and a `rules` list in the
   policy file: custom rules written as data, not code, over node attributes of the snapshot.
-- A published schema for the rule file (`wardscape schema rules`) and a promise about which parts
-  change only by addition (see Stability).
+- A published schema for the rule file (`wardscape schema rules`) and the stability rules of its
+  Stability section.
 - Findings from custom rules appear in every output format with the same fields as built-in ones.
 
 ## Out of scope
@@ -129,8 +129,8 @@ acceptance. A custom rule is an `Evaluate` function made by the loader from the 
 
 ### Stability
 
-From the beta on, the rule file format changes only by addition, like the report
-([versioning](../versioning.md#beta)). `version: 1` of the file promises:
+The rule file format follows the rules for versions below 1.0
+in [versioning](../versioning.md#beta). Until 1.0, `version: 1` of the file works as follows:
 
 - the keys above keep their meaning, and new keys have defaults that leave old files as they were;
 - the node kinds and attributes a rule may name are those of the snapshot, so a snapshot change that
@@ -162,7 +162,7 @@ depth limit. Reading order is fixed so that two runs on the same inputs give the
 
 The change adds keys and values to the report and one optional field to findings, so by
 [versioning](../versioning.md) `report_version` is raised if any new enum value appears and stays
-otherwise; the builder decides against the rules there and regenerates the schemas. Exit codes keep
+otherwise; report_version stayed 0.5 under those rules, and the schemas are regenerated. Exit codes keep
 their meaning: the policy only makes 1 more likely.
 
 ## Acceptance criteria

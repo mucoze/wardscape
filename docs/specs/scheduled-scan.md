@@ -1,8 +1,8 @@
 # Specification: the weekly AWS scan
 
 Status: accepted. The Action step, the example workflow and the setup script are built, and the
-example was tested and works. [Roadmap](../roadmap.md) phase 3
-stays partly met.
+example was tested and works. Phase 3 of the [roadmap](../roadmap.md) is met and closed by
+0.4.0.
 
 ## Problem
 
@@ -94,5 +94,5 @@ secret line.
   skips the AWS packages without `aws-regions` and unsets the five variables; the summary holds
   the counts of a real two-run history of the service desk example.
 - [x] The project gate passes, and no test calls AWS or GitHub.
-- [ ] Two live runs of the example compare with each other and list each account. Tested and
+- [x] Two live runs of the example compare with each other and list each account. Tested and
   works.

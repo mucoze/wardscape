@@ -4,7 +4,11 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 and the package follows [Semantic Versioning](https://semver.org/). What a version change promises
 for each interface is in [docs/versioning.md](docs/versioning.md).
 
-## Unreleased
+## 0.4.0 - beta
+
+The beta, which completes [phase 3](docs/roadmap.md#3-continuous-posture) of the roadmap. The
+snapshot `schema_version` `0.8` and report `report_version` `0.5` are unchanged, and the command
+line gains only `--sarif-category`. The word beta is a label and not part of the version number.
 
 ### Added
 

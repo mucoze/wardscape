@@ -26,8 +26,8 @@ def test_changelog_leads_with_the_package_version() -> None:
     assert headings[0] == PROJECT["version"]
 
 
-def test_package_is_marked_alpha_and_names_where_it_lives() -> None:
-    assert "Development Status :: 3 - Alpha" in PROJECT["classifiers"]
+def test_package_is_marked_beta_and_names_where_it_lives() -> None:
+    assert "Development Status :: 4 - Beta" in PROJECT["classifiers"]
     urls: dict[str, str] = PROJECT["urls"]
     assert {"Homepage", "Repository", "Issues", "Changelog"} <= urls.keys()
     assert all(url.startswith("https://") for url in urls.values())

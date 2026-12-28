@@ -5,7 +5,7 @@ can change. The direction is in the [vision](vision.md); each phase lists its op
 
 ## Where it stands
 
-Version 0.3.0 can describe an application in a manifest, or read agents from templates, AWS,
+Version 0.4.0, the beta, can describe an application in a manifest, or read agents from templates, AWS,
 Google Vertex AI, Azure AI Foundry, MCP configurations, saved MCP tool lists and agent framework
 code of twelve frameworks: OpenAI Agents SDK, CrewAI, LangChain, LangGraph, Claude Agent SDK,
 Strands Agents, Google ADK, Pydantic AI, Microsoft Agent Framework, smolagents, LlamaIndex and
@@ -14,7 +14,9 @@ versions in CI, reports as text, JSON, SARIF, HTML or OCSF, and writes a Cyclone
 
 Release 0.3.0 adds six features of phase 3: finding history, OCSF output for SIEMs, an organization
 policy with custom rules, several AWS accounts in one run, the container lab with PyRIT variants, and
-a weekly scan example. Phase 2 is closed. Phase 3 is open: the beta closes it.
+a weekly scan example. Release 0.4.0 adds the Vertex AI organization reads, a SARIF category for each
+file the Action scans, and Google's reason for a refused call to a turned-off API. Phase 2 is closed.
+Phase 3 is closed by 0.4.0, the beta.
 
 ## 1. Alpha 0.2 release
 
@@ -71,24 +73,22 @@ it gives the gap `frameworks`.
 
 ## 3. Continuous posture
 
-Releases 0.3 to 0.9, then a beta that closes the phase.
+Shipped in releases 0.3.0 and 0.4.0, the beta, which closes the phase.
 
 Done: a local lab for two attack paths, with and without protection; finding history, where
 `wardscape scan --history FILE` labels each failure new, returning or unchanged against the previous
 run, lists what stopped failing and records the run, with a `history-dir` input for the Action
 ([specification](specs/finding-history.md)); and `wardscape scan --format ocsf`, which prints OCSF Detection Finding events for SIEMs ([specification](specs/ocsf-output.md)); and several AWS accounts in one run, with one `--profile` per account ([specification](specs/aws-accounts.md)); and an organization policy file that can only make a run stricter (`--policy`) with custom rules written as data (`--rules`) ([specification](specs/policy-and-custom-rules.md)); and the fleet finance lab as a reference application in containers on an internal network, run with Podman or Docker ([specification](specs/container-lab.md), [ADR 0016](adr/0016-lab-in-containers.md)); and 20 PyRIT variants of each of the two injections, rule-based and written by the local model, scored by the application's recorded actions ([specification](specs/pyrit-variants.md)); and a weekly scan example in which the Action reads AWS accounts with no stored key ([specification](specs/scheduled-scan.md)); and the reads of VPC Service Controls perimeters and of the audit configuration of folders and the organization for Vertex AI, which set the network exposure and request logging of a model on a public endpoint ([specification](specs/vertex-collector.md)). Their organization reads were also tested on a Google Cloud organization.
 
-Released in 0.3.0, an alpha: everything in the Done paragraph above after the local lab, which shipped in 0.2.0. The beta closes phase 3.
+Released in 0.3.0, an alpha: everything in the Done paragraph above after the local lab, which shipped in 0.2.0, except the Vertex AI organization reads. Released in 0.4.0, the beta: the Vertex AI organization reads.
 
 Done when: a scheduled CI job scans an organization and reports what changed since the last run.
-Status: partly met. A scheduled job reports what changed since its last run for each file it scans,
-through the history file, and one run can read several AWS accounts, and a policy file and custom
-rules can be given. The weekly scan example was tested and works.
+Status: met. The weekly AWS scan was tested, and run 2 was compared with run 1. One account was
+tested; several accounts were tested on recorded responses. The Vertex AI organization reads were
+tested on recorded responses and on a Google Cloud organization.
 A test that does not succeed is never reported as proof of safety.
 
-Closed by: the beta, released once the finish condition above holds. From the beta on, the snapshot
-and report formats change only by addition. Additions still follow the [versioning](versioning.md)
-rules, so a new snapshot attribute still raises `schema_version`.
+Closed by: 0.4.0, the beta, released once the finish condition above holds.
 
 ## 4. Version 1.0: an open specification
 

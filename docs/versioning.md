@@ -18,14 +18,10 @@ The beta named in the [roadmap](roadmap.md) closes phase 3. It is a 0.x release,
 for versions below 1.0 apply to it. As with alpha for 0.2.0, the word beta is a label and not part of
 the version number.
 
-From the beta on, the snapshot and report formats change only by addition: no attribute or key is
-removed, renamed or changed in meaning. An addition still follows the rules of the
-[snapshot](#snapshot) and [report](#report) sections, so a new snapshot attribute raises
-`schema_version`, and a new report key does not raise `report_version`. An older tool still exits
-with 2 on a newer snapshot. The promise does not make a newer snapshot readable by an older tool.
-
-The promise covers the snapshot and report formats only. The command line keeps the rules of its
-table.
+The snapshot, report, history, rule and
+policy formats each keep the rules this page gives them for versions below 1.0. A later 0.x release
+can therefore still change a format in the ways those sections allow, and its release notes name the
+change. The command line keeps the rules of its table.
 
 ## Pre-release spelling
 

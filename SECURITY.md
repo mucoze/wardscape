@@ -1,6 +1,6 @@
 # Security policy
 
-wardscape is alpha software (0.3). Only the latest release and the latest commit on `main` receive
+wardscape is beta software (0.4). Only the latest release and the latest commit on `main` receive
 fixes.
 
 ## Report a vulnerability

@@ -25,7 +25,7 @@ touches no files, networks or cloud SDKs. A policy file also sits beside the acc
 - Both files are read only when the user names them with `--policy` or `--rules`, or when a named
   policy lists them. wardscape never searches for them, and fetches nothing over the network.
 - The command line reads the files and gives the engine parsed rules. The engine stays free of files.
-- The format has a published schema, and from the beta on changes only by addition.
+- The format has a published schema.
 
 ## Consequences
 
