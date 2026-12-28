@@ -21,7 +21,7 @@ jobs:
       # actions: read # only in private repositories
     steps:
       - uses: actions/checkout@v7
-      - uses: mucoze/wardscape@b234362cfd1bb6d7712b93d36a39c26bd46d872a # v0.3.0
+      - uses: mucoze/wardscape@f17818598e1ed9198c6960ce8eda2d6e6aa0c261 # v0.4.0
         with:
           paths: wardscape.yaml
           format: sarif
@@ -163,7 +163,7 @@ jobs:
           path: wardscape-history
           key: wardscape-history-${{ github.run_id }}
           restore-keys: wardscape-history-
-      - uses: mucoze/wardscape@b234362cfd1bb6d7712b93d36a39c26bd46d872a # v0.3.0
+      - uses: mucoze/wardscape@f17818598e1ed9198c6960ce8eda2d6e6aa0c261 # v0.4.0
         with:
           paths: wardscape.yaml
           history-dir: wardscape-history
